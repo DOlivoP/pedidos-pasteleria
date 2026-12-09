@@ -26,6 +26,11 @@ export type Brand = {
   primaryColor: string
   /** Color de la barra del navegador y del fondo al abrir la app instalada. */
   themeColor: string
+  /**
+   * La parte final del link público para clientes: #/p/<slug>.
+   * TODO backend: cada pastelería tiene el suyo y no se puede repetir.
+   */
+  slug: string
 }
 
 export const brand: Brand = {
@@ -35,6 +40,7 @@ export const brand: Brand = {
   logoUrl: null,
   primaryColor: '#0f766e',
   themeColor: '#f6f7f9',
+  slug: 'mi-pasteleria',
 }
 
 /** La primera letra del nombre, para el logo de respaldo. */

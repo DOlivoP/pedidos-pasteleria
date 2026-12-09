@@ -8,7 +8,8 @@ import type { User } from './user'
   (ver src/services/dto.ts).
 */
 
-export type Channel = 'whatsapp' | 'facebook' | 'in-person'
+/** Por dónde llegó el pedido. `link` es el formulario público para clientes. */
+export type Channel = 'whatsapp' | 'facebook' | 'in-person' | 'link'
 
 export type Customer = {
   name: string
@@ -102,4 +103,6 @@ export type OrderInput = {
 /** Al crear un pedido se puede registrar el anticipo en el mismo paso. */
 export type CreateOrderInput = OrderInput & {
   deposit: number
+  /** Si el pedido sale de una solicitud del link público, cuál. Se marca como aceptada en el mismo paso. */
+  requestId?: string
 }

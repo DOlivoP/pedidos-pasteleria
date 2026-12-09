@@ -1,3 +1,4 @@
+import type { OrderRequest, OrderRequestInput } from '../types/request'
 import type { Order, OrderInput, Payment } from '../types/order'
 
 /*
@@ -56,5 +57,31 @@ export function orderInputToDto(input: OrderInput): OrderInputDto {
     deliveryAt: input.deliveryAt.toISOString(),
     delivery: input.delivery,
     totalPrice: input.totalPrice,
+  }
+}
+
+export type OrderRequestDto = Omit<OrderRequest, 'deliveryAt' | 'createdAt' | 'reviewedAt'> & {
+  deliveryAt: string
+  createdAt: string
+  reviewedAt?: string
+}
+
+export type OrderRequestInputDto = Omit<OrderRequestInput, 'deliveryAt'> & { deliveryAt: string }
+
+export function requestFromDto(dto: OrderRequestDto): OrderRequest {
+  return {
+    ...dto,
+    deliveryAt: new Date(dto.deliveryAt),
+    createdAt: new Date(dto.createdAt),
+    reviewedAt: dto.reviewedAt ? new Date(dto.reviewedAt) : undefined,
+  }
+}
+
+export function requestToDto(request: OrderRequest): OrderRequestDto {
+  return {
+    ...request,
+    deliveryAt: request.deliveryAt.toISOString(),
+    createdAt: request.createdAt.toISOString(),
+    reviewedAt: request.reviewedAt?.toISOString(),
   }
 }

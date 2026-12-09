@@ -16,6 +16,11 @@ const KEY = 'priceList.v1'
 export async function getPriceList(): Promise<PriceList> {
   await simulateNetwork()
   requireCurrentUser()
+  return readStoredPriceList()
+}
+
+/** Para otros servicios (el link público también usa la lista). Las pantallas usan getPriceList. */
+export function readStoredPriceList(): PriceList {
   return readJson<PriceList>(KEY) ?? createDefaultPriceList()
 }
 

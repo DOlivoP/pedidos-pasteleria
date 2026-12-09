@@ -1,0 +1,125 @@
+import { brand } from '../config/brand'
+import type { OrderRequest, OrderRequestInput, PublicShop } from '../types/request'
+import { dateKey, startOfDay } from '../utils/dates'
+import { formatPhone, phoneDigits } from '../utils/phone'
+import { quoteOrder } from '../utils/quote'
+import { requireCurrentUser } from './authService'
+import { requestFromDto, requestToDto, type OrderRequestDto } from './dto'
+import { ServiceError } from './errors'
+import { newId, readJson, simulateNetwork, writeJson } from './mock/network'
+import { createSampleRequests } from './mock/sampleRequests'
+import { readStoredPriceList } from './pricesService'
+
+/*
+  Solicitudes del link público. Las dos primeras funciones son públicas:
+  las usa el cliente, sin sesión. Las demás son para la pastelería.
+  TODO backend:
+    GET  /api/public/shops/{slug}           -> nombre y lista de precios (sin sesión)
+    POST /api/public/shops/{slug}/requests  -> crea la solicitud (sin sesión)
+    GET  /api/requests                      -> la bandeja
+    POST /api/requests/{id}/reject
+  Aceptar no tiene endpoint propio: POST /api/orders con requestId crea el
+  pedido y marca la solicitud en una sola transacción.
+*/
+
+const KEY = 'requests.v1'
+const SEED_DAY_KEY = 'requests.seedDay'
+
+function loadAll(): OrderRequestDto[] {
+  const today = dateKey(new Date())
+  const stored = readJson<OrderRequestDto[]>(KEY)
+  if (stored && readJson<string>(SEED_DAY_KEY) === today) return stored
+  const seeded = createSampleRequests().map(requestToDto)
+  saveAll(seeded)
+  writeJson(SEED_DAY_KEY, today)
+  return seeded
+}
+
+function saveAll(requests: OrderRequestDto[]): void {
+  writeJson(KEY, requests)
+}
+
+function requireShop(slug: string): void {
+  if (slug !== brand.slug) throw new ServiceError('not-found', 'No encontramos esta pastelería. Revisa el link.')
+}
+
+export async function getPublicShop(slug: string): Promise<PublicShop> {
+  await simulateNetwork()
+  requireShop(slug)
+  return { slug, name: brand.name, priceList: readStoredPriceList() }
+}
+
+/**
+ * El cliente manda su solicitud. El precio aproximado se calcula aquí con la
+ * lista guardada: nunca se confía en un precio que mande el formulario.
+ * TODO backend: limitar cuántas solicitudes manda una misma IP o teléfono por hora,
+ * porque este endpoint no pide sesión y es fácil llenarlo de basura.
+ */
+export async function submitRequest(slug: string, input: OrderRequestInput): Promise<{ id: string }> {
+  await simulateNetwork()
+  requireShop(slug)
+  validate(input)
+  const request: OrderRequest = {
+    ...input,
+    customer: { name: input.customer.name.trim(), phone: formatPhone(input.customer.phone) },
+    design: input.design.trim(),
+    id: newId(),
+    estimatedPrice: quoteOrder(input, readStoredPriceList()).total,
+    status: 'new',
+    createdAt: new Date(),
+  }
+  saveAll([...loadAll(), requestToDto(request)])
+  return { id: request.id }
+}
+
+function validate(input: OrderRequestInput): void {
+  if (!input.customer.name.trim()) throw new ServiceError('invalid', 'Escribe tu nombre.')
+  if (phoneDigits(input.customer.phone).length !== 10) throw new ServiceError('invalid', 'Escribe tu WhatsApp a 10 dígitos.')
+  if (input.items.length === 0) throw new ServiceError('invalid', 'Escoge al menos un producto.')
+  if (Number.isNaN(input.deliveryAt.getTime())) throw new ServiceError('invalid', 'Revisa la fecha de entrega.')
+  // La pastelería necesita al menos un día para preparar el pedido.
+  const tomorrow = startOfDay(new Date())
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  if (input.deliveryAt < tomorrow) throw new ServiceError('invalid', 'La entrega debe ser a partir de mañana.')
+  if (input.delivery.method === 'delivery' && !input.delivery.address.trim()) throw new ServiceError('invalid', 'Escribe a dónde lo llevamos.')
+}
+
+/** La bandeja: primero las nuevas, de la más reciente a la más vieja. */
+export async function getRequests(): Promise<OrderRequest[]> {
+  await simulateNetwork()
+  requireCurrentUser()
+  return loadAll()
+    .map(requestFromDto)
+    .sort((a, b) => Number(b.status === 'new') - Number(a.status === 'new') || b.createdAt.getTime() - a.createdAt.getTime())
+}
+
+export async function rejectRequest(id: string): Promise<OrderRequest> {
+  await simulateNetwork()
+  const user = requireCurrentUser()
+  return review(id, (r) => ({ ...r, status: 'rejected', reviewedBy: user, reviewedAt: new Date().toISOString() }))
+}
+
+/**
+ * Marca una solicitud como aceptada. Solo la llama ordersService.createOrder,
+ * en el mismo paso en que crea el pedido.
+ */
+export function markAccepted(id: string, orderId: string): void {
+  const user = requireCurrentUser()
+  review(id, (r) => ({ ...r, status: 'accepted', orderId, reviewedBy: user, reviewedAt: new Date().toISOString() }))
+}
+
+/** Revisa que la solicitud exista y siga nueva antes de que se pueda crear el pedido. */
+export function assertReviewable(id: string): void {
+  const request = loadAll().find((r) => r.id === id)
+  if (!request) throw new ServiceError('not-found', 'No encontramos esta solicitud.')
+  if (request.status !== 'new') throw new ServiceError('conflict', 'Esta solicitud ya se revisó.')
+}
+
+function review(id: string, apply: (request: OrderRequestDto) => OrderRequestDto): OrderRequest {
+  assertReviewable(id)
+  const requests = loadAll()
+  const index = requests.findIndex((r) => r.id === id)
+  requests[index] = apply(requests[index])
+  saveAll(requests)
+  return requestFromDto(requests[index])
+}

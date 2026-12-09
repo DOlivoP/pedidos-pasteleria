@@ -6,6 +6,7 @@ import { ServiceError } from './errors'
 import { formatPrice } from '../utils/payments'
 import { newId, readJson, simulateNetwork, writeJson } from './mock/network'
 import { createSampleOrders } from './mock/sampleOrders'
+import { assertReviewable, markAccepted } from './requestsService'
 
 /*
   Pedidos. Cada función regresa una promesa, igual que una llamada a la API.
@@ -78,13 +79,14 @@ export async function getOrder(id: string): Promise<Order> {
   return orderFromDto(orders[findIndex(orders, id)])
 }
 
-// TODO backend: POST /api/orders
+// TODO backend: POST /api/orders. Con requestId, el pedido y la solicitud se guardan en una sola transacción.
 export async function createOrder(input: CreateOrderInput): Promise<Order> {
   await simulateNetwork()
   validate(input)
   if (input.deposit < 0) throw new ServiceError('invalid', 'El anticipo no puede ser negativo.')
   if (input.deposit > input.totalPrice) throw new ServiceError('invalid', `El anticipo no puede ser mayor al precio (${formatPrice(input.totalPrice)}).`)
   const user = requireCurrentUser()
+  if (input.requestId) assertReviewable(input.requestId)
   const now = new Date().toISOString()
   const id = newId()
   const order: OrderDto = {
@@ -98,6 +100,7 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
   const orders = loadAll()
   orders.push(order)
   saveAll(orders)
+  if (input.requestId) markAccepted(input.requestId, id)
   return orderFromDto(order)
 }
 

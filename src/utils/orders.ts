@@ -42,6 +42,7 @@ export const CHANNEL_LABELS: Record<Channel, string> = {
   whatsapp: 'WhatsApp',
   facebook: 'Facebook',
   'in-person': 'En persona',
+  link: 'el link de pedidos',
 }
 
 export function channelSentence(channel: Channel): string {

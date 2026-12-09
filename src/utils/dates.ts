@@ -94,3 +94,19 @@ export function combineDateTime(day: string, time: string): Date | undefined {
   date.setHours(Number(match[1]), Number(match[2]))
   return date
 }
+
+/** "hace un momento", "hace 5 min", "hace 3 h", "ayer", "el 2 de octubre". */
+export function timeAgo(date: Date, now: Date): string {
+  const minutes = Math.floor((now.getTime() - date.getTime()) / 60_000)
+  if (minutes < 1) return 'hace un momento'
+  if (minutes < 60) return `hace ${minutes} min`
+  if (isSameDay(date, now)) return `hace ${Math.floor(minutes / 60)} h`
+  if (isSameDay(date, addDays(now, -1))) return 'ayer'
+  return `el ${formatDayMonth(date)}`
+}
+
+/** "Hoy, 1:30 p. m.", "Mañana, 9:00 a. m." o "Vie 6, 7:00 p. m." */
+export function whenLabel(date: Date, now: Date): string {
+  const day = relativeDay(date, now)
+  return `${day.startsWith('el ') ? formatShortDay(date) : capitalize(day)}, ${formatTime(date)}`
+}
