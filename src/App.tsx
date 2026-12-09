@@ -1,7 +1,6 @@
 import { DemoShowcase } from './components/DemoShowcase'
 import { CloseIcon } from './components/icons'
 import marmol from './assets/marmol-rosa.jpg'
-import { firebase } from './firebase'
 import { LogoFull } from './components/Logo'
 import { useRoute } from './router'
 import { CalendarScreen } from './screens/CalendarScreen'
@@ -58,7 +57,7 @@ function Shell() {
   }
   if (status === 'signed-out') return <LoginScreen />
 
-  // Los pedidos se cargan solo con la sesión abierta (Firebase no los deja ver sin ella).
+  // Los pedidos se cargan solo con la sesión abierta (la API pedirá el token).
   return (
     <OrdersProvider>
       <CurrentScreen />
@@ -77,8 +76,8 @@ function Screen() {
 }
 
 /**
- * En el modo muestra, en computadora la app se ve dentro de un marco de celular
- * con un panel que explica el proyecto. En el celular se ve igual que siempre.
+ * En computadora la app se ve dentro de un marco de celular con un panel que
+ * explica el proyecto. En el celular se ve igual que siempre.
  */
 function DemoLayout() {
   return (
@@ -95,5 +94,9 @@ function DemoLayout() {
 }
 
 export default function App() {
-  return <SessionProvider>{firebase ? <Screen /> : <DemoLayout />}</SessionProvider>
+  return (
+    <SessionProvider>
+      <DemoLayout />
+    </SessionProvider>
+  )
 }

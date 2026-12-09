@@ -1,0 +1,120 @@
+import type { CreateOrderInput, Order, OrderInput, OrderStatus } from '../types/order'
+import { dateKey } from '../utils/dates'
+import { requireCurrentUser } from './authService'
+import { orderFromDto, orderInputToDto, orderToDto, type OrderDto } from './dto'
+import { ServiceError } from './errors'
+import { newId, readJson, simulateNetwork, writeJson } from './mock/network'
+import { createSampleOrders } from './mock/sampleOrders'
+
+/*
+  Pedidos. Cada función regresa una promesa, igual que una llamada a la API.
+  Por ahora los pedidos viven en localStorage, guardados como DTOs (JSON).
+  Cuando llegue el backend, solo cambia el cuerpo de estas funciones.
+*/
+
+const ORDERS_KEY = 'orders.v1'
+/** El día en que se crearon los pedidos de ejemplo ("2026-12-08"). */
+const SEED_DAY_KEY = 'orders.seedDay'
+
+/**
+ * Los pedidos de ejemplo se acomodan alrededor de hoy. Si se crearon otro día,
+ * se vuelven a crear: así el modo muestra nunca amanece vacío.
+ */
+function loadAll(): OrderDto[] {
+  const today = dateKey(new Date())
+  const stored = readJson<OrderDto[]>(ORDERS_KEY)
+  if (stored && readJson<string>(SEED_DAY_KEY) === today) return stored
+  const seeded = createSampleOrders().map(orderToDto)
+  saveAll(seeded)
+  writeJson(SEED_DAY_KEY, today)
+  return seeded
+}
+
+function saveAll(orders: OrderDto[]): void {
+  writeJson(ORDERS_KEY, orders)
+}
+
+function findIndex(orders: OrderDto[], id: string): number {
+  const index = orders.findIndex((o) => o.id === id)
+  if (index === -1) throw new ServiceError('not-found', 'No encontramos este pedido.')
+  return index
+}
+
+/** Cambia un pedido guardado y regresa cómo quedó. */
+function change(id: string, apply: (order: OrderDto) => OrderDto): Order {
+  const orders = loadAll()
+  const index = findIndex(orders, id)
+  orders[index] = apply(orders[index])
+  saveAll(orders)
+  return orderFromDto(orders[index])
+}
+
+/** Las mismas reglas que pondrá el backend con Bean Validation. */
+function validate(input: OrderInput): void {
+  if (!input.customer.name.trim()) throw new ServiceError('invalid', 'Falta el nombre del cliente.')
+  if (input.items.length === 0) throw new ServiceError('invalid', 'El pedido necesita al menos un producto.')
+  if (!(input.totalPrice > 0)) throw new ServiceError('invalid', 'El precio debe ser mayor a cero.')
+  if (Number.isNaN(input.deliveryAt.getTime())) throw new ServiceError('invalid', 'Revisa la fecha de entrega.')
+  if (input.delivery.method === 'delivery' && !input.delivery.address.trim()) throw new ServiceError('invalid', 'Falta la dirección de entrega.')
+}
+
+// TODO backend: GET /api/orders (con un rango de fechas para no traer todo el historial).
+export async function getOrders(): Promise<Order[]> {
+  await simulateNetwork()
+  return loadAll().map(orderFromDto)
+}
+
+// TODO backend: GET /api/orders/{id}
+export async function getOrder(id: string): Promise<Order> {
+  await simulateNetwork()
+  const orders = loadAll()
+  return orderFromDto(orders[findIndex(orders, id)])
+}
+
+// TODO backend: POST /api/orders
+export async function createOrder(input: CreateOrderInput): Promise<Order> {
+  await simulateNetwork()
+  validate(input)
+  if (input.deposit < 0) throw new ServiceError('invalid', 'El anticipo no puede ser negativo.')
+  const user = requireCurrentUser()
+  const now = new Date().toISOString()
+  const id = newId()
+  const order: OrderDto = {
+    ...orderInputToDto(input),
+    id,
+    payments: input.deposit > 0 ? [{ id: newId(), amount: input.deposit, paidAt: now, receivedBy: user }] : [],
+    status: 'pending',
+    createdBy: user,
+    createdAt: now,
+  }
+  const orders = loadAll()
+  orders.push(order)
+  saveAll(orders)
+  return orderFromDto(order)
+}
+
+// TODO backend: PUT /api/orders/{id}
+export async function updateOrder(id: string, input: OrderInput): Promise<Order> {
+  await simulateNetwork()
+  validate(input)
+  requireCurrentUser()
+  return change(id, (order) => ({ ...order, ...orderInputToDto(input) }))
+}
+
+// TODO backend: PATCH /api/orders/{id}/status
+export async function updateOrderStatus(id: string, status: OrderStatus): Promise<Order> {
+  await simulateNetwork()
+  requireCurrentUser()
+  return change(id, (order) => ({ ...order, status }))
+}
+
+// TODO backend: POST /api/orders/{id}/payments
+export async function addPayment(id: string, amount: number): Promise<Order> {
+  await simulateNetwork()
+  if (!(amount > 0)) throw new ServiceError('invalid', 'Escribe cuánto pagaron.')
+  const user = requireCurrentUser()
+  return change(id, (order) => ({
+    ...order,
+    payments: [...order.payments, { id: newId(), amount, paidAt: new Date().toISOString(), receivedBy: user }],
+  }))
+}

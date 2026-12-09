@@ -1,68 +1,99 @@
+import type { User } from './user'
+
+/*
+  Tipos de los pedidos tal como los usa la app.
+  Están pensados como los DTOs que regresará la API: cuando llegue el backend,
+  el JSON trae las fechas como texto ISO y los servicios las convierten a Date
+  (ver src/services/dto.ts).
+*/
+
 export type Channel = 'whatsapp' | 'facebook' | 'in-person'
 
 export type Customer = {
-    name: string
-    phone: string
-    channel: Channel
+  name: string
+  phone: string
+  channel: Channel
+}
+
+export type Tier = {
+  flavor: string
+  filling: string
+}
+
+export type Cake = {
+  kind: 'cake'
+  people: number
+  shape: 'round' | 'sheet'
+  tiers: Tier[]
 }
 
 export type Cupcake = {
-    kind: 'cupcake'
-    quantity: number
-    flavor: string
-    filling: string
+  kind: 'cupcake'
+  quantity: number
+  flavor: string
+  filling: string
 }
 
+export type IndividualCake = {
+  kind: 'individual'
+  quantity: number
+  flavor: string
+  filling: string
+}
+
+/** Una línea del pedido. `kind` dice de qué tipo es (unión discriminada). */
+export type OrderItem = Cake | Cupcake | IndividualCake
+
 export type HomeDelivery = {
-    method: 'delivery'
-    address: string
+  method: 'delivery'
+  address: string
 }
 
 export type Pickup = {
-    method: 'pickup'
+  method: 'pickup'
 }
 
 export type DeliveryMethod = HomeDelivery | Pickup
 
-export type Tier = {
-    flavor: string
-    filling: string
-}
-
-export type Cake = {
-    kind: 'cake'
-    people: number
-    shape: 'round' | 'sheet'
-    tiers: Tier[]
-}
-
-export type IndividualCake = {
-    kind: 'individual'
-    quantity: number
-    flavor: string
-    filling: string
-}
-
-export type Product = Cupcake | Cake | IndividualCake
-
 export type Payment = {
-    amount: number
-    paidAt: Date
-    receivedBy: string
+  id: string
+  /** En pesos. En el backend será BigDecimal; en JSON llega como número. */
+  amount: number
+  paidAt: Date
+  receivedBy: User
 }
 
 export type OrderStatus = 'pending' | 'delivered' | 'cancelled'
 
 export type Order = {
-    id: string
-    customer: Customer
-    products: Product[]
-    design: string
-    deliveryAt: Date
-    delivery: DeliveryMethod
-    totalPrice: number
-    payments: Payment[]
-    status: OrderStatus
-    createdBy: string
-    createdAt: Date
+  id: string
+  customer: Customer
+  items: OrderItem[]
+  design: string
+  deliveryAt: Date
+  delivery: DeliveryMethod
+  /** En pesos. */
+  totalPrice: number
+  payments: Payment[]
+  status: OrderStatus
+  createdBy: User
+  createdAt: Date
+}
+
+/**
+ * Lo que la app manda para crear o editar un pedido.
+ * El servidor pone el id, el estado, quién lo registró y cuándo.
+ */
+export type OrderInput = {
+  customer: Customer
+  items: OrderItem[]
+  design: string
+  deliveryAt: Date
+  delivery: DeliveryMethod
+  totalPrice: number
+}
+
+/** Al crear un pedido se puede registrar el anticipo en el mismo paso. */
+export type CreateOrderInput = OrderInput & {
+  deposit: number
 }

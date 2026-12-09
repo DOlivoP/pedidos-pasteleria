@@ -49,7 +49,7 @@ export function SecondaryButton({ className = '', ...props }: ButtonHTMLAttribut
   return (
     <button
       {...props}
-      className={`flex h-12 items-center justify-center gap-2 rounded-md border-[1.5px] border-borde-control bg-superficie px-4 text-etiqueta text-tinta ${className}`}
+      className={`flex h-12 items-center justify-center gap-2 rounded-md border-[1.5px] border-borde-control bg-superficie px-4 text-etiqueta text-tinta disabled:opacity-60 ${className}`}
     />
   )
 }

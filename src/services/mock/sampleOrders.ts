@@ -1,10 +1,10 @@
-import type { Order, Payment, Product } from '../types/order'
-import { addDays, startOfDay } from '../utils/dates'
+import type { Order, OrderItem, Payment } from '../../types/order'
+import { addDays, startOfDay } from '../../utils/dates'
+import { DEMO_USERS } from './users'
 
 /*
-  Pedidos de ejemplo para enseñar la app. Se arman alrededor del día de hoy
-  para que siempre se vea "llena". Se crean una sola vez: después se guardan
-  en el celular y ya no cambian.
+  Pedidos de ejemplo, inventados, para el modo muestra. Se arman alrededor
+  del día de hoy para que la app siempre se vea con trabajo.
 */
 
 const NAMES = [
@@ -64,7 +64,7 @@ export function createSampleOrders(now: Date = new Date()): Order[] {
   const orders: Order[] = []
   let nameIndex = 0
 
-  function makeProduct(): { product: Product; price: number } {
+  function makeItem(): { item: OrderItem; price: number } {
     const roll = rand()
     const [flavor, filling] = pick(FLAVORS)
     if (roll < 0.62) {
@@ -75,37 +75,38 @@ export function createSampleOrders(now: Date = new Date()): Order[] {
         return { flavor: f, filling: r }
       })
       const shape = people >= 30 && rand() < 0.5 ? 'sheet' : 'round'
-      return { product: { kind: 'cake', people, shape, tiers }, price: Math.round((people * 40 + floors * 100) / 50) * 50 }
+      return { item: { kind: 'cake', people, shape, tiers }, price: Math.round((people * 40 + floors * 100) / 50) * 50 }
     }
     if (roll < 0.85) {
       const quantity = pick([12, 12, 24, 36])
-      return { product: { kind: 'cupcake', quantity, flavor, filling }, price: quantity * 20 }
+      return { item: { kind: 'cupcake', quantity, flavor, filling }, price: quantity * 20 }
     }
     const quantity = pick([4, 6, 8])
-    return { product: { kind: 'individual', quantity, flavor, filling }, price: quantity * 60 }
+    return { item: { kind: 'individual', quantity, flavor, filling }, price: quantity * 60 }
   }
 
   function makeOrder(at: Date, status: Order['status'], paidInFull = false): Order {
-    const { product, price } = makeProduct()
+    const { item, price } = makeItem()
+    const id = `ejemplo-${orders.length + 1}`
     const name = NAMES[nameIndex++ % NAMES.length]
-    const createdBy = rand() < 0.5 ? 'ana' : 'luis'
+    const createdBy = rand() < 0.5 ? DEMO_USERS[0] : DEMO_USERS[1]
     const createdAt = addDays(at, -(2 + Math.floor(rand() * 8)))
     const payRoll = rand()
     const payments: Payment[] = []
     if (paidInFull || payRoll < 0.45) {
-      payments.push({ amount: price, paidAt: createdAt, receivedBy: createdBy })
+      payments.push({ id: `${id}-pago-1`, amount: price, paidAt: createdAt, receivedBy: createdBy })
     } else if (payRoll < 0.8) {
-      payments.push({ amount: Math.round(price / 2 / 50) * 50, paidAt: createdAt, receivedBy: createdBy })
+      payments.push({ id: `${id}-pago-1`, amount: Math.round(price / 2 / 50) * 50, paidAt: createdAt, receivedBy: createdBy })
     }
     const delivery = rand() < 0.55 ? { method: 'delivery' as const, address: pick(ADDRESSES) } : { method: 'pickup' as const }
     return {
-      id: `ejemplo-${orders.length + 1}`,
+      id,
       customer: {
         name,
-        phone: `744 ${100 + Math.floor(rand() * 900)} ${1000 + Math.floor(rand() * 9000)}`,
+        phone: `55 ${100 + Math.floor(rand() * 900)} ${1000 + Math.floor(rand() * 9000)}`,
         channel: pick(['whatsapp', 'whatsapp', 'facebook', 'in-person'] as const),
       },
-      products: [product],
+      items: [item],
       design: pick(DESIGNS),
       deliveryAt: at,
       delivery,

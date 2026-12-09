@@ -1,17 +1,25 @@
 import { useState } from 'react'
 import { LogoFull } from '../components/Logo'
 import { PrimaryButton } from '../components/ui'
-import { USERS } from '../config'
 import { useSession } from '../store/context'
 
 export function LoginScreen() {
-  const { login, mode } = useSession()
-  const [userId, setUserId] = useState(USERS[0].id)
+  const { login, loginUsers } = useSession()
+  const [userId, setUserId] = useState(loginUsers[0]?.id ?? '')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
-  const user = USERS.find((u) => u.id === userId) ?? USERS[0]
+  const user = loginUsers.find((u) => u.id === userId) ?? loginUsers[0]
+
+  if (!user) {
+    return (
+      <main className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
+        <p role="alert">No pudimos cargar la pantalla de entrada.</p>
+        <PrimaryButton onClick={() => window.location.reload()}>Intentar de nuevo</PrimaryButton>
+      </main>
+    )
+  }
 
   return (
     <main className="flex h-full flex-col gap-6 overflow-y-auto px-6 pt-14 pb-6">
@@ -39,7 +47,7 @@ export function LoginScreen() {
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-3 w-full text-center font-titulos text-titulo-pantalla">¿Quién eres?</legend>
           <div className="flex gap-3">
-            {USERS.map((u) => {
+            {loginUsers.map((u) => {
               const selected = u.id === userId
               return (
                 <button
@@ -94,7 +102,8 @@ export function LoginScreen() {
         </PrimaryButton>
       </form>
 
-      {mode === 'demo' && <p className="text-center text-detalle text-tinta-suave">Modo muestra: los pedidos son de ejemplo.</p>}
+      {/* TODO backend: quitar este aviso cuando el inicio de sesión sea real. */}
+      <p className="text-center text-detalle text-tinta-suave">Modo muestra: los pedidos son de ejemplo.</p>
     </main>
   )
 }

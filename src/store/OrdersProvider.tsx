@@ -1,119 +1,94 @@
-import { arrayUnion, collection, doc, onSnapshot, query, setDoc, Timestamp, updateDoc, where } from 'firebase/firestore'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { DAYS_OF_HISTORY } from '../config'
-import { createSampleOrders } from '../data/sampleOrders'
-import { firebase } from '../firebase'
-import type { Order, OrderStatus, Payment } from '../types/order'
-import { addDays, dateKey, startOfDay } from '../utils/dates'
+import { errorMessage } from '../services/errors'
+import * as ordersService from '../services/ordersService'
+import type { Order } from '../types/order'
 import { OrdersContext, type LoadStatus, type OrdersStore } from './context'
-import { ORDERS_COLLECTION, orderFromDoc, orderToDoc, paymentToDoc } from './firestoreOrders'
-import { loadOrders, saveOrders } from './storage'
+
+/*
+  Guarda en memoria los pedidos que regresa ordersService y los comparte con
+  todas las pantallas. Los cambios se mandan al servicio y, cuando responde,
+  se reemplaza el pedido con la versión que regresó (la del "servidor").
+*/
 
 const NO_IDS: ReadonlySet<string> = new Set()
 
+function upsert(list: Order[], order: Order): Order[] {
+  return list.some((o) => o.id === order.id) ? list.map((o) => (o.id === order.id ? order : o)) : [...list, order]
+}
+
 export function OrdersProvider({ children }: { children: ReactNode }) {
-  return firebase ? <FirebaseOrders>{children}</FirebaseOrders> : <DemoOrders>{children}</DemoOrders>
-}
-
-/* ---------- Modo muestra: pedidos de ejemplo guardados en el celular ---------- */
-
-function DemoOrders({ children }: { children: ReactNode }) {
-  const [day] = useState(() => dateKey(new Date()))
-  const [orders, setOrders] = useState<Order[]>(() => loadOrders(day) ?? createSampleOrders())
-
-  useEffect(() => saveOrders(orders, day), [orders, day])
-
-  const update = useCallback((id: string, change: (order: Order) => Order) => {
-    setOrders((list) => list.map((o) => (o.id === id ? change(o) : o)))
-  }, [])
-
-  const store = useMemo<OrdersStore>(
-    () => ({
-      status: 'ready',
-      retry: () => {},
-      orders,
-      unsyncedIds: NO_IDS,
-      writeError: undefined,
-      clearWriteError: () => {},
-      getOrder: (id) => orders.find((o) => o.id === id),
-      saveOrder: (order) =>
-        setOrders((list) => (list.some((o) => o.id === order.id) ? list.map((o) => (o.id === order.id ? order : o)) : [...list, order])),
-      addPayment: (id, payment: Payment) => update(id, (o) => ({ ...o, payments: [...o.payments, payment] })),
-      setStatus: (id, status: OrderStatus) => update(id, (o) => ({ ...o, status })),
-    }),
-    [orders, update],
-  )
-
-  return <OrdersContext.Provider value={store}>{children}</OrdersContext.Provider>
-}
-
-/* ---------- Firebase: pedidos compartidos entre los celulares ---------- */
-
-function writeErrorMessage(error: unknown): string {
-  const code = (error as { code?: string }).code
-  if (code === 'permission-denied') return 'No se guardó: tu cuenta no tiene permiso. Revisa que tu correo esté dado de alta.'
-  return 'No se pudo guardar el último cambio. Revisa tu internet e intenta otra vez.'
-}
-
-function FirebaseOrders({ children }: { children: ReactNode }) {
-  const { db } = firebase!
   const [orders, setOrders] = useState<Order[]>([])
   const [status, setStatus] = useState<LoadStatus>('loading')
-  const [unsyncedIds, setUnsyncedIds] = useState<ReadonlySet<string>>(NO_IDS)
-  const [writeError, setWriteError] = useState<string>()
   const [attempt, setAttempt] = useState(0)
+  const [savingIds, setSavingIds] = useState<ReadonlySet<string>>(NO_IDS)
+  const [writeError, setWriteError] = useState<string>()
 
   useEffect(() => {
-    // Solo los pedidos recientes y futuros: así cada apertura de la app lee menos.
-    const since = Timestamp.fromDate(addDays(startOfDay(new Date()), -DAYS_OF_HISTORY))
-    const recent = query(collection(db, ORDERS_COLLECTION), where('deliveryAt', '>=', since))
-
-    // includeMetadataChanges avisa también cuándo un cambio ya subió al servidor.
-    return onSnapshot(
-      recent,
-      { includeMetadataChanges: true },
-      (snapshot) => {
-        setOrders(snapshot.docs.map(orderFromDoc))
-        setUnsyncedIds(new Set(snapshot.docs.filter((d) => d.metadata.hasPendingWrites).map((d) => d.id)))
+    let cancelled = false
+    ordersService.getOrders().then(
+      (list) => {
+        if (cancelled) return
+        setOrders(list)
         setStatus('ready')
       },
       (error) => {
         console.error('No se pudieron cargar los pedidos', error)
-        setStatus('error')
+        if (!cancelled) setStatus('error')
       },
     )
-  }, [db, attempt])
-
-  const store = useMemo<OrdersStore>(() => {
-    const ref = (id: string) => doc(db, ORDERS_COLLECTION, id)
-    // Sin internet, Firestore guarda en el celular al momento y la promesa
-    // termina hasta que sube. Por eso no se espera: solo se avisa si falla.
-    const report = (error: unknown) => {
-      console.error('No se pudo guardar', error)
-      setWriteError(writeErrorMessage(error))
+    return () => {
+      cancelled = true
     }
-    return {
+  }, [attempt])
+
+  const markSaving = useCallback((id: string, saving: boolean) => {
+    setSavingIds((current) => {
+      const next = new Set(current)
+      if (saving) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }, [])
+
+  /** Corre un cambio: marca el pedido como "guardando", y al terminar actualiza la lista o avisa del error. */
+  const run = useCallback(
+    async (id: string | undefined, action: () => Promise<Order>): Promise<Order | undefined> => {
+      if (id) markSaving(id, true)
+      try {
+        const saved = await action()
+        setOrders((list) => upsert(list, saved))
+        setWriteError(undefined)
+        return saved
+      } catch (error) {
+        console.error('No se pudo guardar', error)
+        setWriteError(errorMessage(error, 'No se pudo guardar el último cambio. Intenta otra vez.'))
+        return undefined
+      } finally {
+        if (id) markSaving(id, false)
+      }
+    },
+    [markSaving],
+  )
+
+  const store = useMemo<OrdersStore>(
+    () => ({
       status,
       retry: () => {
         setStatus('loading')
         setAttempt((n) => n + 1)
       },
       orders,
-      unsyncedIds,
+      savingIds,
       writeError,
       clearWriteError: () => setWriteError(undefined),
       getOrder: (id) => orders.find((o) => o.id === id),
-      saveOrder: (order) => {
-        setDoc(ref(order.id), orderToDoc(order)).catch(report)
-      },
-      addPayment: (id, payment) => {
-        updateDoc(ref(id), { payments: arrayUnion(paymentToDoc(payment)) }).catch(report)
-      },
-      setStatus: (id, newStatus) => {
-        updateDoc(ref(id), { status: newStatus }).catch(report)
-      },
-    }
-  }, [db, orders, status, unsyncedIds, writeError])
+      createOrder: (input) => run(undefined, () => ordersService.createOrder(input)),
+      updateOrder: (id, input) => run(id, () => ordersService.updateOrder(id, input)),
+      addPayment: (id, amount) => run(id, () => ordersService.addPayment(id, amount)),
+      setStatus: (id, newStatus) => run(id, () => ordersService.updateOrderStatus(id, newStatus)),
+    }),
+    [orders, status, savingIds, writeError, run],
+  )
 
   return <OrdersContext.Provider value={store}>{children}</OrdersContext.Provider>
 }

@@ -2,8 +2,8 @@ import { useState, type ReactNode } from 'react'
 import { PlusIcon, TrashIcon } from '../components/icons'
 import { BackHeader, Choice, Field, inputClass, PrimaryButton, SecondaryButton, Stepper, TextInput } from '../components/ui'
 import { goBack, navigate } from '../router'
-import { useCurrentUser, useOrders } from '../store/context'
-import type { Channel, Order, Product, Tier } from '../types/order'
+import { useOrders } from '../store/context'
+import type { Channel, Order, OrderInput, OrderItem, Tier } from '../types/order'
 import { combineDateTime, dateKey, timeKey } from '../utils/dates'
 import { newId } from '../utils/orders'
 import { formatPrice, getPaymentSummary } from '../utils/payments'
@@ -42,7 +42,7 @@ function emptyProduct(): ProductDraft {
   return { key: newId(), kind: 'cake', cakeSize: 'people', people: 20, shape: 'round', tiers: [{ flavor: '', filling: '' }], quantity: 12, flavor: '', filling: '' }
 }
 
-function toDraft(product: Product): ProductDraft {
+function toDraft(product: OrderItem): ProductDraft {
   const base = emptyProduct()
   switch (product.kind) {
     case 'cake':
@@ -54,7 +54,7 @@ function toDraft(product: Product): ProductDraft {
   }
 }
 
-function fromDraft(d: ProductDraft): Product {
+function fromDraft(d: ProductDraft): OrderItem {
   const flavor = d.flavor.trim()
   const filling = d.filling.trim()
   if (d.kind === 'cupcake') return { kind: 'cupcake', quantity: d.quantity, flavor, filling }
@@ -73,7 +73,7 @@ function initialDraft(order: Order | undefined, day: string | undefined): Draft 
     name: order.customer.name,
     phone: order.customer.phone,
     channel: order.customer.channel,
-    products: order.products.map(toDraft),
+    products: order.items.map(toDraft),
     design: order.design,
     day: dateKey(order.deliveryAt),
     time: timeKey(order.deliveryAt),
@@ -107,8 +107,8 @@ export function OrderFormScreen({ orderId, day }: { orderId?: string; day?: stri
 }
 
 function OrderForm({ existing, day }: { existing: Order | undefined; day: string | undefined }) {
-  const { saveOrder } = useOrders()
-  const user = useCurrentUser()
+  const { createOrder, updateOrder } = useOrders()
+  const [saving, setSaving] = useState(false)
   const [draft, setDraft] = useState<Draft>(() => initialDraft(existing, day))
   const [errors, setErrors] = useState<Errors>({})
 
@@ -123,7 +123,8 @@ function OrderForm({ existing, day }: { existing: Order | undefined; day: string
   const alreadyPaid = existing ? existing.totalPrice - getPaymentSummary(existing).remaining : toNumber(draft.deposit)
   const remaining = Math.max(0, total - alreadyPaid)
 
-  const submit = () => {
+  const submit = async () => {
+    if (saving) return
     const found: Errors = {}
     if (!draft.name.trim()) found.name = 'Escribe el nombre del cliente.'
     if (!draft.day) found.day = 'Escoge el día.'
@@ -139,24 +140,25 @@ function OrderForm({ existing, day }: { existing: Order | undefined; day: string
       return
     }
 
-    const deposit = toNumber(draft.deposit)
-    const order: Order = {
-      id: existing?.id ?? newId(),
+    const input: OrderInput = {
       customer: { name: draft.name.trim(), phone: draft.phone.trim(), channel: draft.channel },
-      products: draft.products.map(fromDraft),
+      items: draft.products.map(fromDraft),
       design: draft.design.trim(),
       deliveryAt,
       delivery: draft.method === 'delivery' ? { method: 'delivery', address: draft.address.trim() } : { method: 'pickup' },
       totalPrice: total,
-      payments: existing ? existing.payments : deposit > 0 ? [{ amount: deposit, paidAt: new Date(), receivedBy: user.id }] : [],
-      status: existing?.status ?? 'pending',
-      createdBy: existing?.createdBy ?? user.id,
-      createdAt: existing?.createdAt ?? new Date(),
     }
-    saveOrder(order)
 
-    if (existing) goBack(`/pedido/${encodeURIComponent(order.id)}`)
-    else navigate(`/pedido/${encodeURIComponent(order.id)}`, { replace: true })
+    // Si falla, el aviso de error aparece arriba y el formulario se queda como estaba.
+    setSaving(true)
+    const saved = existing ? await updateOrder(existing.id, input) : await createOrder({ ...input, deposit: toNumber(draft.deposit) })
+    if (!saved) {
+      setSaving(false)
+      return
+    }
+
+    if (existing) goBack(`/pedido/${encodeURIComponent(saved.id)}`)
+    else navigate(`/pedido/${encodeURIComponent(saved.id)}`, { replace: true })
   }
 
   return (
@@ -168,7 +170,7 @@ function OrderForm({ existing, day }: { existing: Order | undefined; day: string
         className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto px-4 pt-2 pb-8 *:shrink-0"
         onSubmit={(e) => {
           e.preventDefault()
-          submit()
+          void submit()
         }}
       >
         <FormSection title="Cliente">
@@ -266,7 +268,9 @@ function OrderForm({ existing, day }: { existing: Order | undefined; day: string
           {existing && <div className="-mt-2 text-detalle text-tinta-suave">Los pagos nuevos se registran desde el detalle del pedido.</div>}
         </FormSection>
 
-        <PrimaryButton type="submit">{existing ? 'Guardar cambios' : 'Guardar pedido'}</PrimaryButton>
+        <PrimaryButton type="submit" disabled={saving}>
+          {saving ? 'Guardando…' : existing ? 'Guardar cambios' : 'Guardar pedido'}
+        </PrimaryButton>
       </form>
     </div>
   )

@@ -1,13 +1,12 @@
 import { useState } from 'react'
 import { BottomNav } from '../components/BottomNav'
-import { AlertIcon, CalendarIcon, CloudOffIcon, PinIcon, PlusIcon, StoreIcon } from '../components/icons'
+import { AlertIcon, CalendarIcon, PinIcon, PlusIcon, StoreIcon } from '../components/icons'
 import { Link } from '../components/Link'
 import { LogoBadge } from '../components/Logo'
 import { OrderList, OrderRow, SectionHeader } from '../components/OrderList'
 import { PaymentChip } from '../components/PaymentChip'
 import { SearchButton } from '../components/ui'
-import { useOrders, useSession } from '../store/context'
-import { useOnline } from '../utils/useOnline'
+import { useOrders } from '../store/context'
 import type { Order } from '../types/order'
 import { addDays, capitalize, formatLongDate, formatTime, relativeDay, startOfDay } from '../utils/dates'
 import { byDeliveryTime, describeOrder, ordersOnDay, pluralOrders, remainingTotal } from '../utils/orders'
@@ -18,8 +17,6 @@ type Filter = 'pending' | 'unpaid' | 'delivered'
 
 export function TodayScreen() {
   const { orders, status, retry } = useOrders()
-  const { mode } = useSession()
-  const online = useOnline()
   const now = useNow()
   const [filter, setFilter] = useState<Filter>('pending')
 
@@ -41,7 +38,6 @@ export function TodayScreen() {
 
       <div className="relative min-h-0 flex-1">
         <main className="flex h-full flex-col gap-4 overflow-y-auto px-4 pt-3 pb-24 *:shrink-0">
-          {mode === 'firebase' && !online && <OfflineBanner />}
           {status === 'loading' ? (
             <TodaySkeleton />
           ) : status === 'error' ? (
@@ -183,19 +179,6 @@ function EmptyToday({ orders, now }: { orders: Order[]; now: Date }) {
   )
 }
 
-function OfflineBanner() {
-  return (
-    <div role="status" className="flex items-start gap-3 rounded-md bg-anticipo-fondo px-4 py-3 text-anticipo">
-      <span className="inline-flex pt-0.5">
-        <CloudOffIcon size={20} />
-      </span>
-      <div>
-        <div className="font-bold">Sin conexión</div>
-        <div className="text-etiqueta font-normal">Puedes seguir trabajando. Lo que registres se guarda en cuanto vuelva el internet.</div>
-      </div>
-    </div>
-  )
-}
 
 function LoadError({ onRetry }: { onRetry: () => void }) {
   return (

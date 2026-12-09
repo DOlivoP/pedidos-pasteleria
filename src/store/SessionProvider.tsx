@@ -1,98 +1,52 @@
-import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User as FirebaseUser } from 'firebase/auth'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { DEMO_PASSWORD, USERS, type User } from '../config'
-import { firebase } from '../firebase'
+import * as authService from '../services/authService'
+import { errorMessage } from '../services/errors'
+import type { User } from '../types/user'
 import { SessionContext, type Session } from './context'
-import { loadUserId, saveUserId } from './storage'
+
+type State = { status: Session['status']; user?: User; loginUsers: User[] }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  return firebase ? <FirebaseSession>{children}</FirebaseSession> : <DemoSession>{children}</DemoSession>
-}
+  const [state, setState] = useState<State>({ status: 'checking', loginUsers: [] })
 
-/* ---------- Modo muestra ---------- */
-
-function DemoSession({ children }: { children: ReactNode }) {
-  const [userId, setUserId] = useState<string | undefined>(() => loadUserId())
-  const user = USERS.find((u) => u.id === userId)
+  // Al abrir la app: ¿ya había una sesión en este navegador?
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([authService.getCurrentSession(), authService.getLoginUsers()]).then(
+      ([session, loginUsers]) => {
+        if (cancelled) return
+        setState(session ? { status: 'signed-in', user: session.user, loginUsers } : { status: 'signed-out', loginUsers })
+      },
+      (error) => {
+        console.error('No se pudo revisar la sesión', error)
+        if (!cancelled) setState({ status: 'signed-out', loginUsers: [] })
+      },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const session = useMemo<Session>(
     () => ({
-      mode: 'demo',
-      status: user ? 'signed-in' : 'signed-out',
-      user,
-      login: async (id, password) => {
-        if (password.trim() !== DEMO_PASSWORD) return 'Esa contraseña no es. Revisa e intenta otra vez.'
-        saveUserId(id)
-        setUserId(id)
-        return undefined
-      },
-      logout: () => {
-        saveUserId(undefined)
-        setUserId(undefined)
-      },
-    }),
-    [user],
-  )
-
-  return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>
-}
-
-/* ---------- Firebase ---------- */
-
-function toAppUser(fbUser: FirebaseUser): User {
-  const email = fbUser.email?.toLowerCase() ?? ''
-  return USERS.find((u) => u.email.toLowerCase() === email) ?? { id: email || fbUser.uid, name: fbUser.displayName ?? email, email }
-}
-
-function loginErrorMessage(code: string): string {
-  switch (code) {
-    case 'auth/invalid-credential':
-    case 'auth/wrong-password':
-    case 'auth/user-not-found':
-    case 'auth/invalid-email':
-      return 'Esa contraseña no es. Revisa e intenta otra vez.'
-    case 'auth/network-request-failed':
-      return 'No hay internet. Para entrar la primera vez se necesita conexión.'
-    case 'auth/too-many-requests':
-      return 'Fueron muchos intentos. Espera unos minutos y vuelve a intentar.'
-    default:
-      return 'No se pudo entrar. Intenta otra vez.'
-  }
-}
-
-function FirebaseSession({ children }: { children: ReactNode }) {
-  const { auth } = firebase!
-  const [state, setState] = useState<{ status: Session['status']; user?: User }>({ status: 'checking' })
-
-  // Firebase recuerda la sesión en el celular: solo se pide la contraseña una vez.
-  useEffect(
-    () =>
-      onAuthStateChanged(auth, (fbUser) => {
-        setState(fbUser ? { status: 'signed-in', user: toAppUser(fbUser) } : { status: 'signed-out' })
-      }),
-    [auth],
-  )
-
-  const session = useMemo<Session>(
-    () => ({
-      mode: 'firebase',
       status: state.status,
       user: state.user,
-      login: async (id, password) => {
-        const user = USERS.find((u) => u.id === id)
-        if (!user) return 'No encontramos a esa persona.'
+      loginUsers: state.loginUsers,
+      login: async (userId, password) => {
         try {
-          await signInWithEmailAndPassword(auth, user.email, password)
+          const { user } = await authService.login(userId, password)
+          setState((s) => ({ ...s, status: 'signed-in', user }))
           return undefined
         } catch (error) {
-          return loginErrorMessage((error as { code?: string }).code ?? '')
+          return errorMessage(error, 'No se pudo entrar. Intenta otra vez.')
         }
       },
       logout: () => {
-        void signOut(auth)
+        void authService.logout()
+        setState((s) => ({ ...s, status: 'signed-out', user: undefined }))
       },
     }),
-    [auth, state],
+    [state],
   )
 
   return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>

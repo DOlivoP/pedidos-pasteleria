@@ -105,12 +105,6 @@ export const CalendarIcon = (p: IconProps) => (
   </Icon>
 )
 
-export const CloudOffIcon = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M3 3l18 18M8.5 7.3A6 6 0 0 1 17.6 10H18a4 4 0 0 1 2.4 7.2M17 18H7a5 5 0 0 1-1.6-9.7" />
-  </Icon>
-)
-
 export const AlertIcon = (p: IconProps) => (
   <Icon {...p}>
     <circle cx="12" cy="12" r="9" />

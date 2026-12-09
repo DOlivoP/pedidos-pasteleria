@@ -3,7 +3,6 @@ import type { Order } from '../types/order'
 import { formatTimeParts } from '../utils/dates'
 import { describeOrder } from '../utils/orders'
 import { useOrders } from '../store/context'
-import { CloudOffIcon } from './icons'
 import { Link } from './Link'
 import { PaymentChip } from './PaymentChip'
 
@@ -32,7 +31,7 @@ type OrderRowProps = {
 }
 
 export function OrderRow({ order, leading, leadingWidth = 'normal', tone = 'normal', name }: OrderRowProps) {
-  const { unsyncedIds } = useOrders()
+  const { savingIds } = useOrders()
   const time = formatTimeParts(order.deliveryAt)
   const top = leading?.top ?? time.time
   const bottom = leading?.bottom ?? time.period
@@ -48,10 +47,9 @@ export function OrderRow({ order, leading, leadingWidth = 'normal', tone = 'norm
       </div>
       <div className="min-w-0 grow">
         <div className="truncate font-bold">{name ?? order.customer.name}</div>
-        {unsyncedIds.has(order.id) ? (
-          <div className="flex items-center gap-1 text-etiqueta text-anticipo">
-            <CloudOffIcon size={16} />
-            Por guardar
+        {savingIds.has(order.id) ? (
+          <div role="status" className="text-etiqueta text-anticipo">
+            Guardando…
           </div>
         ) : (
           <div className="truncate text-etiqueta font-normal text-tinta-suave">{describeOrder(order)}</div>

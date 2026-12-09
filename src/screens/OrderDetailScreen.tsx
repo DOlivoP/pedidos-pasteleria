@@ -1,19 +1,18 @@
 import { useState, type ReactNode } from 'react'
-import { ChatIcon, CheckIcon, ClockIcon, CloudOffIcon, PinIcon, StoreIcon } from '../components/icons'
+import { ChatIcon, CheckIcon, ClockIcon, PinIcon, StoreIcon } from '../components/icons'
 import { Link } from '../components/Link'
 import { PaymentChip } from '../components/PaymentChip'
 import { BackHeader, Card, PrimaryButton, SecondaryButton } from '../components/ui'
-import { userName } from '../config'
 import { goBack } from '../router'
-import { useCurrentUser, useOrders } from '../store/context'
-import type { Order, Product } from '../types/order'
+import { useOrders } from '../store/context'
+import type { Order, OrderItem } from '../types/order'
 import { capitalize, formatDayMonth, formatLongDate, formatShortDate, formatShortDay, formatTime, relativeDay } from '../utils/dates'
-import { channelSentence, describeProduct, flavorLabel, tierLabel } from '../utils/orders'
+import { channelSentence, describeItem, flavorLabel, tierLabel } from '../utils/orders'
 import { formatPrice, getPaymentSummary } from '../utils/payments'
 import { useNow } from '../utils/useNow'
 
 export function OrderDetailScreen({ id }: { id: string }) {
-  const { getOrder, setStatus, status, unsyncedIds } = useOrders()
+  const { getOrder, setStatus, status, savingIds } = useOrders()
   const now = useNow()
   const order = getOrder(id)
 
@@ -29,6 +28,7 @@ export function OrderDetailScreen({ id }: { id: string }) {
   }
 
   const editPath = `/pedido/${encodeURIComponent(order.id)}/editar`
+  const saving = savingIds.has(order.id)
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -44,9 +44,9 @@ export function OrderDetailScreen({ id }: { id: string }) {
       />
 
       <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-2 pb-4 *:shrink-0">
-        {unsyncedIds.has(order.id) && (
+        {saving && (
           <Banner tone="pending">
-            <CloudOffIcon size={18} /> Guardado en este celular. Se sube cuando vuelva el internet.
+            <span role="status">Guardando el cambio…</span>
           </Banner>
         )}
         {order.status === 'cancelled' && <Banner tone="alert">Este pedido está cancelado.</Banner>}
@@ -79,8 +79,8 @@ export function OrderDetailScreen({ id }: { id: string }) {
         </Card>
 
         <Card>
-          {order.products.map((product, i) => (
-            <ProductBlock key={i} product={product} separated={i > 0} />
+          {order.items.map((item, i) => (
+            <ItemBlock key={i} item={item} separated={i > 0} />
           ))}
           <div className="h-px bg-borde" />
           <div>
@@ -92,7 +92,7 @@ export function OrderDetailScreen({ id }: { id: string }) {
         <PaymentCard order={order} />
 
         <div className="text-center text-detalle text-tinta-suave">
-          Registró {userName(order.createdBy)} el {formatDayMonth(order.createdAt)}
+          Registró {order.createdBy.name} el {formatDayMonth(order.createdAt)}
         </div>
       </main>
 
@@ -100,8 +100,9 @@ export function OrderDetailScreen({ id }: { id: string }) {
         {order.status === 'pending' && (
           <>
             <PrimaryButton
+              disabled={saving}
               onClick={() => {
-                setStatus(order.id, 'delivered')
+                void setStatus(order.id, 'delivered')
                 goBack()
               }}
             >
@@ -109,17 +110,26 @@ export function OrderDetailScreen({ id }: { id: string }) {
             </PrimaryButton>
             <button
               type="button"
-              className="h-12 text-etiqueta text-sin-pago"
+              disabled={saving}
+              className="h-12 text-etiqueta text-sin-pago disabled:opacity-60"
               onClick={() => {
-                if (window.confirm(`¿Cancelar el pedido de ${order.customer.name}? Lo puedes recuperar después.`)) setStatus(order.id, 'cancelled')
+                if (window.confirm(`¿Cancelar el pedido de ${order.customer.name}? Lo puedes recuperar después.`)) void setStatus(order.id, 'cancelled')
               }}
             >
               Cancelar pedido
             </button>
           </>
         )}
-        {order.status === 'delivered' && <SecondaryButton onClick={() => setStatus(order.id, 'pending')}>Todavía no se entrega</SecondaryButton>}
-        {order.status === 'cancelled' && <SecondaryButton onClick={() => setStatus(order.id, 'pending')}>Recuperar pedido</SecondaryButton>}
+        {order.status === 'delivered' && (
+          <SecondaryButton disabled={saving} onClick={() => void setStatus(order.id, 'pending')}>
+            Todavía no se entrega
+          </SecondaryButton>
+        )}
+        {order.status === 'cancelled' && (
+          <SecondaryButton disabled={saving} onClick={() => void setStatus(order.id, 'pending')}>
+            Recuperar pedido
+          </SecondaryButton>
+        )}
       </div>
     </div>
   )
@@ -143,15 +153,15 @@ function InfoRow({ icon, title, detail }: { icon: ReactNode; title: ReactNode; d
   )
 }
 
-function ProductBlock({ product, separated }: { product: Product; separated: boolean }) {
+function ItemBlock({ item, separated }: { item: OrderItem; separated: boolean }) {
   return (
     <>
       {separated && <div className="h-px bg-borde" />}
-      <div className="font-bold">{describeProduct(product)}</div>
-      {product.kind === 'cake' ? (
-        product.tiers.map((tier, i) => <Line key={i} label={tierLabel(i, product.tiers.length)} value={flavorLabel(tier.flavor, tier.filling)} />)
+      <div className="font-bold">{describeItem(item)}</div>
+      {item.kind === 'cake' ? (
+        item.tiers.map((tier, i) => <Line key={i} label={tierLabel(i, item.tiers.length)} value={flavorLabel(tier.flavor, tier.filling)} />)
       ) : (
-        <Line label="Sabor" value={flavorLabel(product.flavor, product.filling)} />
+        <Line label="Sabor" value={flavorLabel(item.flavor, item.filling)} />
       )}
     </>
   )
@@ -168,7 +178,6 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
 
 function PaymentCard({ order }: { order: Order }) {
   const { addPayment } = useOrders()
-  const user = useCurrentUser()
   const { remaining } = getPaymentSummary(order)
   const paid = order.totalPrice - remaining
   const [open, setOpen] = useState(false)
@@ -181,7 +190,7 @@ function PaymentCard({ order }: { order: Order }) {
       setError('Escribe cuánto pagaron.')
       return
     }
-    addPayment(order.id, { amount: value, paidAt: new Date(), receivedBy: user.id })
+    void addPayment(order.id, value)
     setOpen(false)
     setAmount('')
     setError('')
@@ -197,9 +206,9 @@ function PaymentCard({ order }: { order: Order }) {
       <Line label="Pagado" value={formatPrice(paid)} />
       {order.payments.length > 0 && (
         <ul className="-mt-2 flex flex-col text-detalle text-tinta-suave">
-          {order.payments.map((p, i) => (
-            <li key={i}>
-              {formatPrice(p.amount)} el {formatShortDate(p.paidAt)} · recibió {userName(p.receivedBy)}
+          {order.payments.map((p) => (
+            <li key={p.id}>
+              {formatPrice(p.amount)} el {formatShortDate(p.paidAt)} · recibió {p.receivedBy.name}
             </li>
           ))}
         </ul>

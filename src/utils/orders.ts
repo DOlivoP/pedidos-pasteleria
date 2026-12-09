@@ -1,4 +1,4 @@
-import type { Channel, Order, Product } from '../types/order'
+import type { Channel, Order, OrderItem } from '../types/order'
 import { isSameDay } from './dates'
 import { getPaymentSummary } from './payments'
 
@@ -7,22 +7,22 @@ function withFilling(flavor: string, filling: string): string {
 }
 
 /** "Pastel para 20 · redondo · 2 pisos", "12 cupcakes · chocolate con cajeta" */
-export function describeProduct(product: Product): string {
-  switch (product.kind) {
+export function describeItem(item: OrderItem): string {
+  switch (item.kind) {
     case 'cake': {
-      const floors = product.tiers.length
-      const shape = product.shape === 'round' ? 'redondo' : 'plancha'
-      return `Pastel para ${product.people} · ${shape} · ${floors} ${floors === 1 ? 'piso' : 'pisos'}`
+      const floors = item.tiers.length
+      const shape = item.shape === 'round' ? 'redondo' : 'plancha'
+      return `Pastel para ${item.people} · ${shape} · ${floors} ${floors === 1 ? 'piso' : 'pisos'}`
     }
     case 'cupcake':
-      return `${product.quantity} ${product.quantity === 1 ? 'cupcake' : 'cupcakes'} · ${withFilling(product.flavor, product.filling).toLocaleLowerCase('es-MX')}`
+      return `${item.quantity} ${item.quantity === 1 ? 'cupcake' : 'cupcakes'} · ${withFilling(item.flavor, item.filling).toLocaleLowerCase('es-MX')}`
     case 'individual':
-      return `${product.quantity} ${product.quantity === 1 ? 'pastel individual' : 'pasteles individuales'} · ${withFilling(product.flavor, product.filling).toLocaleLowerCase('es-MX')}`
+      return `${item.quantity} ${item.quantity === 1 ? 'pastel individual' : 'pasteles individuales'} · ${withFilling(item.flavor, item.filling).toLocaleLowerCase('es-MX')}`
   }
 }
 
 export function describeOrder(order: Order): string {
-  return order.products.map(describeProduct).join(' + ')
+  return order.items.map(describeItem).join(' + ')
 }
 
 /** Sabor con relleno, con mayúscula: "Vainilla con fresa". */

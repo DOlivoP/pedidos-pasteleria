@@ -1,5 +1,5 @@
 import { encode } from 'uqr'
-import { DEMO_PASSWORD } from '../config'
+import { DEMO_PASSWORD } from '../services/authService'
 import { LogoBadge } from './Logo'
 
 /*
@@ -15,7 +15,7 @@ const FEATURES = [
   'Funciona sin internet y se instala como una app.',
 ]
 
-const TECH = ['React', 'TypeScript', 'Tailwind CSS', 'Firebase', 'PWA']
+const TECH = ['React', 'TypeScript', 'Tailwind CSS', 'PWA']
 
 /** Código QR dibujado como un solo trazo de SVG. */
 function QrCode({ text }: { text: string }) {
