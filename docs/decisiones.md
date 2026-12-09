@@ -241,3 +241,43 @@ Un código fijo (`123456`) en modo muestra. Es más fácil de explicar, pero se 
 Un código de 6 números tiene un millón de combinaciones. ¿Cómo evitas que alguien lo adivine probando?
 
 Limitando los intentos por código (aquí 5) y venciéndolo en pocos minutos. Con 5 intentos, la probabilidad de acertar es de 5 en un millón. En el backend también se limita cuántos códigos se pueden pedir por contacto y por IP, y el servidor guarda solo el hash del código para que una copia de la base de datos no sirva para entrar.
+
+## 10. Cotizador con lista de precios
+
+9 de diciembre de 2026, Fase 3.
+
+### Decisión
+
+Cada pastelería tiene una lista de precios: cuánto cuesta por persona un pastel redondo o de plancha, cada piso extra, cada cupcake y cada pastel individual, el cargo extra de cada sabor y relleno, tres niveles de decoración, los extras con precio fijo (topper, letrero, flores) y el envío. Se edita en Ajustes, que se abre tocando el logo de la pantalla Hoy.
+
+El formulario del pedido calcula un precio sugerido con esa lista y muestra cómo llegó a él. El precio total se llena solo con el sugerido hasta que alguien lo cambia a mano; desde ese momento se queda el precio escrito, y un botón permite volver al sugerido. Al editar un pedido se respeta el precio que ya se acordó.
+
+Los sabores y rellenos se eligen de la lista. "Otro…" deja escribir uno que no está, y ese no suma al precio. El pedido guarda el nivel de decoración y los nombres de los extras, para que el equipo vea qué lleva sin leer el texto del diseño.
+
+El cálculo vive en `quoteOrder` (`src/utils/quote.ts`), una función pura: recibe el pedido y la lista de precios y regresa el total con su desglose. No lee ni guarda nada.
+
+### Por qué
+
+El precio lo acuerda la pastelería con el cliente, y a veces hay descuentos o cobros especiales. Por eso el cotizador solo sugiere: el campo sigue siendo editable y se guarda el precio acordado.
+
+Que la función sea pura permite probarla sin pantalla ni `localStorage` (tiene 7 pruebas) y pasarla tal cual a Java cuando llegue el backend, donde el servidor debe calcular el mismo sugerido.
+
+El pedido guarda el nombre del sabor y no un id de la lista. Si la pastelería renombra o borra un sabor, los pedidos viejos siguen diciendo lo que el cliente pidió.
+
+Cada piso de un pastel cuenta como una parte igual de las personas. En un pastel de 40 con dos pisos, el sabor del piso de abajo cobra su cargo por 20 personas.
+
+### Otras opciones
+
+Sabor y relleno como texto libre, como antes. Es más simple, pero el cotizador no podría cobrar los sabores más caros.
+
+Mostrar el sugerido solo como referencia, sin llenar el campo. Obliga a copiar el número en cada pedido nuevo, que es el caso más común.
+
+Guardar en el pedido solo el precio final. Así no se sabría después qué decoración y extras se cobraron.
+
+Una pestaña "Precios" en la barra de abajo. La lista se cambia pocas veces y no merece un lugar fijo en una barra que se usa todo el día.
+
+### Pregunta de entrevista
+
+Si alguien manipula la app y manda un precio total más bajo, ¿el backend debe rechazarlo?
+
+No, porque el precio acordado puede ser distinto del sugerido. Lo que sí hace el backend es recalcular el sugerido con su propia copia de la lista de precios, guardarlo junto al pedido y, cuando haya roles, dejar que solo la dueña guarde un precio por debajo del sugerido o ver un reporte de pedidos con descuento. El sugerido que vale es el que calcula el servidor, no el que mandó la app.
