@@ -209,3 +209,35 @@ Calcular los tonos derivados en JavaScript y escribir cuatro variables en lugar 
 ¿Qué pasa si una pastelería elige un color principal muy claro, como amarillo?
 
 El texto blanco del botón dejaría de cumplir contraste AA. Por eso `brand.ts` tiene un TODO para el backend: validar el contraste cuando la pastelería elija su color, y rechazarlo o proponer una versión más oscura.
+
+## 9. Entrar con un código en lugar de contraseña
+
+9 de diciembre de 2026, Fase 2.
+
+### Decisión
+
+La pantalla de entrada ya no pide elegir a una persona y escribir una contraseña. Cada persona tiene su cuenta con correo o teléfono: escribe uno de los dos, recibe un código de 6 números y lo escribe en la app. Para crear una cuenta también pone su nombre, y la cuenta se crea hasta que confirma el código.
+
+Como todavía no hay backend, `authService` simula todo en `localStorage`. Genera el código con `crypto.getRandomValues`, lo vence a los 10 minutos, lo invalida después de 5 intentos fallidos y deja pedir otro a los 30 segundos. El código se regresa en `demoCode` y la app lo muestra en un aviso de modo muestra. Ana (`ana@ejemplo.com`) y Luis (`55 1234 5678`) son cuentas de ejemplo que ya existen.
+
+En la misma fase, si una petición responde "no autorizado", `OrdersProvider` llama a `expire()` de la sesión y la app regresa a la entrada con el aviso "Tu sesión terminó. Entra de nuevo.". Antes salía un error rojo que la persona no podía arreglar desde esa pantalla.
+
+### Por qué
+
+En una pastelería varias personas comparten el celular, y las contraseñas se olvidan o terminan apuntadas en un papel. Con un código nadie tiene que recordar nada, y el backend no guarda contraseñas, así que no hay que hashearlas ni ofrecer "olvidé mi contraseña".
+
+La cuenta nueva se crea al confirmar el código para no llenar la base de datos con cuentas de correos mal escritos o ajenos.
+
+### Otras opciones
+
+Correo y contraseña con BCrypt. Es lo más común y lo que CLAUDE.md pide para Spring Security, pero obliga a construir la recuperación de contraseña y deja el problema de las contraseñas compartidas.
+
+Un enlace mágico por correo. Funciona bien en computadora, pero en el celular el enlace suele abrirse en un navegador distinto al de la app instalada, y no sirve para quien entra con teléfono.
+
+Un código fijo (`123456`) en modo muestra. Es más fácil de explicar, pero se parece menos a como funcionará con el backend.
+
+### Pregunta de entrevista
+
+Un código de 6 números tiene un millón de combinaciones. ¿Cómo evitas que alguien lo adivine probando?
+
+Limitando los intentos por código (aquí 5) y venciéndolo en pocos minutos. Con 5 intentos, la probabilidad de acertar es de 5 en un millón. En el backend también se limita cuántos códigos se pueden pedir por contacto y por IP, y el servidor guarda solo el hash del código para que una copia de la base de datos no sirva para entrar.
