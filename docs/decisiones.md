@@ -149,3 +149,29 @@ El backend será Spring Boot. Sin Firebase, el JavaScript de la app bajó de 939
 ¿Qué perdiste al quitar Firestore?
 
 La sincronización en tiempo real entre celulares y la posibilidad de trabajar sin internet y subir los cambios después. Con una API REST hay que resolver las dos cosas por separado. Para la primera, se pueden volver a pedir los datos al abrir la app o cada cierto tiempo. Para la segunda, hace falta una cola de cambios pendientes en el service worker.
+
+## 7. La marca vive en src/config/brand.ts
+
+9 de diciembre de 2026, Fase 2.
+
+### Decisión
+
+El nombre, el nombre corto, la descripción, el logo y el color del navegador salen de `src/config/brand.ts`. Las pantallas lo importan directo. `vite.config.ts` lo usa para el manifest de la PWA, y un plugin pequeño reemplaza `%BRAND_NAME%` y los demás marcadores en `index.html` al compilar.
+
+Por ahora la marca es neutral: "Mi Pastelería", sin logo. Cuando no hay logo, la app dibuja un círculo con la inicial del nombre. El ícono de la app es un pastel sencillo.
+
+Los colores y las tipografías siguen en `src/index.css` hasta que se elija la dirección visual. Después pasan a `brand.ts`.
+
+### Por qué
+
+La última etapa del proyecto es que cada pastelería personalice la app. Si el nombre está repetido en el HTML, el manifest y los componentes, cambiarlo es buscar y reemplazar en muchos archivos; con un solo archivo, la personalización solo tiene que cambiar ese objeto (o, con backend, pedirlo a la API).
+
+### Otras opciones
+
+Variables de entorno (`VITE_BRAND_NAME`). Sirven para un valor por despliegue, pero son solo texto, no se pueden revisar con tipos y no sirven cuando la marca venga de la base de datos.
+
+### Pregunta de entrevista
+
+¿Cómo harías que cada pastelería vea su propia marca sin compilar una versión por cliente?
+
+Guardando la marca en la base de datos y pidiéndola al abrir la app (`GET /api/brand`). Los colores se aplican como variables CSS en tiempo de ejecución y el logo se sirve desde el almacenamiento de archivos. El título y el manifest se pueden generar en el servidor, o el manifest se puede servir desde un endpoint.

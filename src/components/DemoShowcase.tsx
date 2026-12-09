@@ -1,5 +1,6 @@
 import { encode } from 'uqr'
 import { DEMO_PASSWORD } from '../services/authService'
+import { brand } from '../config/brand'
 import { LogoBadge } from './Logo'
 
 /*
@@ -42,7 +43,7 @@ export function DemoShowcase() {
       <header className="flex items-center gap-4">
         <LogoBadge />
         <div>
-          <h1 className="font-titulos text-titulo-pantalla">Mi Pastelería</h1>
+          <h1 className="font-titulos text-titulo-pantalla">{brand.name}</h1>
           <p className="text-etiqueta font-normal text-tinta-suave">App de pedidos</p>
         </div>
       </header>

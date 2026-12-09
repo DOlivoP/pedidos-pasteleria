@@ -1,6 +1,5 @@
 import { DemoShowcase } from './components/DemoShowcase'
 import { CloseIcon } from './components/icons'
-import marmol from './assets/marmol-rosa.jpg'
 import { LogoFull } from './components/Logo'
 import { useRoute } from './router'
 import { CalendarScreen } from './screens/CalendarScreen'
@@ -84,8 +83,7 @@ function DemoLayout() {
     <div className="lg:flex lg:min-h-dvh lg:py-6 lg:items-center lg:justify-center lg:gap-16 lg:px-10">
       <DemoShowcase />
       <div
-        className="bg-cover bg-center lg:h-[min(844px,calc(100dvh-48px))] lg:w-[410px] lg:shrink-0 lg:overflow-hidden lg:rounded-[52px] lg:border-[10px] lg:border-tinta lg:shadow-2xl lg:*:h-full"
-        style={{ backgroundImage: `url(${marmol})` }}
+        className="bg-fondo lg:h-[min(844px,calc(100dvh-48px))] lg:w-[410px] lg:shrink-0 lg:overflow-hidden lg:rounded-[52px] lg:border-[10px] lg:border-tinta lg:shadow-2xl lg:*:h-full"
       >
         <Screen />
       </div>

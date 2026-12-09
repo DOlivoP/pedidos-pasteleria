@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
-  Tokens del sistema de diseño de Mi Pastelería.
+  Tokens del sistema de diseño (colores, letras y radios).
   Cada variable de @theme genera clases de Tailwind:
     --color-rosa-fuerte   ->  bg-rosa-fuerte, text-rosa-fuerte, border-rosa-fuerte
     --text-monto          ->  text-monto
@@ -118,12 +118,3 @@ body {
   line-height: 1.5rem;
 }
 
-/* Fondo de mármol: una capa fija detrás del contenido,
-   para que se quede quieta mientras la pantalla se desliza. */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: url("./assets/marmol-rosa.jpg") center / cover;
-}

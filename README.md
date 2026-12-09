@@ -1,75 +1,38 @@
-# React + TypeScript + Vite
+# Pedidos Automáticos
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+App web para que una pastelería lleve sus pedidos desde el celular: qué lleva cada pastel, cuándo se entrega y cuánto falta por cobrar.
 
-Currently, two official plugins are available:
+Por ahora solo existe la interfaz. Los datos son de ejemplo y se guardan en el navegador. La siguiente etapa es una API en Java con Spring Boot y PostgreSQL.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Cómo correrla
 
-## React Compiler
+Necesitas Node.js 22 o más reciente.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm install
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+La app abre en http://localhost:5173. Para entrar, elige a cualquiera de las dos personas y escribe la contraseña `demo`.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Comandos
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+| Comando | Qué hace |
+|---|---|
+| `npm run dev` | Servidor de desarrollo |
+| `npm test` | Pruebas de la capa de servicios (Vitest) |
+| `npm run lint` | Revisión de estilo con ESLint |
+| `npm run build` | Revisa los tipos y genera la versión final en `dist/` |
+| `npm run iconos` | Genera los íconos de la app a partir de `public/logo-app.svg` |
 
-```
+## Cómo está organizada
+
+- `src/screens/`: las pantallas (hoy, calendario, detalle, formulario, búsqueda y entrada).
+- `src/services/`: todo el acceso a datos. Las pantallas nunca leen datos directo; cuando llegue la API, solo cambia esta carpeta.
+- `src/types/`: los tipos, pensados con la misma forma que tendrán los DTOs de la API.
+- `src/config/brand.ts`: nombre, logo y colores de la pastelería.
+- `docs/decisiones.md`: las decisiones del proyecto y por qué se tomaron.
+
+## Stack
+
+React 19, TypeScript, Vite, Tailwind CSS y PWA. Pruebas con Vitest.

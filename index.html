@@ -6,14 +6,15 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" sizes="any" />
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#fbe3e0" />
+    <meta name="theme-color" content="%BRAND_THEME_COLOR%" />
+    <!-- Los valores %BRAND_...% salen de src/config/brand.ts (ver vite.config.ts) -->
     <!-- Para iPhone: que al instalarla se vea como app, sin la barra de Safari -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="Pedidos" />
+    <meta name="apple-mobile-web-app-title" content="%BRAND_SHORT_NAME%" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="description" content="Los pedidos de Mi Pastelería: hoy, calendario y cobros." />
-    <title>Mi Pastelería · Pedidos</title>
+    <meta name="description" content="%BRAND_DESCRIPTION%" />
+    <title>%BRAND_NAME% · Pedidos</title>
   </head>
   <body>
     <div id="root"></div>
