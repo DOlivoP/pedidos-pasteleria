@@ -1,8 +1,15 @@
 import { createContext, useContext } from 'react'
 import type { CreateOrderInput, Order, OrderInput, OrderStatus } from '../types/order'
-import type { User } from '../types/user'
+import type { CodeChallenge, User } from '../types/user'
 
 export type LoadStatus = 'loading' | 'ready' | 'error'
+
+export type Notice = {
+  kind: 'success' | 'error'
+  message: string
+  /** Cambia con cada aviso, para que dos avisos iguales seguidos se vuelvan a mostrar. */
+  id: number
+}
 
 export type OrdersStore = {
   status: LoadStatus
@@ -11,9 +18,9 @@ export type OrdersStore = {
   orders: Order[]
   /** Pedidos con un cambio que se está guardando en este momento. */
   savingIds: ReadonlySet<string>
-  /** Mensaje si algo no se pudo guardar. */
-  writeError: string | undefined
-  clearWriteError: () => void
+  /** Aviso corto después de guardar: que salió bien o que algo falló. */
+  notice: Notice | undefined
+  clearNotice: () => void
   getOrder: (id: string) => Order | undefined
   /*
     Cada cambio regresa el pedido como quedó, o undefined si falló
@@ -36,11 +43,19 @@ export function useOrders(): OrdersStore {
 export type Session = {
   status: 'checking' | 'signed-out' | 'signed-in'
   user: User | undefined
-  /** Las personas que se pueden elegir al entrar. */
-  loginUsers: User[]
-  /** Regresa un mensaje de error, o nada si entró bien. */
-  login: (userId: string, password: string) => Promise<string | undefined>
+  /** Por qué se cerró la sesión cuando la persona no lo pidió (por ejemplo, venció). */
+  signedOutReason: string | undefined
+  /*
+    Los pasos para entrar. Si algo falla lanzan un ServiceError con el mensaje
+    listo para mostrarse.
+  */
+  requestLoginCode: (contact: string) => Promise<CodeChallenge>
+  requestSignupCode: (name: string, contact: string) => Promise<CodeChallenge>
+  /** Confirma el código; si es correcto, la app pasa a las pantallas de adentro. */
+  verifyCode: (contact: string, code: string) => Promise<void>
   logout: () => void
+  /** Cierra la sesión porque el servidor ya no la acepta, y explica por qué. */
+  expire: (reason: string) => void
 }
 
 export const SessionContext = createContext<Session | null>(null)

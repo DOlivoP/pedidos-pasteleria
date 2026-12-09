@@ -1,5 +1,4 @@
 import { encode } from 'uqr'
-import { DEMO_PASSWORD } from '../services/authService'
 import { brand } from '../config/brand'
 import { LogoBadge } from './Logo'
 
@@ -56,8 +55,8 @@ export function DemoShowcase() {
       <section className="rounded-md border border-line bg-surface/80 p-4">
         <h2 className="text-label">Pruébala aquí mismo</h2>
         <p className="mt-1 text-caption text-ink-muted">
-          Elige a cualquiera de las dos personas y entra con la contraseña{' '}
-          <strong className="rounded-sm bg-primary-soft px-1.5 py-0.5 font-bold text-primary">{DEMO_PASSWORD}</strong>.
+          Entra con <strong className="font-bold text-ink">ana@ejemplo.com</strong> o <strong className="font-bold text-ink">55 1234 5678</strong>, o
+          crea una cuenta. No se manda ningún correo: la app te muestra el código en pantalla.
           Los pedidos son de ejemplo y lo que hagas se guarda solo en tu navegador.
         </p>
       </section>

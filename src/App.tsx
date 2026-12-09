@@ -1,6 +1,6 @@
 import { DemoShowcase } from './components/DemoShowcase'
-import { CloseIcon } from './components/icons'
 import { LogoFull } from './components/Logo'
+import { Toast } from './components/Toast'
 import { useRoute } from './router'
 import { CalendarScreen } from './screens/CalendarScreen'
 import { LoginScreen } from './screens/LoginScreen'
@@ -8,7 +8,7 @@ import { OrderDetailScreen } from './screens/OrderDetailScreen'
 import { OrderFormScreen } from './screens/OrderFormScreen'
 import { SearchScreen } from './screens/SearchScreen'
 import { TodayScreen } from './screens/TodayScreen'
-import { useOrders, useSession } from './store/context'
+import { useSession } from './store/context'
 import { OrdersProvider } from './store/OrdersProvider'
 import { SessionProvider } from './store/SessionProvider'
 
@@ -30,22 +30,8 @@ function CurrentScreen() {
   }
 }
 
-/** Aviso arriba de la pantalla cuando algo no se pudo guardar. */
-function WriteErrorToast() {
-  const { writeError, clearWriteError } = useOrders()
-  if (!writeError) return null
-  return (
-    <div role="alert" className="absolute inset-x-3 top-3 z-10 flex items-start gap-2 rounded-md bg-unpaid px-4 py-3 text-label font-normal text-white shadow-lg">
-      <span className="grow">{writeError}</span>
-      <button type="button" aria-label="Cerrar aviso" onClick={clearWriteError} className="-m-2 inline-flex size-10 shrink-0 items-center justify-center">
-        <CloseIcon size={18} />
-      </button>
-    </div>
-  )
-}
-
 function Shell() {
-  const { status } = useSession()
+  const { status, expire } = useSession()
 
   if (status === 'checking') {
     return (
@@ -58,9 +44,9 @@ function Shell() {
 
   // Los pedidos se cargan solo con la sesión abierta (la API pedirá el token).
   return (
-    <OrdersProvider>
+    <OrdersProvider onUnauthorized={expire}>
       <CurrentScreen />
-      <WriteErrorToast />
+      <Toast />
     </OrdersProvider>
   )
 }

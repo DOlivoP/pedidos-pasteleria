@@ -1,25 +1,24 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import * as authService from '../services/authService'
-import { errorMessage } from '../services/errors'
 import type { User } from '../types/user'
 import { SessionContext, type Session } from './context'
 
-type State = { status: Session['status']; user?: User; loginUsers: User[] }
+type State = { status: Session['status']; user?: User; signedOutReason?: string }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<State>({ status: 'checking', loginUsers: [] })
+  const [state, setState] = useState<State>({ status: 'checking' })
 
   // Al abrir la app: ¿ya había una sesión en este navegador?
   useEffect(() => {
     let cancelled = false
-    Promise.all([authService.getCurrentSession(), authService.getLoginUsers()]).then(
-      ([session, loginUsers]) => {
+    authService.getCurrentSession().then(
+      (session) => {
         if (cancelled) return
-        setState(session ? { status: 'signed-in', user: session.user, loginUsers } : { status: 'signed-out', loginUsers })
+        setState(session ? { status: 'signed-in', user: session.user } : { status: 'signed-out' })
       },
       (error) => {
         console.error('No se pudo revisar la sesión', error)
-        if (!cancelled) setState({ status: 'signed-out', loginUsers: [] })
+        if (!cancelled) setState({ status: 'signed-out' })
       },
     )
     return () => {
@@ -27,26 +26,29 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const expire = useCallback((reason: string) => {
+    void authService.logout()
+    setState({ status: 'signed-out', signedOutReason: reason })
+  }, [])
+
   const session = useMemo<Session>(
     () => ({
       status: state.status,
       user: state.user,
-      loginUsers: state.loginUsers,
-      login: async (userId, password) => {
-        try {
-          const { user } = await authService.login(userId, password)
-          setState((s) => ({ ...s, status: 'signed-in', user }))
-          return undefined
-        } catch (error) {
-          return errorMessage(error, 'No se pudo entrar. Intenta otra vez.')
-        }
+      signedOutReason: state.signedOutReason,
+      requestLoginCode: authService.requestLoginCode,
+      requestSignupCode: authService.requestSignupCode,
+      verifyCode: async (contact, code) => {
+        const { user } = await authService.verifyCode(contact, code)
+        setState({ status: 'signed-in', user })
       },
       logout: () => {
         void authService.logout()
-        setState((s) => ({ ...s, status: 'signed-out', user: undefined }))
+        setState({ status: 'signed-out' })
       },
+      expire,
     }),
-    [state],
+    [state, expire],
   )
 
   return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>

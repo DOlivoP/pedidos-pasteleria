@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { errorMessage } from '../services/errors'
+import { errorMessage, ServiceError } from '../services/errors'
 import * as ordersService from '../services/ordersService'
-import type { Order } from '../types/order'
-import { OrdersContext, type LoadStatus, type OrdersStore } from './context'
+import type { Order, OrderStatus } from '../types/order'
+import { OrdersContext, type LoadStatus, type Notice, type OrdersStore } from './context'
 
 /*
   Guarda en memoria los pedidos que regresa ordersService y los comparte con
@@ -12,16 +12,26 @@ import { OrdersContext, type LoadStatus, type OrdersStore } from './context'
 
 const NO_IDS: ReadonlySet<string> = new Set()
 
+const STATUS_MESSAGES: Record<OrderStatus, string> = {
+  pending: 'Pedido pendiente otra vez',
+  delivered: 'Pedido entregado',
+  cancelled: 'Pedido cancelado',
+}
+
 function upsert(list: Order[], order: Order): Order[] {
   return list.some((o) => o.id === order.id) ? list.map((o) => (o.id === order.id ? order : o)) : [...list, order]
 }
 
-export function OrdersProvider({ children }: { children: ReactNode }) {
+function isUnauthorized(error: unknown): error is ServiceError {
+  return error instanceof ServiceError && error.code === 'unauthorized'
+}
+
+export function OrdersProvider({ children, onUnauthorized }: { children: ReactNode; onUnauthorized: (message: string) => void }) {
   const [orders, setOrders] = useState<Order[]>([])
   const [status, setStatus] = useState<LoadStatus>('loading')
   const [attempt, setAttempt] = useState(0)
   const [savingIds, setSavingIds] = useState<ReadonlySet<string>>(NO_IDS)
-  const [writeError, setWriteError] = useState<string>()
+  const [notice, setNotice] = useState<Notice>()
 
   useEffect(() => {
     let cancelled = false
@@ -33,13 +43,15 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
       },
       (error) => {
         console.error('No se pudieron cargar los pedidos', error)
-        if (!cancelled) setStatus('error')
+        if (cancelled) return
+        if (isUnauthorized(error)) onUnauthorized(error.message)
+        else setStatus('error')
       },
     )
     return () => {
       cancelled = true
     }
-  }, [attempt])
+  }, [attempt, onUnauthorized])
 
   const markSaving = useCallback((id: string, saving: boolean) => {
     setSavingIds((current) => {
@@ -50,24 +62,36 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
-  /** Corre un cambio: marca el pedido como "guardando", y al terminar actualiza la lista o avisa del error. */
+  const showNotice = useCallback((kind: Notice['kind'], message: string) => {
+    setNotice({ kind, message, id: Date.now() })
+  }, [])
+
+  /**
+   * Corre un cambio: marca el pedido como "guardando" y, al terminar, actualiza
+   * la lista y muestra el aviso de éxito, o el de error si falló.
+   */
   const run = useCallback(
-    async (id: string | undefined, action: () => Promise<Order>): Promise<Order | undefined> => {
+    async (id: string | undefined, success: string, action: () => Promise<Order>): Promise<Order | undefined> => {
       if (id) markSaving(id, true)
       try {
         const saved = await action()
         setOrders((list) => upsert(list, saved))
-        setWriteError(undefined)
+        showNotice('success', success)
         return saved
       } catch (error) {
         console.error('No se pudo guardar', error)
-        setWriteError(errorMessage(error, 'No se pudo guardar el último cambio. Intenta otra vez.'))
+        // Si la sesión ya no sirve, se regresa a la entrada en lugar de mostrar un error que no se puede arreglar aquí.
+        if (isUnauthorized(error)) {
+          onUnauthorized(error.message)
+          return undefined
+        }
+        showNotice('error', errorMessage(error, 'No se pudo guardar el último cambio. Intenta otra vez.'))
         return undefined
       } finally {
         if (id) markSaving(id, false)
       }
     },
-    [markSaving],
+    [markSaving, showNotice, onUnauthorized],
   )
 
   const store = useMemo<OrdersStore>(
@@ -79,15 +103,15 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
       },
       orders,
       savingIds,
-      writeError,
-      clearWriteError: () => setWriteError(undefined),
+      notice,
+      clearNotice: () => setNotice(undefined),
       getOrder: (id) => orders.find((o) => o.id === id),
-      createOrder: (input) => run(undefined, () => ordersService.createOrder(input)),
-      updateOrder: (id, input) => run(id, () => ordersService.updateOrder(id, input)),
-      addPayment: (id, amount) => run(id, () => ordersService.addPayment(id, amount)),
-      setStatus: (id, newStatus) => run(id, () => ordersService.updateOrderStatus(id, newStatus)),
+      createOrder: (input) => run(undefined, 'Pedido guardado', () => ordersService.createOrder(input)),
+      updateOrder: (id, input) => run(id, 'Cambios guardados', () => ordersService.updateOrder(id, input)),
+      addPayment: (id, amount) => run(id, 'Pago registrado', () => ordersService.addPayment(id, amount)),
+      setStatus: (id, newStatus) => run(id, STATUS_MESSAGES[newStatus], () => ordersService.updateOrderStatus(id, newStatus)),
     }),
-    [orders, status, savingIds, writeError, run],
+    [orders, status, savingIds, notice, run],
   )
 
   return <OrdersContext.Provider value={store}>{children}</OrdersContext.Provider>

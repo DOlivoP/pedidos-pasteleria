@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { CreateOrderInput } from '../types/order'
-import { DEMO_PASSWORD, login, logout } from './authService'
+import { logout, requestLoginCode, verifyCode } from './authService'
 import { addPayment, createOrder, getOrder, getOrders, updateOrder, updateOrderStatus } from './ordersService'
 
 function sampleInput(overrides: Partial<CreateOrderInput> = {}): CreateOrderInput {
@@ -18,7 +18,8 @@ function sampleInput(overrides: Partial<CreateOrderInput> = {}): CreateOrderInpu
 
 beforeEach(async () => {
   window.localStorage.clear()
-  await login('ana', DEMO_PASSWORD)
+  const { demoCode } = await requestLoginCode('ana@ejemplo.com')
+  await verifyCode('ana@ejemplo.com', demoCode!)
 })
 
 describe('ordersService', () => {

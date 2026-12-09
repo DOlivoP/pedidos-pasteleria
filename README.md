@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-La app abre en http://localhost:5173. Para entrar, elige a cualquiera de las dos personas y escribe la contraseña `demo`.
+La app abre en http://localhost:5173. Para entrar, escribe `ana@ejemplo.com` o `55 1234 5678`, o crea una cuenta. Como todavía no hay backend, no se manda ningún correo ni SMS: la app muestra el código en pantalla.
 
 ## Comandos
 

@@ -1,36 +1,82 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { DEMO_PASSWORD, getCurrentSession, getLoginUsers, login, logout, requireCurrentUser } from './authService'
+import { getCurrentSession, logout, requestLoginCode, requestSignupCode, requireCurrentUser, verifyCode } from './authService'
 import { ServiceError } from './errors'
 
 beforeEach(() => {
   window.localStorage.clear()
 })
 
-describe('authService', () => {
-  it('lista las personas que pueden entrar', async () => {
-    const users = await getLoginUsers()
-    expect(users.map((u) => u.id)).toEqual(['ana', 'luis'])
-  })
+/** Pide el código y lo confirma, como haría la persona. */
+async function signIn(contact: string) {
+  const challenge = await requestLoginCode(contact)
+  return verifyCode(contact, challenge.demoCode!)
+}
 
-  it('entra con la contraseña correcta y recuerda la sesión', async () => {
-    const session = await login('ana', DEMO_PASSWORD)
+describe('authService', () => {
+  it('entra con el correo de una cuenta de ejemplo y recuerda la sesión', async () => {
+    const challenge = await requestLoginCode('Ana@Ejemplo.com')
+    expect(challenge.sentTo).toBe('ana@ejemplo.com')
+    expect(challenge.demoCode).toMatch(/^\d{6}$/)
+
+    const session = await verifyCode('ana@ejemplo.com', challenge.demoCode!)
     expect(session.user.name).toBe('Ana')
-    expect(session.token).toBeTruthy()
     expect(await getCurrentSession()).toEqual(session)
     expect(requireCurrentUser().id).toBe('ana')
   })
 
-  it('rechaza una contraseña incorrecta', async () => {
-    await expect(login('ana', 'otra')).rejects.toMatchObject({ code: 'unauthorized' })
+  it('entra con el teléfono escrito de otra forma', async () => {
+    const session = await signIn('+52 55-1234-5678')
+    expect(session.user.name).toBe('Luis')
+  })
+
+  it('no manda código a un contacto sin cuenta', async () => {
+    await expect(requestLoginCode('nadie@ejemplo.com')).rejects.toMatchObject({ code: 'not-found' })
+  })
+
+  it('rechaza algo que no es correo ni teléfono', async () => {
+    await expect(requestLoginCode('ana')).rejects.toMatchObject({ code: 'invalid' })
+  })
+
+  it('rechaza un código equivocado sin abrir sesión', async () => {
+    await requestLoginCode('ana@ejemplo.com')
+    await expect(verifyCode('ana@ejemplo.com', '000000x')).rejects.toMatchObject({ code: 'invalid' })
     expect(await getCurrentSession()).toBeNull()
   })
 
-  it('rechaza a una persona que no existe', async () => {
-    await expect(login('nadie', DEMO_PASSWORD)).rejects.toBeInstanceOf(ServiceError)
+  it('invalida el código después de 5 intentos fallidos', async () => {
+    const { demoCode } = await requestLoginCode('ana@ejemplo.com')
+    const wrong = demoCode === '111111' ? '222222' : '111111'
+    for (let i = 0; i < 5; i++) await expect(verifyCode('ana@ejemplo.com', wrong)).rejects.toBeInstanceOf(ServiceError)
+    await expect(verifyCode('ana@ejemplo.com', demoCode!)).rejects.toMatchObject({ message: expect.stringContaining('venció') })
+  })
+
+  it('un código solo sirve una vez', async () => {
+    const { demoCode } = await requestLoginCode('ana@ejemplo.com')
+    await verifyCode('ana@ejemplo.com', demoCode!)
+    await expect(verifyCode('ana@ejemplo.com', demoCode!)).rejects.toMatchObject({ code: 'invalid' })
+  })
+
+  it('crea una cuenta nueva al confirmar el código', async () => {
+    const { demoCode } = await requestSignupCode('Marta', 'marta@ejemplo.com')
+    const session = await verifyCode('marta@ejemplo.com', demoCode!)
+    expect(session.user.name).toBe('Marta')
+
+    await logout()
+    const again = await signIn('marta@ejemplo.com')
+    expect(again.user.id).toBe(session.user.id)
+  })
+
+  it('no crea la cuenta si nunca se confirma el código', async () => {
+    await requestSignupCode('Marta', 'marta@ejemplo.com')
+    await expect(requestLoginCode('marta@ejemplo.com')).rejects.toMatchObject({ code: 'not-found' })
+  })
+
+  it('no deja crear una cuenta con un contacto que ya existe', async () => {
+    await expect(requestSignupCode('Otra Ana', 'ana@ejemplo.com')).rejects.toMatchObject({ code: 'conflict' })
   })
 
   it('cierra la sesión', async () => {
-    await login('luis', DEMO_PASSWORD)
+    await signIn('ana@ejemplo.com')
     await logout()
     expect(await getCurrentSession()).toBeNull()
     expect(() => requireCurrentUser()).toThrow(ServiceError)
