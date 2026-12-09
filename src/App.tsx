@@ -7,12 +7,16 @@ import { LoginScreen } from './screens/LoginScreen'
 import { OrderDetailScreen } from './screens/OrderDetailScreen'
 import { OrderFormScreen } from './screens/OrderFormScreen'
 import { PricesScreen } from './screens/PricesScreen'
+import { PublicOrderScreen } from './screens/PublicOrderScreen'
+import { RequestDetailScreen } from './screens/RequestDetailScreen'
+import { RequestsScreen } from './screens/RequestsScreen'
 import { SearchScreen } from './screens/SearchScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
 import { TodayScreen } from './screens/TodayScreen'
 import { useSession } from './store/context'
 import { OrdersProvider } from './store/OrdersProvider'
 import { PricesProvider } from './store/PricesProvider'
+import { RequestsProvider } from './store/RequestsProvider'
 import { SessionProvider } from './store/SessionProvider'
 
 function CurrentScreen() {
@@ -27,18 +31,29 @@ function CurrentScreen() {
     case 'edit':
       return <OrderFormScreen key={`editar-${route.id}`} orderId={route.id} />
     case 'new':
-      return <OrderFormScreen key={`nuevo-${route.day ?? ''}`} day={route.day} />
+      return <OrderFormScreen key={`nuevo-${route.day ?? ''}-${route.requestId ?? ''}`} day={route.day} requestId={route.requestId} />
     case 'search':
       return <SearchScreen initialQuery={route.q} />
     case 'settings':
       return <SettingsScreen />
     case 'prices':
       return <PricesScreen />
+    case 'requests':
+      return <RequestsScreen />
+    case 'request':
+      return <RequestDetailScreen key={route.id} id={route.id} />
+    case 'public':
+      // Se atiende en Shell, antes de revisar la sesión.
+      return null
   }
 }
 
 function Shell() {
   const { status, expire } = useSession()
+  const route = useRoute()
+
+  // El link para clientes no pide sesión.
+  if (route.name === 'public') return <PublicOrderScreen key={route.slug} slug={route.slug} />
 
   if (status === 'checking') {
     return (
@@ -53,8 +68,10 @@ function Shell() {
   return (
     <OrdersProvider onUnauthorized={expire}>
       <PricesProvider>
-        <CurrentScreen />
-        <Toast />
+        <RequestsProvider onUnauthorized={expire}>
+          <CurrentScreen />
+          <Toast />
+        </RequestsProvider>
       </PricesProvider>
     </OrdersProvider>
   )

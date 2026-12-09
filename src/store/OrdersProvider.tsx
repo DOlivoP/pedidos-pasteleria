@@ -94,6 +94,14 @@ export function OrdersProvider({ children, onUnauthorized }: { children: ReactNo
     [markSaving, showNotice, onUnauthorized],
   )
 
+  const showError = useCallback(
+    (error: unknown, fallback: string) => {
+      if (isUnauthorized(error)) onUnauthorized(error.message)
+      else showNotice('error', errorMessage(error, fallback))
+    },
+    [showNotice, onUnauthorized],
+  )
+
   const store = useMemo<OrdersStore>(
     () => ({
       status,
@@ -105,13 +113,15 @@ export function OrdersProvider({ children, onUnauthorized }: { children: ReactNo
       savingIds,
       notice,
       clearNotice: () => setNotice(undefined),
+      showSuccess: (message) => showNotice('success', message),
+      showError,
       getOrder: (id) => orders.find((o) => o.id === id),
       createOrder: (input) => run(undefined, 'Pedido guardado', () => ordersService.createOrder(input)),
       updateOrder: (id, input) => run(id, 'Cambios guardados', () => ordersService.updateOrder(id, input)),
       addPayment: (id, amount) => run(id, 'Pago registrado', () => ordersService.addPayment(id, amount)),
       setStatus: (id, newStatus) => run(id, STATUS_MESSAGES[newStatus], () => ordersService.updateOrderStatus(id, newStatus)),
     }),
-    [orders, status, savingIds, notice, run],
+    [orders, status, savingIds, notice, run, showNotice, showError],
   )
 
   return <OrdersContext.Provider value={store}>{children}</OrdersContext.Provider>

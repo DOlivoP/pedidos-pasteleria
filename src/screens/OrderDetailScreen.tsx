@@ -1,17 +1,17 @@
-import { useState, type ReactNode } from 'react'
-import { ChatIcon, CheckIcon, ClockIcon, PhoneIcon, PinIcon, StoreIcon } from '../components/icons'
+import { useState } from 'react'
+import { Banner, ContactButtons, InfoRow, ItemBlock, Line } from '../components/details'
+import { ChatIcon, CheckIcon, ClockIcon, PinIcon, StoreIcon } from '../components/icons'
 import { Link } from '../components/Link'
 import { PaymentChip } from '../components/PaymentChip'
 import { MissingOrder } from '../components/states'
 import { BackHeader, Card, PrimaryButton, SecondaryButton } from '../components/ui'
 import { goBack } from '../router'
 import { useOrders } from '../store/context'
-import type { Order, OrderItem } from '../types/order'
-import { capitalize, formatDayMonth, formatLongDate, formatShortDate, formatShortDay, formatTime, relativeDay } from '../utils/dates'
-import { channelSentence, describeItem, flavorLabel, tierLabel } from '../utils/orders'
+import type { Order } from '../types/order'
+import { capitalize, formatDayMonth, formatLongDate, formatShortDate, whenLabel } from '../utils/dates'
+import { channelSentence } from '../utils/orders'
 import { DECORATION_LABELS } from '../utils/quote'
 import { formatPrice, getPaymentSummary, totalPaid } from '../utils/payments'
-import { callUrl, whatsappUrl } from '../utils/phone'
 import { useNow } from '../utils/useNow'
 
 export function OrderDetailScreen({ id }: { id: string }) {
@@ -124,71 +124,6 @@ export function OrderDetailScreen({ id }: { id: string }) {
   )
 }
 
-/** "Hoy, 1:30 p. m.", "Mañana, 9:00 a. m." o "Vie 6, 7:00 p. m." */
-function whenLabel(date: Date, now: Date): string {
-  const day = relativeDay(date, now)
-  return `${day.startsWith('el ') ? formatShortDay(date) : capitalize(day)}, ${formatTime(date)}`
-}
-
-/** Botones para llamar o escribir al cliente. Sin un número válido, no aparecen. */
-function ContactButtons({ phone }: { phone: string }) {
-  const call = callUrl(phone)
-  const chat = whatsappUrl(phone)
-  if (!call && !chat) return null
-  const buttonClass = 'flex h-11 flex-1 basis-0 items-center justify-center gap-2 rounded-md border-[1.5px] border-line-strong bg-surface text-label text-ink no-underline'
-  return (
-    <div className="flex gap-2 pl-8">
-      {call && (
-        <a href={call} className={buttonClass}>
-          <PhoneIcon size={18} />
-          Llamar
-        </a>
-      )}
-      {chat && (
-        <a href={chat} target="_blank" rel="noreferrer" className={buttonClass}>
-          <ChatIcon size={18} />
-          WhatsApp
-        </a>
-      )}
-    </div>
-  )
-}
-
-function InfoRow({ icon, title, detail }: { icon: ReactNode; title: ReactNode; detail: string }) {
-  return (
-    <div className="flex items-start gap-3">
-      <span className="inline-flex pt-0.5 text-primary-ink">{icon}</span>
-      <div className="min-w-0">
-        <div className="break-words">{title}</div>
-        <div className="text-caption text-ink-muted">{detail}</div>
-      </div>
-    </div>
-  )
-}
-
-function ItemBlock({ item, separated }: { item: OrderItem; separated: boolean }) {
-  return (
-    <>
-      {separated && <div className="h-px bg-line" />}
-      <div className="font-bold">{describeItem(item)}</div>
-      {item.kind === 'cake' ? (
-        item.tiers.map((tier, i) => <Line key={i} label={tierLabel(i, item.tiers.length)} value={flavorLabel(tier.flavor, tier.filling)} />)
-      ) : (
-        <Line label="Sabor" value={flavorLabel(item.flavor, item.filling)} />
-      )}
-    </>
-  )
-}
-
-function Line({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4">
-      <span>{label}</span>
-      <span className={`text-right ${strong ? 'text-amount' : ''}`}>{value}</span>
-    </div>
-  )
-}
-
 function PaymentCard({ order }: { order: Order }) {
   const { addPayment } = useOrders()
   const { remaining } = getPaymentSummary(order)
@@ -285,15 +220,4 @@ function PaymentCard({ order }: { order: Order }) {
       )}
     </Card>
   )
-}
-
-const BANNER_STYLES = {
-  ok: 'bg-paid-soft text-paid',
-  alert: 'bg-unpaid-soft text-unpaid',
-  pending: 'bg-deposit-soft text-deposit',
-}
-
-function Banner({ tone, children }: { tone: keyof typeof BANNER_STYLES; children: ReactNode }) {
-  const style = BANNER_STYLES[tone]
-  return <div className={`flex items-center justify-center gap-2 rounded-md px-4 py-3 text-label ${style}`}>{children}</div>
 }

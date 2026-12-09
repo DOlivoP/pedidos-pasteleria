@@ -1,9 +1,11 @@
-import { ForwardIcon } from '../components/icons'
+import { useState } from 'react'
+import { brand } from '../config/brand'
+import { CopyIcon, ForwardIcon, ShareIcon } from '../components/icons'
 import { Link } from '../components/Link'
 import { BackHeader, Card } from '../components/ui'
 import { useSession } from '../store/context'
 
-/** Ajustes: la cuenta, la lista de precios y cerrar sesión. */
+/** Ajustes: la cuenta, el link para clientes, la lista de precios y cerrar sesión. */
 export function SettingsScreen() {
   const { user, logout } = useSession()
 
@@ -15,6 +17,8 @@ export function SettingsScreen() {
           <div className="text-caption text-ink-muted">Entraste como</div>
           <div className="text-section">{user?.name}</div>
         </Card>
+
+        <ShareLinkCard />
 
         <nav aria-label="Ajustes de la pastelería" className="overflow-hidden rounded-lg border border-line bg-surface">
           <Link to="/ajustes/precios" className="flex min-h-16 items-center gap-3 px-4 py-3 text-ink no-underline">
@@ -31,5 +35,52 @@ export function SettingsScreen() {
         </button>
       </main>
     </div>
+  )
+}
+
+/**
+ * El link que la pastelería pega en su WhatsApp, Facebook o Instagram.
+ * TODO backend: con un dominio propio sería algo como pedidos.app/mi-pasteleria.
+ */
+function ShareLinkCard() {
+  const url = `${window.location.origin}${window.location.pathname}#/p/${brand.slug}`
+  const [copied, setCopied] = useState(false)
+  const canShare = typeof navigator.share === 'function'
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2500)
+    } catch {
+      // Sin permiso para el portapapeles: el link queda a la vista para copiarlo a mano.
+      window.prompt('Copia el link:', url)
+    }
+  }
+
+  const buttonClass = 'flex h-11 flex-1 basis-0 items-center justify-center gap-2 rounded-md border-[1.5px] border-line-strong bg-surface text-label text-ink'
+  return (
+    <Card>
+      <div>
+        <div className="font-bold">Link para clientes</div>
+        <div className="text-caption text-ink-muted">Con este link tus clientes te mandan su pedido. Llega a Solicitudes.</div>
+      </div>
+      <div className="rounded-md bg-muted px-3 py-2 text-label font-normal break-all">{url}</div>
+      <div className="flex gap-2">
+        <button type="button" onClick={() => void copy()} className={buttonClass}>
+          <CopyIcon size={18} />
+          <span aria-live="polite">{copied ? 'Copiado' : 'Copiar'}</span>
+        </button>
+        {canShare && (
+          <button type="button" onClick={() => void navigator.share({ title: brand.name, text: `Haz tu pedido en ${brand.name}`, url }).catch(() => {})} className={buttonClass}>
+            <ShareIcon size={18} />
+            Compartir
+          </button>
+        )}
+        <a href={url} target="_blank" rel="noreferrer" className={`${buttonClass} no-underline`}>
+          Abrir
+        </a>
+      </div>
+    </Card>
   )
 }

@@ -6,20 +6,26 @@ import { useMemo, useSyncExternalStore } from 'react'
  *   #/calendario?dia=…       Calendario
  *   #/pedido/<id>            Detalle
  *   #/pedido/<id>/editar     Editar
- *   #/nuevo?dia=…            Nuevo pedido
+ *   #/nuevo?dia=…            Nuevo pedido (o ?solicitud=<id> para crearlo desde una solicitud)
  *   #/buscar?q=…             Buscar
  *   #/ajustes                Ajustes
  *   #/ajustes/precios        Lista de precios
+ *   #/solicitudes            Bandeja de solicitudes
+ *   #/solicitud/<id>         Una solicitud
+ *   #/p/<slug>               Formulario público para clientes (sin sesión)
  */
 export type Route =
   | { name: 'today' }
   | { name: 'calendar'; day?: string }
   | { name: 'order'; id: string }
   | { name: 'edit'; id: string }
-  | { name: 'new'; day?: string }
+  | { name: 'new'; day?: string; requestId?: string }
   | { name: 'search'; q: string }
   | { name: 'settings' }
   | { name: 'prices' }
+  | { name: 'requests' }
+  | { name: 'request'; id: string }
+  | { name: 'public'; slug: string }
 
 const NAVIGATE_EVENT = 'app:navigate'
 
@@ -36,9 +42,17 @@ function parse(hash: string): Route {
       if (parts[1]) return { name: 'order', id: parts[1] }
       break
     case 'nuevo':
-      return { name: 'new', day: params.get('dia') ?? undefined }
+      return { name: 'new', day: params.get('dia') ?? undefined, requestId: params.get('solicitud') ?? undefined }
     case 'buscar':
       return { name: 'search', q: params.get('q') ?? '' }
+    case 'solicitudes':
+      return { name: 'requests' }
+    case 'solicitud':
+      if (parts[1]) return { name: 'request', id: parts[1] }
+      break
+    case 'p':
+      if (parts[1]) return { name: 'public', slug: parts[1] }
+      break
     case 'ajustes':
       return parts[1] === 'precios' ? { name: 'prices' } : { name: 'settings' }
   }

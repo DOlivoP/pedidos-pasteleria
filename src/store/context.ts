@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { CreateOrderInput, Order, OrderInput, OrderStatus } from '../types/order'
 import type { PriceList } from '../types/prices'
+import type { OrderRequest } from '../types/request'
 import type { CodeChallenge, User } from '../types/user'
 
 export type LoadStatus = 'loading' | 'ready' | 'error'
@@ -22,6 +23,10 @@ export type OrdersStore = {
   /** Aviso corto después de guardar: que salió bien o que algo falló. */
   notice: Notice | undefined
   clearNotice: () => void
+  /** Muestra un aviso de éxito de otra parte de la app (por ejemplo, la bandeja). */
+  showSuccess: (message: string) => void
+  /** Muestra el aviso de error, o regresa a la entrada si la sesión ya no sirve. */
+  showError: (error: unknown, fallback: string) => void
   getOrder: (id: string) => Order | undefined
   /*
     Cada cambio regresa el pedido como quedó, o undefined si falló
@@ -81,5 +86,26 @@ export const PricesContext = createContext<PricesStore | null>(null)
 export function usePrices(): PricesStore {
   const store = useContext(PricesContext)
   if (!store) throw new Error('usePrices necesita estar dentro de <PricesProvider>')
+  return store
+}
+
+export type RequestsStore = {
+  status: LoadStatus
+  retry: () => void
+  requests: OrderRequest[]
+  /** Cuántas solicitudes nuevas hay, para el número de la pestaña. */
+  newCount: number
+  getRequest: (id: string) => OrderRequest | undefined
+  /** Vuelve a pedir la bandeja sin mostrar el estado de carga. */
+  refresh: () => void
+  /** Regresa la solicitud como quedó, o undefined si falló (el aviso de error ya se muestra). */
+  reject: (id: string) => Promise<OrderRequest | undefined>
+}
+
+export const RequestsContext = createContext<RequestsStore | null>(null)
+
+export function useRequests(): RequestsStore {
+  const store = useContext(RequestsContext)
+  if (!store) throw new Error('useRequests necesita estar dentro de <RequestsProvider>')
   return store
 }
