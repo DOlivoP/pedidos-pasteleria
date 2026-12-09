@@ -317,3 +317,46 @@ Mostrar las solicitudes en un aviso dentro de Hoy, sin pestaña. Ocupa menos lug
 El endpoint para crear solicitudes no pide sesión. ¿Cómo evitas que alguien lo llene de basura?
 
 Con un límite de solicitudes por IP y por teléfono en un periodo (por ejemplo, con Bucket4j en Spring), validando todo con Bean Validation, sin aceptar precios del cliente y con un campo oculto que un bot llena y una persona no. Si aun así llega spam, se agrega un captcha gratuito como Cloudflare Turnstile. La pastelería además revisa cada solicitud antes de que sea pedido, así que el daño se queda en la bandeja.
+
+## 12. Catálogo con fotos guardadas en el navegador
+
+9 de diciembre de 2026, Fase 5.
+
+### Decisión
+
+La pastelería arma un catálogo en Ajustes → Catálogo. Cada modelo tiene foto, nombre, descripción y lo que lleva (productos, decoración y extras). El precio no se guarda: se calcula con la lista de precios cada vez que se muestra, así que cambia solo cuando la pastelería sube sus precios.
+
+Si hay modelos visibles, el link para clientes abre en el catálogo. El cliente toca uno, ve qué lleva y el precio aproximado, y con "Quiero uno así" llega al formulario ya lleno. También puede armar su pedido desde cero y subir una foto de referencia.
+
+Las fotos se manejan aparte de los datos:
+
+- Antes de subirse, el navegador las reduce con un `<canvas>` a 1200 px por el lado más largo y las convierte a JPEG con calidad 0.8. Una foto de celular de varios megas queda en unos cientos de KB.
+- `photosService` las guarda en IndexedDB y regresa un id. Los modelos, solicitudes y pedidos guardan solo ese id (`photoId`, `referencePhotoId`, `photos`).
+- Cuando una foto pasa de un lugar a otro (de la solicitud al pedido, o de un pedido al catálogo) se copia. Cada dueño borra la suya sin afectar a los demás.
+- Al cambiar la foto de un modelo, o al borrarlo, el servicio borra la foto que ya nadie usa.
+
+El pedido tiene dos grupos de fotos: referencia (cómo lo quieren) y terminado (cómo quedó). Una foto del pastel terminado se puede mandar al catálogo con un botón, y el formulario del modelo se abre con lo que llevaba ese pedido.
+
+### Por qué
+
+`localStorage` guarda unos 5 MB y solo texto. Tres o cuatro fotos en base64 lo llenarían. IndexedDB guarda datos binarios y aguanta cientos de megas, y se usa con la misma forma que tendrá la API: subir un archivo, recibir un id.
+
+Reducir la foto en el navegador ahorra datos móviles al cliente y espacio al servidor. El backend va a revisar el tamaño de todos modos, porque nadie está obligado a usar nuestro formulario.
+
+Copiar en lugar de compartir la foto evita llevar la cuenta de quién la usa. Ocupa un poco más de espacio, pero borrar es seguro y el código es más simple.
+
+Calcular el precio del modelo con la lista evita precios viejos en el catálogo. Un precio guardado habría que actualizarlo a mano en cada modelo.
+
+### Otras opciones
+
+Guardar las fotos en base64 dentro de `localStorage`. Es lo más fácil, pero se llena pronto y cada lectura de pedidos cargaría todas las imágenes.
+
+Compartir una sola foto entre el modelo y los pedidos, con un contador de referencias. Ahorra espacio, pero cada borrado tiene que revisar quién más la usa, y un error deja fotos huérfanas o borra una que sí se usaba.
+
+Mandar la foto original y que el servidor la reduzca. Es más confiable en todos los teléfonos, pero el cliente gasta más datos y la subida tarda más con mala señal.
+
+### Pregunta de entrevista
+
+En Spring, ¿dónde guardarías las fotos y cómo las servirías?
+
+En un almacenamiento de objetos como S3 o Cloudflare R2 (R2 tiene capa gratuita), no en PostgreSQL. La base guarda el id, el tipo y el tamaño. El controlador recibe `MultipartFile`, revisa el tipo y el tamaño con `spring.servlet.multipart.max-file-size`, y sube el archivo. Para mostrarla, el servidor da una URL firmada que vence en unos minutos, así el navegador la baja directo del almacenamiento sin pasar por la API.

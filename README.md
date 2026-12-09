@@ -15,7 +15,9 @@ npm run dev
 
 La app abre en http://localhost:5173. Para entrar, escribe `ana@ejemplo.com` o `55 1234 5678`, o crea una cuenta. Como todavía no hay backend, no se manda ningún correo ni SMS: la app muestra el código en pantalla.
 
-El formulario para clientes está en http://localhost:5173/#/p/mi-pasteleria y no pide sesión. Lo que mandes ahí aparece en la pestaña Solicitudes de la app.
+El formulario para clientes está en http://localhost:5173/#/p/mi-pasteleria y no pide sesión. Lo que mandes ahí aparece en la pestaña Solicitudes de la app. Si agregas modelos en Ajustes → Catálogo, el formulario abre primero con sus fotos.
+
+Las fotos se reducen en el navegador y se guardan en IndexedDB, en la base `pedidos-fotos`. Para empezar de cero, bórrala junto con el `localStorage` desde las herramientas del navegador.
 
 ## Comandos
 
@@ -29,7 +31,7 @@ El formulario para clientes está en http://localhost:5173/#/p/mi-pasteleria y n
 
 ## Cómo está organizada
 
-- `src/screens/`: las pantallas (hoy, calendario, detalle, formulario, búsqueda, entrada, ajustes, lista de precios, solicitudes y el formulario público para clientes).
+- `src/screens/`: las pantallas (hoy, calendario, detalle, formulario, búsqueda, entrada, ajustes, lista de precios, catálogo, solicitudes y el formulario público para clientes).
 - `src/services/`: todo el acceso a datos. Las pantallas nunca leen datos directo; cuando llegue la API, solo cambia esta carpeta.
 - `src/types/`: los tipos, pensados con la misma forma que tendrán los DTOs de la API.
 - `src/config/brand.ts`: nombre, logo y colores de la pastelería.
