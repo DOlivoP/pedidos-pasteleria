@@ -123,6 +123,7 @@ export function createSampleOrders(now: Date = new Date()): Order[] {
       delivery,
       totalPrice: price,
       payments,
+      photos: [],
       status,
       createdBy,
       createdAt,

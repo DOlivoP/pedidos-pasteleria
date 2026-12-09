@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { CreateOrderInput } from '../types/order'
+import { getBlob } from './mock/photoStore'
 import { logout, requestLoginCode, verifyCode } from './authService'
-import { addPayment, createOrder, getOrder, getOrders, updateOrder, updateOrderStatus } from './ordersService'
+import { addOrderPhoto, addPayment, createOrder, getOrder, getOrders, updateOrder, updateOrderStatus, removeOrderPhoto } from './ordersService'
 
 function sampleInput(overrides: Partial<CreateOrderInput> = {}): CreateOrderInput {
   return {
@@ -108,5 +109,18 @@ describe('ordersService', () => {
   it('no deja guardar sin sesión', async () => {
     await logout()
     await expect(createOrder(sampleInput())).rejects.toMatchObject({ code: 'unauthorized' })
+  })
+})
+
+describe('fotos del pedido', () => {
+  it('agrega y quita fotos, y al quitarla borra el archivo', async () => {
+    const order = await createOrder(sampleInput())
+    const withPhoto = await addOrderPhoto(order.id, new Blob([new Uint8Array(3)], { type: 'image/jpeg' }), 'finished')
+    expect(withPhoto.photos).toHaveLength(1)
+    const [photo] = withPhoto.photos
+    expect(photo.kind).toBe('finished')
+    const without = await removeOrderPhoto(order.id, photo.id)
+    expect(without.photos).toEqual([])
+    expect(await getBlob(photo.id)).toBeUndefined()
   })
 })

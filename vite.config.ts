@@ -58,5 +58,6 @@ export default defineConfig({
   test: {
     // jsdom simula el navegador (window, localStorage) para probar los servicios.
     environment: 'jsdom',
+    setupFiles: ['./src/test/setup.ts'],
   },
 })

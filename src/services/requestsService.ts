@@ -8,6 +8,7 @@ import { requestFromDto, requestToDto, type OrderRequestDto } from './dto'
 import { ServiceError } from './errors'
 import { newId, readJson, simulateNetwork, writeJson } from './mock/network'
 import { createSampleRequests } from './mock/sampleRequests'
+import { readVisibleCatalog } from './catalogService'
 import { readStoredPriceList } from './pricesService'
 
 /*
@@ -46,7 +47,7 @@ function requireShop(slug: string): void {
 export async function getPublicShop(slug: string): Promise<PublicShop> {
   await simulateNetwork()
   requireShop(slug)
-  return { slug, name: brand.name, priceList: readStoredPriceList() }
+  return { slug, name: brand.name, priceList: readStoredPriceList(), catalog: readVisibleCatalog() }
 }
 
 /**
@@ -59,6 +60,9 @@ export async function submitRequest(slug: string, input: OrderRequestInput): Pro
   await simulateNetwork()
   requireShop(slug)
   validate(input)
+  // El nombre del modelo lo pone el servidor; del cliente solo se toma el id.
+  const model = input.modelId ? readVisibleCatalog().find((m) => m.id === input.modelId) : undefined
+  if (input.modelId && !model) throw new ServiceError('invalid', 'Ese modelo ya no está disponible. Escoge otro.')
   const request: OrderRequest = {
     ...input,
     customer: { name: input.customer.name.trim(), phone: formatPhone(input.customer.phone) },
@@ -67,6 +71,8 @@ export async function submitRequest(slug: string, input: OrderRequestInput): Pro
     estimatedPrice: quoteOrder(input, readStoredPriceList()).total,
     status: 'new',
     createdAt: new Date(),
+    modelId: model?.id,
+    modelName: model?.name,
   }
   saveAll([...loadAll(), requestToDto(request)])
   return { id: request.id }
@@ -108,11 +114,12 @@ export function markAccepted(id: string, orderId: string): void {
   review(id, (r) => ({ ...r, status: 'accepted', orderId, reviewedBy: user, reviewedAt: new Date().toISOString() }))
 }
 
-/** Revisa que la solicitud exista y siga nueva antes de que se pueda crear el pedido. */
-export function assertReviewable(id: string): void {
+/** Revisa que la solicitud exista y siga nueva antes de que se pueda crear el pedido. Regresa la solicitud. */
+export function assertReviewable(id: string): OrderRequest {
   const request = loadAll().find((r) => r.id === id)
   if (!request) throw new ServiceError('not-found', 'No encontramos esta solicitud.')
   if (request.status !== 'new') throw new ServiceError('conflict', 'Esta solicitud ya se revisó.')
+  return requestFromDto(request)
 }
 
 function review(id: string, apply: (request: OrderRequestDto) => OrderRequestDto): OrderRequest {

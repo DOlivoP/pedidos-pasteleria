@@ -32,6 +32,8 @@ export function orderFromDto(dto: OrderDto): Order {
     // Los pedidos guardados antes de la Fase 3 no traen decoración ni extras.
     decoration: dto.decoration ?? 'simple',
     extras: dto.extras ?? [],
+    // Ni los de antes de la Fase 5 traen fotos.
+    photos: dto.photos ?? [],
     deliveryAt: new Date(dto.deliveryAt),
     createdAt: new Date(dto.createdAt),
     payments: dto.payments.map(paymentFromDto),

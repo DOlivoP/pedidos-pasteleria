@@ -7,6 +7,9 @@ import { formatPrice } from '../utils/payments'
 import { newId, readJson, simulateNetwork, writeJson } from './mock/network'
 import { createSampleOrders } from './mock/sampleOrders'
 import { assertReviewable, markAccepted } from './requestsService'
+import { readModel } from './catalogService'
+import { copyPhoto, deletePhoto, uploadPhoto } from './photosService'
+import type { OrderPhoto } from '../types/order'
 
 /*
   Pedidos. Cada función regresa una promesa, igual que una llamada a la API.
@@ -86,13 +89,15 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
   if (input.deposit < 0) throw new ServiceError('invalid', 'El anticipo no puede ser negativo.')
   if (input.deposit > input.totalPrice) throw new ServiceError('invalid', `El anticipo no puede ser mayor al precio (${formatPrice(input.totalPrice)}).`)
   const user = requireCurrentUser()
-  if (input.requestId) assertReviewable(input.requestId)
+  const request = input.requestId ? assertReviewable(input.requestId) : undefined
+  const photos = request ? await photosFromRequest(request.referencePhotoId, request.modelId) : []
   const now = new Date().toISOString()
   const id = newId()
   const order: OrderDto = {
     ...orderInputToDto(input),
     id,
     payments: input.deposit > 0 ? [{ id: newId(), amount: input.deposit, paidAt: now, receivedBy: user }] : [],
+    photos,
     status: 'pending',
     createdBy: user,
     createdAt: now,
@@ -137,4 +142,36 @@ export async function addPayment(id: string, amount: number): Promise<Order> {
       payments: [...order.payments, { id: newId(), amount, paidAt: new Date().toISOString(), receivedBy: user }],
     }
   })
+}
+
+/**
+ * Al aceptar una solicitud, el pedido se queda con copias de la foto del cliente
+ * y de la foto del modelo, para no depender de que esas sigan existiendo.
+ */
+async function photosFromRequest(referencePhotoId: string | undefined, modelId: string | undefined): Promise<OrderPhoto[]> {
+  const sources = [referencePhotoId, (modelId ? readModel(modelId)?.photoId : undefined)].filter((id): id is string => !!id)
+  const photos: OrderPhoto[] = []
+  for (const id of sources) {
+    try {
+      photos.push({ id: await copyPhoto(id), kind: 'reference' })
+    } catch {
+      // Si la foto ya no existe, el pedido se crea sin ella.
+    }
+  }
+  return photos
+}
+
+// TODO backend: POST /api/orders/{id}/photos (multipart, con el tipo de foto)
+export async function addOrderPhoto(id: string, blob: Blob, kind: OrderPhoto['kind']): Promise<Order> {
+  const photoId = await uploadPhoto(blob)
+  return change(id, (order) => ({ ...order, photos: [...(order.photos ?? []), { id: photoId, kind }] }))
+}
+
+// TODO backend: DELETE /api/orders/{id}/photos/{photoId}
+export async function removeOrderPhoto(id: string, photoId: string): Promise<Order> {
+  await simulateNetwork()
+  requireCurrentUser()
+  const order = change(id, (o) => ({ ...o, photos: (o.photos ?? []).filter((p) => p.id !== photoId) }))
+  await deletePhoto(photoId)
+  return order
 }

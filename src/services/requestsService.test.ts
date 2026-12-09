@@ -3,7 +3,9 @@ import { brand } from '../config/brand'
 import type { OrderRequestInput } from '../types/request'
 import { addDays, startOfDay } from '../utils/dates'
 import { logout, requestLoginCode, verifyCode } from './authService'
+import { createModel } from './catalogService'
 import { createOrder } from './ordersService'
+import { uploadPhoto, uploadPublicPhoto } from './photosService'
 import { getPublicShop, getRequests, rejectRequest, submitRequest } from './requestsService'
 
 function sampleInput(overrides: Partial<OrderRequestInput> = {}): OrderRequestInput {
@@ -97,5 +99,39 @@ describe('requestsService, bandeja', () => {
     await expect(createOrder({ ...input, customer: { ...input.customer, channel: 'link' }, totalPrice: 360, deposit: 0, requestId: id })).rejects.toMatchObject({
       code: 'conflict',
     })
+  })
+})
+
+describe('requestsService con catálogo y fotos', () => {
+  beforeEach(signIn)
+
+  async function model(visible = true) {
+    const photoId = await uploadPhoto(new Blob([new Uint8Array(3)], { type: 'image/jpeg' }))
+    return createModel({ name: 'Flores', description: '', photoId, items: sampleInput().items, decoration: 'medium', extras: [], visible })
+  }
+
+  it('el link muestra solo los modelos visibles', async () => {
+    await model()
+    await model(false)
+    expect((await getPublicShop(brand.slug)).catalog).toHaveLength(1)
+  })
+
+  it('guarda el modelo elegido con el nombre del servidor y rechaza uno oculto', async () => {
+    const shown = await model()
+    const hidden = await model(false)
+    const { id } = await submitRequest(brand.slug, sampleInput({ modelId: shown.id }))
+    expect((await getRequests()).find((r) => r.id === id)?.modelName).toBe('Flores')
+    await expect(submitRequest(brand.slug, sampleInput({ modelId: hidden.id }))).rejects.toMatchObject({ code: 'invalid' })
+  })
+
+  it('al aceptar, el pedido se queda con copias de la foto del cliente y la del modelo', async () => {
+    const m = await model()
+    const referencePhotoId = await uploadPublicPhoto(brand.slug, new Blob([new Uint8Array(7)], { type: 'image/jpeg' }))
+    const input = sampleInput({ modelId: m.id, referencePhotoId })
+    const { id } = await submitRequest(brand.slug, input)
+    const order = await createOrder({ ...input, customer: { ...input.customer, channel: 'link' }, totalPrice: 500, deposit: 0, requestId: id })
+    expect(order.photos.map((p) => p.kind)).toEqual(['reference', 'reference'])
+    expect(order.photos.map((p) => p.id)).not.toContain(referencePhotoId)
+    expect(order.photos.map((p) => p.id)).not.toContain(m.photoId)
   })
 })

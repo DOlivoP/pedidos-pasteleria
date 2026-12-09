@@ -65,6 +65,12 @@ export type Payment = {
   receivedBy: User
 }
 
+/** Una foto del pedido: la referencia de cómo lo quieren o el pastel ya terminado. */
+export type OrderPhoto = {
+  id: string
+  kind: 'reference' | 'finished'
+}
+
 export type OrderStatus = 'pending' | 'delivered' | 'cancelled'
 
 export type Order = {
@@ -80,6 +86,8 @@ export type Order = {
   /** En pesos. Es el precio acordado: puede ser distinto del sugerido por el cotizador. */
   totalPrice: number
   payments: Payment[]
+  /** Se agregan y quitan aparte, como los pagos (no vienen en OrderInput). */
+  photos: OrderPhoto[]
   status: OrderStatus
   createdBy: User
   createdAt: Date
