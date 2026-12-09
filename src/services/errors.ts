@@ -1,6 +1,6 @@
 /**
  * Por qué falló una llamada. Con el backend, cada código corresponde a un
- * estado HTTP: not-found → 404, unauthorized → 401, invalid → 400.
+ * estado HTTP: not-found es 404, unauthorized es 401 e invalid es 400.
  */
 export type ServiceErrorCode = 'not-found' | 'unauthorized' | 'invalid' | 'unknown'
 

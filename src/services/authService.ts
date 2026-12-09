@@ -4,9 +4,9 @@ import { readJson, removeKey, simulateNetwork, writeJson } from './mock/network'
 import { DEMO_PASSWORD, DEMO_USERS } from './mock/users'
 
 /*
-  Inicio de sesión SIMULADO.
+  Inicio de sesión simulado.
   TODO backend: POST /api/auth/login con usuario y contraseña; el servidor
-  revisa la contraseña (BCrypt) y regresa un JWT. Aquí solo se compara con
+  revisa la contraseña con BCrypt y regresa un JWT. Por ahora solo se compara con
   la contraseña del modo muestra y se guarda un token falso.
 */
 
