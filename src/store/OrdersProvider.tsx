@@ -120,6 +120,8 @@ export function OrdersProvider({ children, onUnauthorized }: { children: ReactNo
       updateOrder: (id, input) => run(id, 'Cambios guardados', () => ordersService.updateOrder(id, input)),
       addPayment: (id, amount) => run(id, 'Pago registrado', () => ordersService.addPayment(id, amount)),
       setStatus: (id, newStatus) => run(id, STATUS_MESSAGES[newStatus], () => ordersService.updateOrderStatus(id, newStatus)),
+      addPhoto: (id, blob, kind) => run(id, 'Foto agregada', () => ordersService.addOrderPhoto(id, blob, kind)),
+      removePhoto: (id, photoId) => run(id, 'Foto quitada', () => ordersService.removeOrderPhoto(id, photoId)),
     }),
     [orders, status, savingIds, notice, run, showNotice, showError],
   )

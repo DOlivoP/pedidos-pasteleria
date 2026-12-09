@@ -28,6 +28,13 @@ export function SettingsScreen() {
             </div>
             <ForwardIcon size={20} className="text-ink-muted" />
           </Link>
+          <Link to="/ajustes/catalogo" className="flex min-h-16 items-center gap-3 border-t border-line px-4 py-3 text-ink no-underline">
+            <div className="grow">
+              <div className="font-bold">Catálogo</div>
+              <div className="text-caption text-ink-muted">Fotos de tus pasteles para que los clientes escojan</div>
+            </div>
+            <ForwardIcon size={20} className="text-ink-muted" />
+          </Link>
         </nav>
 
         <button type="button" onClick={logout} className="h-12 rounded-md border-[1.5px] border-line-strong bg-surface font-bold text-unpaid">

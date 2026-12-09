@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { Banner, ContactButtons, InfoRow, ItemBlock, Line } from '../components/details'
 import { ChatIcon, CheckIcon, ClockIcon, InboxIcon, PinIcon, StoreIcon } from '../components/icons'
 import { Link } from '../components/Link'
+import { PhotoViewer, StoredPhoto } from '../components/photos'
 import { ListSkeleton, LoadError, StateMessage } from '../components/states'
 import { BackHeader, Card, PrimaryButton, SecondaryButton } from '../components/ui'
 import { navigate } from '../router'
-import { useOrders, useRequests } from '../store/context'
+import { useCatalog, useOrders, useRequests } from '../store/context'
 import type { OrderRequest } from '../types/request'
 import { capitalize, formatLongDate, timeAgo, whenLabel } from '../utils/dates'
 import { formatPrice, totalPaid } from '../utils/payments'
@@ -45,6 +46,13 @@ function RequestDetail({ request }: { request: OrderRequest }) {
   const now = useNow()
   const [confirming, setConfirming] = useState(false)
   const [rejecting, setRejecting] = useState(false)
+  const [viewing, setViewing] = useState<{ id: string; alt: string }>()
+  const { getModel } = useCatalog()
+  const modelPhotoId = request.modelId ? getModel(request.modelId)?.photoId : undefined
+  const photos = [
+    request.referencePhotoId && { id: request.referencePhotoId, alt: 'Foto que mandó el cliente', label: 'Su foto' },
+    modelPhotoId && { id: modelPhotoId, alt: `Modelo ${request.modelName ?? ''}`, label: 'Modelo' },
+  ].filter((p): p is { id: string; alt: string; label: string } => !!p)
 
   const order = request.orderId ? getOrder(request.orderId) : undefined
   const message = request.status === 'accepted' ? acceptedMessage(request, order?.totalPrice ?? request.estimatedPrice, order ? totalPaid(order) : 0) : rejectedMessage(request)
@@ -84,6 +92,22 @@ function RequestDetail({ request }: { request: OrderRequest }) {
           <InfoRow icon={<ChatIcon size={20} />} title={request.customer.phone} detail={`Llegó por el link ${timeAgo(request.createdAt, now)}`} />
           <ContactButtons phone={request.customer.phone} />
         </Card>
+
+        {(request.modelName || photos.length > 0) && (
+          <Card>
+            {request.modelName && <Line label="Escogió el modelo" value={request.modelName} />}
+            {photos.length > 0 && (
+              <div className="flex gap-3">
+                {photos.map((p) => (
+                  <button key={p.id} type="button" onClick={() => setViewing(p)} className="flex flex-col items-start gap-1" aria-label={`Ver ${p.alt.toLocaleLowerCase('es-MX')}`}>
+                    <StoredPhoto id={p.id} alt="" className="size-24 rounded-md" />
+                    <span className="text-caption text-ink-muted">{p.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </Card>
+        )}
 
         <Card>
           {request.items.map((item, i) => (
@@ -138,6 +162,7 @@ function RequestDetail({ request }: { request: OrderRequest }) {
           </a>
         )}
       </div>
+      {viewing && <PhotoViewer id={viewing.id} alt={viewing.alt} onClose={() => setViewing(undefined)} />}
     </div>
   )
 }

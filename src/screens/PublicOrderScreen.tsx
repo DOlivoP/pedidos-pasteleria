@@ -1,15 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertIcon, CheckIcon } from '../components/icons'
+import { AlertIcon, BackIcon, CameraIcon, CheckIcon, TrashIcon } from '../components/icons'
 import { LogoBadge } from '../components/Logo'
+import { BlobPhoto, PhotoPicker, StoredPhoto } from '../components/photos'
 import { DecorationField, ExtrasPicker, FormSection, ProductsFields } from '../components/OrderFields'
 import { ListSkeleton, LoadError, StateMessage } from '../components/states'
 import { Choice, Field, inputClass, PrimaryButton, SecondaryButton, TextInput } from '../components/ui'
 import { errorMessage, ServiceError } from '../services/errors'
 import * as requestsService from '../services/requestsService'
 import type { DecorationLevel } from '../types/prices'
+import type { CatalogModel } from '../types/catalog'
 import type { OrderRequestInput, PublicShop } from '../types/request'
+import { DECORATION_LABELS } from '../utils/quote'
+import { describeItem, flavorLabel, tierLabel } from '../utils/orders'
+import * as photosService from '../services/photosService'
 import { addDays, combineDateTime, dateKey, formatLongDate, startOfDay } from '../utils/dates'
-import { emptyProduct, fromDraft, type ProductDraft } from '../utils/productDraft'
+import { emptyProduct, fromDraft, toDraft, type ProductDraft } from '../utils/productDraft'
 import { formatPrice } from '../utils/payments'
 import { formatPhone, phoneDigits } from '../utils/phone'
 import { quoteOrder } from '../utils/quote'
@@ -32,6 +37,8 @@ type Draft = {
   time: string
   method: 'delivery' | 'pickup'
   address: string
+  /** La foto de referencia del cliente, todavía sin subir. */
+  photo: Blob | undefined
 }
 
 type Errors = Partial<Record<'name' | 'phone' | 'day' | 'time' | 'address', string>>
@@ -56,7 +63,7 @@ export function PublicOrderScreen({ slug }: { slug: string }) {
     }
   }, [slug, attempt])
 
-  if (load.status === 'ready') return <PublicForm shop={load.shop} />
+  if (load.status === 'ready') return <PublicShopView shop={load.shop} />
 
   return (
     <div className="flex h-full flex-col gap-4 p-4 pt-8">
@@ -78,15 +85,135 @@ export function PublicOrderScreen({ slug }: { slug: string }) {
   )
 }
 
-function emptyDraft(): Draft {
+function emptyDraft(model?: CatalogModel): Draft {
   return {
-    name: '', phone: '', products: [emptyProduct()], decoration: 'simple', extras: [], design: '',
-    day: '', time: '', method: 'pickup', address: '',
+    name: '', phone: '',
+    products: model ? model.items.map(toDraft) : [emptyProduct()],
+    decoration: model?.decoration ?? 'simple',
+    extras: model ? [...model.extras] : [],
+    design: '', day: '', time: '', method: 'pickup', address: '', photo: undefined,
   }
 }
 
-function PublicForm({ shop }: { shop: PublicShop }) {
-  const [draft, setDraft] = useState<Draft>(emptyDraft)
+type View = { name: 'catalog' } | { name: 'model'; model: CatalogModel } | { name: 'form'; model?: CatalogModel }
+
+/** Con catálogo, el link abre en los modelos; sin catálogo, directo en el formulario. */
+function PublicShopView({ shop }: { shop: PublicShop }) {
+  const start: View = shop.catalog.length > 0 ? { name: 'catalog' } : { name: 'form' }
+  const [view, setView] = useState<View>(start)
+
+  if (view.name === 'catalog') return <PublicCatalog shop={shop} onOpen={(model) => setView({ name: 'model', model })} onCustom={() => setView({ name: 'form' })} />
+  if (view.name === 'model') return <ModelSheet shop={shop} model={view.model} onBack={() => setView({ name: 'catalog' })} onPick={() => setView({ name: 'form', model: view.model })} />
+  return (
+    <PublicForm
+      key={view.model?.id ?? 'libre'}
+      shop={shop}
+      model={view.model}
+      onBackToCatalog={shop.catalog.length > 0 ? () => setView({ name: 'catalog' }) : undefined}
+      onRestart={() => setView(start)}
+    />
+  )
+}
+
+function ShopHeader({ shop, title }: { shop: PublicShop; title: string }) {
+  return (
+    <header className="flex shrink-0 items-center gap-3 px-4 pt-5 pb-2">
+      <LogoBadge />
+      <div className="min-w-0">
+        <h1 className="font-heading text-title">{title}</h1>
+        <div className="text-label font-normal text-ink-muted">{shop.name}</div>
+      </div>
+    </header>
+  )
+}
+
+const pickupPrice = (model: CatalogModel, shop: PublicShop) => quoteOrder({ ...model, delivery: { method: 'pickup' } }, shop.priceList).total
+
+function PublicCatalog({ shop, onOpen, onCustom }: { shop: PublicShop; onOpen: (model: CatalogModel) => void; onCustom: () => void }) {
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <ShopHeader shop={shop} title="Escoge tu pastel" />
+      <main className="min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-6">
+        <p className="mb-3 text-label font-normal text-ink-muted">Toca un modelo para ver qué lleva. Después puedes cambiar sabores, tamaño o decoración.</p>
+        <ul className="grid grid-cols-2 gap-3">
+          {shop.catalog.map((model) => (
+            <li key={model.id}>
+              <button type="button" onClick={() => onOpen(model)} className="flex w-full flex-col overflow-hidden rounded-lg border border-line bg-surface text-left">
+                <StoredPhoto id={model.photoId} alt="" className="aspect-square w-full" />
+                <span className="flex flex-col px-3 py-2">
+                  <span className="font-bold">{model.name}</span>
+                  <span className="text-label font-normal text-ink-muted">desde {formatPrice(pickupPrice(model, shop))}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </main>
+      <div className="shrink-0 border-t border-line bg-surface px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
+        <SecondaryButton type="button" onClick={onCustom} className="w-full">
+          Armar mi pedido desde cero
+        </SecondaryButton>
+      </div>
+    </div>
+  )
+}
+
+function ModelSheet({ shop, model, onBack, onPick }: { shop: PublicShop; model: CatalogModel; onBack: () => void; onPick: () => void }) {
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="flex shrink-0 items-center gap-1 pt-4 pr-4 pb-2 pl-1">
+        <button type="button" aria-label="Ver otros modelos" onClick={onBack} className="inline-flex size-12 shrink-0 items-center justify-center text-ink">
+          <BackIcon size={24} />
+        </button>
+        <h1 className="min-w-0 truncate font-heading text-title">{model.name}</h1>
+      </header>
+      <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-2 pb-6 *:shrink-0">
+        <StoredPhoto id={model.photoId} alt={model.name} className="aspect-square w-full rounded-lg" />
+        {model.description && <p className="whitespace-pre-line">{model.description}</p>}
+        <div className="flex flex-col gap-1 rounded-lg border border-line bg-surface p-4">
+          <div className="text-label">Qué lleva</div>
+          {model.items.map((item, i) => (
+            <div key={i}>
+              <div>{describeItem(item)}</div>
+              {item.kind === 'cake' &&
+                item.tiers.map((tier, t) =>
+                  tier.flavor ? (
+                    <div key={t} className="text-label font-normal text-ink-muted">
+                      {tierLabel(t, item.tiers.length)}: {flavorLabel(tier.flavor, tier.filling)}
+                    </div>
+                  ) : null,
+                )}
+            </div>
+          ))}
+          <div>Decoración {DECORATION_LABELS[model.decoration].toLocaleLowerCase('es-MX')}</div>
+          {model.extras.length > 0 && <div>Con {model.extras.join(', ').toLocaleLowerCase('es-MX')}</div>}
+        </div>
+      </main>
+      <div className="flex shrink-0 flex-col gap-2 border-t border-line bg-surface px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
+        <div className="flex items-baseline justify-between">
+          <span className="text-label">Precio aproximado</span>
+          <span className="text-amount">{formatPrice(pickupPrice(model, shop))}</span>
+        </div>
+        <PrimaryButton type="button" onClick={onPick}>
+          Quiero uno así
+        </PrimaryButton>
+      </div>
+    </div>
+  )
+}
+
+function PublicForm({
+  shop,
+  model,
+  onBackToCatalog,
+  onRestart,
+}: {
+  shop: PublicShop
+  model: CatalogModel | undefined
+  onBackToCatalog: (() => void) | undefined
+  onRestart: () => void
+}) {
+  const [draft, setDraft] = useState<Draft>(() => emptyDraft(model))
   const [errors, setErrors] = useState<Errors>({})
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState('')
@@ -127,9 +254,13 @@ function PublicForm({ shop }: { shop: PublicShop }) {
       design: draft.design,
       deliveryAt,
       delivery,
+      modelId: model?.id,
     }
     setSending(true)
     try {
+      // La foto va primero porque la solicitud guarda su id.
+      // TODO backend: si la solicitud falla, la foto queda sin usar; el servidor puede borrar las huérfanas cada noche.
+      if (draft.photo) input.referencePhotoId = await photosService.uploadPublicPhoto(shop.slug, draft.photo)
       await requestsService.submitRequest(shop.slug, input)
       setSent({ name: draft.name.trim(), phone: draft.phone.trim(), deliveryAt })
     } catch (error) {
@@ -153,10 +284,7 @@ function PublicForm({ shop }: { shop: PublicShop }) {
         <p className="text-label">Para el {formatLongDate(sent.deliveryAt)}</p>
         <SecondaryButton
           type="button"
-          onClick={() => {
-            setDraft(emptyDraft())
-            setSent(undefined)
-          }}
+          onClick={onRestart}
         >
           Hacer otro pedido
         </SecondaryButton>
@@ -166,13 +294,7 @@ function PublicForm({ shop }: { shop: PublicShop }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex shrink-0 items-center gap-3 px-4 pt-5 pb-2">
-        <LogoBadge />
-        <div className="min-w-0">
-          <h1 className="font-heading text-title">Haz tu pedido</h1>
-          <div className="text-label font-normal text-ink-muted">{shop.name}</div>
-        </div>
-      </header>
+      <ShopHeader shop={shop} title="Haz tu pedido" />
 
       <form
         noValidate
@@ -183,6 +305,26 @@ function PublicForm({ shop }: { shop: PublicShop }) {
         }}
       >
         <div className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto px-4 pt-2 pb-6 *:shrink-0">
+          {model && (
+            <div className="flex items-center gap-3 rounded-lg border border-line bg-surface p-2">
+              <StoredPhoto id={model.photoId} alt="" className="size-16 shrink-0 rounded-md" />
+              <div className="min-w-0 grow">
+                <div className="text-caption text-ink-muted">Basado en el modelo</div>
+                <div className="truncate font-bold">{model.name}</div>
+              </div>
+              {onBackToCatalog && (
+                <button type="button" onClick={onBackToCatalog} className="h-11 shrink-0 px-2 text-label text-primary-ink underline underline-offset-2">
+                  Cambiar
+                </button>
+              )}
+            </div>
+          )}
+          {!model && onBackToCatalog && (
+            <button type="button" onClick={onBackToCatalog} className="self-start text-label text-primary-ink underline underline-offset-2">
+              Ver el catálogo
+            </button>
+          )}
+
           <FormSection title="Tus datos">
             <Field label="Nombre" htmlFor="p-nombre" error={errors.name}>
               <TextInput id="p-nombre" autoComplete="name" value={draft.name} invalid={!!errors.name} onChange={(e) => set('name', e.target.value)} />
@@ -199,6 +341,7 @@ function PublicForm({ shop }: { shop: PublicShop }) {
           <FormSection title="Decoración">
             <DecorationField value={draft.decoration} priceList={shop.priceList} onChange={(v) => set('decoration', v)} />
             <ExtrasPicker priceList={shop.priceList} selected={draft.extras} onChange={(extras) => set('extras', extras)} />
+            <ReferencePhoto photo={draft.photo} onChange={(photo) => set('photo', photo)} />
             <Field label="Cuéntanos el diseño" htmlFor="p-diseno" hint="Colores, temática, qué dice el letrero…">
               <textarea id="p-diseno" rows={3} value={draft.design} onChange={(e) => set('design', e.target.value)} className={`${inputClass} h-auto resize-none py-3`} />
             </Field>
@@ -242,6 +385,28 @@ function PublicForm({ shop }: { shop: PublicShop }) {
           </PrimaryButton>
         </div>
       </form>
+    </div>
+  )
+}
+
+/** La foto de referencia del cliente ("quiero uno como este"), con vista previa antes de mandarla. */
+function ReferencePhoto({ photo, onChange }: { photo: Blob | undefined; onChange: (photo: Blob | undefined) => void }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="text-label">Foto de referencia (opcional)</div>
+      {photo ? (
+        <div className="flex items-center gap-3">
+          <BlobPhoto blob={photo} alt="Tu foto de referencia" className="size-24 shrink-0 rounded-md" />
+          <button type="button" onClick={() => onChange(undefined)} className="inline-flex h-11 items-center gap-1 px-2 text-label text-unpaid">
+            <TrashIcon size={18} /> Quitar
+          </button>
+        </div>
+      ) : (
+        <PhotoPicker onPick={onChange} className="flex h-12 items-center justify-center gap-2 rounded-md border-[1.5px] border-dashed border-line-strong bg-surface text-label">
+          <CameraIcon size={20} /> Agregar una foto
+        </PhotoPicker>
+      )}
+      <p className="text-caption text-ink-muted">Si viste un pastel que te gustó, súbelo aquí.</p>
     </div>
   )
 }

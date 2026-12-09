@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
-import type { CreateOrderInput, Order, OrderInput, OrderStatus } from '../types/order'
+import type { CreateOrderInput, Order, OrderInput, OrderStatus, OrderPhoto } from '../types/order'
+import type { CatalogModel, CatalogModelInput } from '../types/catalog'
 import type { PriceList } from '../types/prices'
 import type { OrderRequest } from '../types/request'
 import type { CodeChallenge, User } from '../types/user'
@@ -36,6 +37,8 @@ export type OrdersStore = {
   updateOrder: (orderId: string, input: OrderInput) => Promise<Order | undefined>
   addPayment: (orderId: string, amount: number) => Promise<Order | undefined>
   setStatus: (orderId: string, status: OrderStatus) => Promise<Order | undefined>
+  addPhoto: (orderId: string, blob: Blob, kind: OrderPhoto['kind']) => Promise<Order | undefined>
+  removePhoto: (orderId: string, photoId: string) => Promise<Order | undefined>
 }
 
 export const OrdersContext = createContext<OrdersStore | null>(null)
@@ -107,5 +110,30 @@ export const RequestsContext = createContext<RequestsStore | null>(null)
 export function useRequests(): RequestsStore {
   const store = useContext(RequestsContext)
   if (!store) throw new Error('useRequests necesita estar dentro de <RequestsProvider>')
+  return store
+}
+
+/** La foto de un modelo mientras se edita: una que ya está guardada o una nueva que aún no se sube. */
+export type PhotoDraft = { kind: 'stored'; id: string; copy: boolean } | { kind: 'new'; blob: Blob }
+
+export type CatalogStore = {
+  status: LoadStatus
+  retry: () => void
+  models: CatalogModel[]
+  getModel: (id: string) => CatalogModel | undefined
+  /**
+   * Crea (sin id) o cambia un modelo. Sube la foto nueva o copia la de un pedido
+   * antes de guardar. Regresa el modelo, o undefined si falló (el aviso ya se muestra).
+   */
+  save: (id: string | undefined, fields: Omit<CatalogModelInput, 'photoId'>, photo: PhotoDraft) => Promise<CatalogModel | undefined>
+  remove: (id: string) => Promise<boolean>
+  move: (id: string, direction: -1 | 1) => Promise<void>
+}
+
+export const CatalogContext = createContext<CatalogStore | null>(null)
+
+export function useCatalog(): CatalogStore {
+  const store = useContext(CatalogContext)
+  if (!store) throw new Error('useCatalog necesita estar dentro de <CatalogProvider>')
   return store
 }

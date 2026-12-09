@@ -47,7 +47,8 @@ function initialDraft(order: Order | undefined, day: string | undefined, request
       products: request.items.map(toDraft),
       decoration: request.decoration,
       extras: [...request.extras],
-      design: request.design,
+      // El nombre del modelo queda escrito en el diseño para que el equipo sepa de cuál se trata.
+      design: request.modelName ? `Como el modelo "${request.modelName}". ${request.design}`.trim() : request.design,
       day: dateKey(request.deliveryAt),
       time: timeKey(request.deliveryAt),
       method: request.delivery.method,

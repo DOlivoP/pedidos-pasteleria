@@ -6,6 +6,8 @@ import { CalendarScreen } from './screens/CalendarScreen'
 import { LoginScreen } from './screens/LoginScreen'
 import { OrderDetailScreen } from './screens/OrderDetailScreen'
 import { OrderFormScreen } from './screens/OrderFormScreen'
+import { CatalogScreen } from './screens/CatalogScreen'
+import { ModelFormScreen } from './screens/ModelFormScreen'
 import { PricesScreen } from './screens/PricesScreen'
 import { PublicOrderScreen } from './screens/PublicOrderScreen'
 import { RequestDetailScreen } from './screens/RequestDetailScreen'
@@ -15,6 +17,7 @@ import { SettingsScreen } from './screens/SettingsScreen'
 import { TodayScreen } from './screens/TodayScreen'
 import { useSession } from './store/context'
 import { OrdersProvider } from './store/OrdersProvider'
+import { CatalogProvider } from './store/CatalogProvider'
 import { PricesProvider } from './store/PricesProvider'
 import { RequestsProvider } from './store/RequestsProvider'
 import { SessionProvider } from './store/SessionProvider'
@@ -38,6 +41,10 @@ function CurrentScreen() {
       return <SettingsScreen />
     case 'prices':
       return <PricesScreen />
+    case 'catalog':
+      return <CatalogScreen />
+    case 'model':
+      return <ModelFormScreen key={route.id ?? `nuevo-${route.photo ?? ''}`} id={route.id} fromOrder={route.fromOrder} photo={route.photo} />
     case 'requests':
       return <RequestsScreen />
     case 'request':
@@ -69,8 +76,10 @@ function Shell() {
     <OrdersProvider onUnauthorized={expire}>
       <PricesProvider>
         <RequestsProvider onUnauthorized={expire}>
-          <CurrentScreen />
-          <Toast />
+          <CatalogProvider>
+            <CurrentScreen />
+            <Toast />
+          </CatalogProvider>
         </RequestsProvider>
       </PricesProvider>
     </OrdersProvider>

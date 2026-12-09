@@ -10,6 +10,9 @@ import { useMemo, useSyncExternalStore } from 'react'
  *   #/buscar?q=…             Buscar
  *   #/ajustes                Ajustes
  *   #/ajustes/precios        Lista de precios
+ *   #/ajustes/catalogo       Catálogo de modelos
+ *   #/ajustes/catalogo/nuevo Nuevo modelo (?pedido=<id>&foto=<id> para partir de la foto de un pedido)
+ *   #/ajustes/catalogo/<id>  Editar un modelo
  *   #/solicitudes            Bandeja de solicitudes
  *   #/solicitud/<id>         Una solicitud
  *   #/p/<slug>               Formulario público para clientes (sin sesión)
@@ -23,6 +26,8 @@ export type Route =
   | { name: 'search'; q: string }
   | { name: 'settings' }
   | { name: 'prices' }
+  | { name: 'catalog' }
+  | { name: 'model'; id?: string; fromOrder?: string; photo?: string }
   | { name: 'requests' }
   | { name: 'request'; id: string }
   | { name: 'public'; slug: string }
@@ -54,7 +59,11 @@ function parse(hash: string): Route {
       if (parts[1]) return { name: 'public', slug: parts[1] }
       break
     case 'ajustes':
-      return parts[1] === 'precios' ? { name: 'prices' } : { name: 'settings' }
+      if (parts[1] === 'precios') return { name: 'prices' }
+      if (parts[1] === 'catalogo' && parts[2] === 'nuevo') return { name: 'model', fromOrder: params.get('pedido') ?? undefined, photo: params.get('foto') ?? undefined }
+      if (parts[1] === 'catalogo' && parts[2]) return { name: 'model', id: parts[2] }
+      if (parts[1] === 'catalogo') return { name: 'catalog' }
+      return { name: 'settings' }
   }
   return { name: 'today' }
 }
