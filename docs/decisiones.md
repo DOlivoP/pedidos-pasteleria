@@ -281,3 +281,39 @@ Una pestaña "Precios" en la barra de abajo. La lista se cambia pocas veces y no
 Si alguien manipula la app y manda un precio total más bajo, ¿el backend debe rechazarlo?
 
 No, porque el precio acordado puede ser distinto del sugerido. Lo que sí hace el backend es recalcular el sugerido con su propia copia de la lista de precios, guardarlo junto al pedido y, cuando haya roles, dejar que solo la dueña guarde un precio por debajo del sugerido o ver un reporte de pedidos con descuento. El sugerido que vale es el que calcula el servidor, no el que mandó la app.
+
+## 11. Link público y bandeja de solicitudes
+
+9 de diciembre de 2026, Fase 4.
+
+### Decisión
+
+Cada pastelería tiene un link (`#/p/mi-pasteleria`) que puede pegar en su WhatsApp, Facebook o Instagram. El cliente lo abre sin cuenta, elige qué quiere con los mismos productos, sabores y extras que usa la pastelería, ve un precio aproximado y lo manda.
+
+Lo que manda se guarda como una solicitud (`OrderRequest`) y llega a la pestaña Solicitudes, que muestra un número cuando hay nuevas. Desde ahí la pastelería la acepta, con lo que se abre "Nuevo pedido" con todo lo que escribió el cliente para ajustar el precio y registrar el anticipo, o la rechaza. En los dos casos aparece "Avisar por WhatsApp" con un mensaje ya escrito.
+
+Al guardar el pedido, `createOrder` recibe `requestId`: crea el pedido y marca la solicitud como aceptada en el mismo paso. Si la solicitud ya se revisó, responde `conflict`.
+
+El precio aproximado lo calcula `submitRequest` con la lista guardada. El formulario también lo calcula para mostrarlo, pero el servicio no recibe ese número.
+
+### Por qué
+
+Un pedido ocupa lugar en el calendario y en el trabajo del día, así que nadie de fuera debe poder crearlo directo. Separar la solicitud del pedido también separa los permisos en el backend: el endpoint público solo puede crear solicitudes, y todo lo demás pide sesión.
+
+Aceptar y crear el pedido en una sola llamada evita que quede un pedido sin su solicitud marcada, o una solicitud aceptada sin pedido, si algo falla a la mitad. En Spring eso será un método con `@Transactional`.
+
+El aviso por WhatsApp lo manda la persona desde su teléfono con un link `wa.me`. Es gratis y no necesita backend; la API de WhatsApp Business cobra por mensaje.
+
+### Otras opciones
+
+Que el cliente creara un pedido con estado "por confirmar". Hay una tabla menos, pero cada pantalla de pedidos tendría que filtrar los no confirmados y el endpoint público podría escribir en la tabla de pedidos.
+
+Aceptar con un botón que cree el pedido con el precio aproximado. Es más rápido, pero es fácil olvidar ajustar el precio o registrar el anticipo.
+
+Mostrar las solicitudes en un aviso dentro de Hoy, sin pestaña. Ocupa menos lugar, pero las solicitudes se revisan todos los días y el aviso se pierde entre los pedidos.
+
+### Pregunta de entrevista
+
+El endpoint para crear solicitudes no pide sesión. ¿Cómo evitas que alguien lo llene de basura?
+
+Con un límite de solicitudes por IP y por teléfono en un periodo (por ejemplo, con Bucket4j en Spring), validando todo con Bean Validation, sin aceptar precios del cliente y con un campo oculto que un bot llena y una persona no. Si aun así llega spam, se agrega un captcha gratuito como Cloudflare Turnstile. La pastelería además revisa cada solicitud antes de que sea pedido, así que el daño se queda en la bandeja.
