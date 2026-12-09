@@ -2,9 +2,9 @@ import type { Order } from '../types/order'
 import { formatPrice, getPaymentSummary, type PaymentStatus } from '../utils/payments'
 
 const styles: Record<PaymentStatus, string> = {
-  unpaid: 'bg-sin-pago-fondo text-sin-pago',
-  deposit: 'bg-anticipo-fondo text-anticipo',
-  paid: 'bg-pagado-fondo text-pagado',
+  unpaid: 'bg-unpaid-soft text-unpaid',
+  deposit: 'bg-deposit-soft text-deposit',
+  paid: 'bg-paid-soft text-paid',
 }
 
 const dots: Record<PaymentStatus, string> = {
@@ -36,10 +36,10 @@ function chipLabel(status: PaymentStatus, remaining: number, variant: PaymentChi
 
 export function PaymentChip({ order, size = 'sm', variant = 'short' }: PaymentChipProps) {
   const { status, remaining } = getPaymentSummary(order)
-  const sizeClass = size === 'sm' ? 'h-6 px-2 text-detalle font-bold' : 'h-7 px-3 text-etiqueta'
+  const sizeClass = size === 'sm' ? 'h-6 px-2 text-caption font-bold' : 'h-7 px-3 text-label'
 
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-pill ${sizeClass} ${styles[status]}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm ${sizeClass} ${styles[status]}`}>
       <span aria-hidden="true" className={`size-2.5 rounded-pill ${dots[status]}`} />
       {chipLabel(status, remaining, variant)}
     </span>

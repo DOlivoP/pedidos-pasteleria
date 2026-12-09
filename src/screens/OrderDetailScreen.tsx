@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { ChatIcon, CheckIcon, ClockIcon, PinIcon, StoreIcon } from '../components/icons'
 import { Link } from '../components/Link'
 import { PaymentChip } from '../components/PaymentChip'
+import { MissingOrder } from '../components/states'
 import { BackHeader, Card, PrimaryButton, SecondaryButton } from '../components/ui'
 import { goBack } from '../router'
 import { useOrders } from '../store/context'
@@ -12,20 +13,11 @@ import { formatPrice, getPaymentSummary } from '../utils/payments'
 import { useNow } from '../utils/useNow'
 
 export function OrderDetailScreen({ id }: { id: string }) {
-  const { getOrder, setStatus, status, savingIds } = useOrders()
+  const { getOrder, setStatus, savingIds } = useOrders()
   const now = useNow()
   const order = getOrder(id)
 
-  if (!order) {
-    return (
-      <div className="flex h-full flex-col">
-        <BackHeader title="Pedido" />
-        <p className="m-4 rounded-lg border border-borde bg-superficie px-4 py-6 text-center text-tinta-suave">
-          {status === 'loading' ? 'Cargando el pedido…' : 'No encontramos este pedido.'}
-        </p>
-      </div>
-    )
-  }
+  if (!order) return <MissingOrder title="Pedido" />
 
   const editPath = `/pedido/${encodeURIComponent(order.id)}/editar`
   const saving = savingIds.has(order.id)
@@ -36,7 +28,7 @@ export function OrderDetailScreen({ id }: { id: string }) {
         title={order.customer.name}
         action={
           order.status !== 'cancelled' && (
-            <Link to={editPath} className="inline-flex h-12 shrink-0 items-center px-3 text-etiqueta text-dorado-oscuro no-underline">
+            <Link to={editPath} className="inline-flex h-12 shrink-0 items-center px-3 text-label text-primary-ink no-underline">
               Editar
             </Link>
           )
@@ -67,7 +59,7 @@ export function OrderDetailScreen({ id }: { id: string }) {
             icon={<ChatIcon size={20} />}
             title={
               order.customer.phone ? (
-                <a href={`tel:${order.customer.phone.replace(/\s/g, '')}`} className="text-tinta">
+                <a href={`tel:${order.customer.phone.replace(/\s/g, '')}`} className="text-ink">
                   {order.customer.phone}
                 </a>
               ) : (
@@ -82,16 +74,16 @@ export function OrderDetailScreen({ id }: { id: string }) {
           {order.items.map((item, i) => (
             <ItemBlock key={i} item={item} separated={i > 0} />
           ))}
-          <div className="h-px bg-borde" />
+          <div className="h-px bg-line" />
           <div>
-            <div className="text-etiqueta">Diseño y detalles extra</div>
+            <div className="text-label">Diseño y detalles extra</div>
             <div className="whitespace-pre-line">{order.design.trim() || 'Sin detalles extra.'}</div>
           </div>
         </Card>
 
         <PaymentCard order={order} />
 
-        <div className="text-center text-detalle text-tinta-suave">
+        <div className="text-center text-caption text-ink-muted">
           Registró {order.createdBy.name} el {formatDayMonth(order.createdAt)}
         </div>
       </main>
@@ -111,7 +103,7 @@ export function OrderDetailScreen({ id }: { id: string }) {
             <button
               type="button"
               disabled={saving}
-              className="h-12 text-etiqueta text-sin-pago disabled:opacity-60"
+              className="h-12 text-label text-unpaid disabled:opacity-60"
               onClick={() => {
                 if (window.confirm(`¿Cancelar el pedido de ${order.customer.name}? Lo puedes recuperar después.`)) void setStatus(order.id, 'cancelled')
               }}
@@ -144,10 +136,10 @@ function whenLabel(date: Date, now: Date): string {
 function InfoRow({ icon, title, detail }: { icon: ReactNode; title: ReactNode; detail: string }) {
   return (
     <div className="flex items-start gap-3">
-      <span className="inline-flex pt-0.5 text-dorado-oscuro">{icon}</span>
+      <span className="inline-flex pt-0.5 text-primary-ink">{icon}</span>
       <div className="min-w-0">
         <div className="break-words">{title}</div>
-        <div className="text-detalle text-tinta-suave">{detail}</div>
+        <div className="text-caption text-ink-muted">{detail}</div>
       </div>
     </div>
   )
@@ -156,7 +148,7 @@ function InfoRow({ icon, title, detail }: { icon: ReactNode; title: ReactNode; d
 function ItemBlock({ item, separated }: { item: OrderItem; separated: boolean }) {
   return (
     <>
-      {separated && <div className="h-px bg-borde" />}
+      {separated && <div className="h-px bg-line" />}
       <div className="font-bold">{describeItem(item)}</div>
       {item.kind === 'cake' ? (
         item.tiers.map((tier, i) => <Line key={i} label={tierLabel(i, item.tiers.length)} value={flavorLabel(tier.flavor, tier.filling)} />)
@@ -171,7 +163,7 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
   return (
     <div className="flex items-baseline justify-between gap-4">
       <span>{label}</span>
-      <span className={`text-right ${strong ? 'text-monto' : ''}`}>{value}</span>
+      <span className={`text-right ${strong ? 'text-amount' : ''}`}>{value}</span>
     </div>
   )
 }
@@ -205,7 +197,7 @@ function PaymentCard({ order }: { order: Order }) {
       <Line label="Total" value={formatPrice(order.totalPrice)} />
       <Line label="Pagado" value={formatPrice(paid)} />
       {order.payments.length > 0 && (
-        <ul className="-mt-2 flex flex-col text-detalle text-tinta-suave">
+        <ul className="-mt-2 flex flex-col text-caption text-ink-muted">
           {order.payments.map((p) => (
             <li key={p.id}>
               {formatPrice(p.amount)} el {formatShortDate(p.paidAt)} · recibió {p.receivedBy.name}
@@ -213,7 +205,7 @@ function PaymentCard({ order }: { order: Order }) {
           ))}
         </ul>
       )}
-      <div className="h-px bg-borde" />
+      <div className="h-px bg-line" />
       <Line label="Falta cobrar" value={formatPrice(remaining)} strong />
 
       {remaining > 0 && order.status !== 'cancelled' && !open && (
@@ -235,11 +227,11 @@ function PaymentCard({ order }: { order: Order }) {
             save()
           }}
         >
-          <label htmlFor="pago" className="text-etiqueta">
+          <label htmlFor="pago" className="text-label">
             ¿Cuánto pagaron?
           </label>
-          <div className={`flex h-12 items-center gap-1 rounded-md border-[1.5px] bg-superficie px-4 ${error ? 'border-sin-pago' : 'border-borde-control'}`}>
-            <span className="text-tinta-suave">$</span>
+          <div className={`flex h-12 items-center gap-1 rounded-md border-[1.5px] bg-surface px-4 ${error ? 'border-unpaid' : 'border-line-strong'}`}>
+            <span className="text-ink-muted">$</span>
             <input
               id="pago"
               inputMode="numeric"
@@ -252,7 +244,7 @@ function PaymentCard({ order }: { order: Order }) {
               className="h-11 min-w-0 grow bg-transparent outline-none"
             />
           </div>
-          {error && <div className="text-detalle font-bold text-sin-pago">{error}</div>}
+          {error && <div className="text-caption font-bold text-unpaid">{error}</div>}
           <div className="flex gap-2">
             <SecondaryButton type="button" className="flex-1" onClick={() => setOpen(false)}>
               Cancelar
@@ -268,12 +260,12 @@ function PaymentCard({ order }: { order: Order }) {
 }
 
 const BANNER_STYLES = {
-  ok: 'bg-pagado-fondo text-pagado',
-  alert: 'bg-sin-pago-fondo text-sin-pago',
-  pending: 'bg-anticipo-fondo text-anticipo',
+  ok: 'bg-paid-soft text-paid',
+  alert: 'bg-unpaid-soft text-unpaid',
+  pending: 'bg-deposit-soft text-deposit',
 }
 
 function Banner({ tone, children }: { tone: keyof typeof BANNER_STYLES; children: ReactNode }) {
   const style = BANNER_STYLES[tone]
-  return <div className={`flex items-center justify-center gap-2 rounded-md px-4 py-3 text-etiqueta ${style}`}>{children}</div>
+  return <div className={`flex items-center justify-center gap-2 rounded-md px-4 py-3 text-label ${style}`}>{children}</div>
 }

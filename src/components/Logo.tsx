@@ -3,11 +3,11 @@ import { brand, brandInitial } from '../config/brand'
 /** El logo dentro de un círculo, para el encabezado. Sin logo, muestra la inicial. */
 export function LogoBadge() {
   return (
-    <span className="inline-flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-pill border-[1.5px] border-borde bg-superficie">
+    <span className="inline-flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-md bg-primary">
       {brand.logoUrl ? (
         <img src={brand.logoUrl} alt={brand.name} className="size-10 object-contain" />
       ) : (
-        <span role="img" aria-label={brand.name} className="font-titulos text-[22px] leading-none font-semibold text-tinta">
+        <span role="img" aria-label={brand.name} className="font-heading text-[20px] leading-none font-bold text-white">
           {brandInitial()}
         </span>
       )}
@@ -22,11 +22,11 @@ export function LogoFull() {
       {brand.logoUrl ? (
         <img src={brand.logoUrl} alt="" className="size-24 object-contain" />
       ) : (
-        <span aria-hidden="true" className="inline-flex size-24 items-center justify-center rounded-pill border-[1.5px] border-borde bg-superficie font-titulos text-5xl leading-none font-semibold text-tinta">
+        <span aria-hidden="true" className="inline-flex size-20 items-center justify-center rounded-lg bg-primary font-heading text-4xl leading-none font-bold text-white">
           {brandInitial()}
         </span>
       )}
-      <span className="font-titulos text-titulo-pantalla">{brand.name}</span>
+      <span className="font-heading text-title">{brand.name}</span>
     </div>
   )
 }

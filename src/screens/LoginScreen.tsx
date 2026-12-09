@@ -45,7 +45,7 @@ export function LoginScreen() {
         }}
       >
         <fieldset className="flex flex-col gap-3">
-          <legend className="mb-3 w-full text-center font-titulos text-titulo-pantalla">¿Quién eres?</legend>
+          <legend className="mb-3 w-full text-center font-heading text-title">¿Quién eres?</legend>
           <div className="flex gap-3">
             {loginUsers.map((u) => {
               const selected = u.id === userId
@@ -58,9 +58,9 @@ export function LoginScreen() {
                     setUserId(u.id)
                     setError('')
                   }}
-                  className={`flex flex-1 basis-0 flex-col items-center gap-2 rounded-lg px-2 py-4 font-bold text-tinta ${selected ? 'border-2 border-rosa-fuerte bg-rosa-suave' : 'border-[1.5px] border-borde-control bg-superficie'}`}
+                  className={`flex flex-1 basis-0 flex-col items-center gap-2 rounded-lg px-2 py-4 font-bold text-ink ${selected ? 'border-2 border-primary bg-primary-soft' : 'border-[1.5px] border-line-strong bg-surface'}`}
                 >
-                  <span className="inline-flex size-12 items-center justify-center rounded-pill border border-borde bg-superficie font-titulos text-[22px] font-semibold text-dorado-oscuro">
+                  <span className="inline-flex size-12 items-center justify-center rounded-pill border border-line bg-surface font-heading text-[22px] font-semibold text-primary-ink">
                     {u.name.charAt(0)}
                   </span>
                   {u.name}
@@ -71,10 +71,10 @@ export function LoginScreen() {
         </fieldset>
 
         <div className="flex flex-col gap-1">
-          <label htmlFor="clave" className="text-etiqueta">
+          <label htmlFor="clave" className="text-label">
             Contraseña de {user.name}
           </label>
-          <div className={`flex h-13 items-center rounded-md border-[1.5px] bg-superficie pr-1 pl-4 ${error ? 'border-sin-pago' : 'border-borde-control'}`}>
+          <div className={`flex h-13 items-center rounded-md border-[1.5px] bg-surface pr-1 pl-4 ${error ? 'border-unpaid' : 'border-line-strong'}`}>
             <input
               id="clave"
               type={showPassword ? 'text' : 'password'}
@@ -86,13 +86,13 @@ export function LoginScreen() {
               }}
               aria-invalid={error ? true : undefined}
               aria-describedby="clave-nota"
-              className="h-12 min-w-0 grow bg-transparent text-tinta outline-none"
+              className="h-12 min-w-0 grow bg-transparent text-ink outline-none"
             />
-            <button type="button" onClick={() => setShowPassword((v) => !v)} className="h-12 px-3 text-etiqueta text-dorado-oscuro">
+            <button type="button" onClick={() => setShowPassword((v) => !v)} className="h-12 px-3 text-label text-primary-ink">
               {showPassword ? 'Ocultar' : 'Mostrar'}
             </button>
           </div>
-          <div id="clave-nota" className={`text-detalle ${error ? 'font-bold text-sin-pago' : 'text-tinta-suave'}`} role={error ? 'alert' : undefined}>
+          <div id="clave-nota" className={`text-caption ${error ? 'font-bold text-unpaid' : 'text-ink-muted'}`} role={error ? 'alert' : undefined}>
             {error || 'Solo se pide una vez en este celular.'}
           </div>
         </div>
@@ -103,7 +103,7 @@ export function LoginScreen() {
       </form>
 
       {/* TODO backend: quitar este aviso cuando el inicio de sesión sea real. */}
-      <p className="text-center text-detalle text-tinta-suave">Modo muestra: los pedidos son de ejemplo.</p>
+      <p className="text-center text-caption text-ink-muted">Modo muestra: los pedidos son de ejemplo.</p>
     </main>
   )
 }

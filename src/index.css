@@ -1,97 +1,95 @@
 @import "tailwindcss";
 
 /*
-  Tokens del sistema de diseño (colores, letras y radios).
+  Tokens del sistema de diseño "Mostrador".
   Cada variable de @theme genera clases de Tailwind:
-    --color-rosa-fuerte   ->  bg-rosa-fuerte, text-rosa-fuerte, border-rosa-fuerte
-    --text-monto          ->  text-monto
-    --radius-lg           ->  rounded-lg
-    --font-titulos        ->  font-titulos
+    --color-primary  ->  bg-primary, text-primary, border-primary
+    --text-amount    ->  text-amount
+    --radius-lg      ->  rounded-lg
+    --font-heading   ->  font-heading
+
+  El color principal sale de src/config/brand.ts: la app lo pone en
+  --brand-primary al arrancar (ver src/config/applyBrand.ts). Los tonos para
+  hover, fondos suaves y texto se calculan a partir de él con color-mix, así
+  que cambiar la marca es cambiar un solo valor.
+  Todos los pares de texto y fondo cumplen contraste AA (4.5:1 o más).
 */
+
+:root {
+  /* Valor de respaldo mientras carga el JavaScript. Debe ser igual al de brand.ts. */
+  --brand-primary: #0f766e;
+}
+
 @theme {
   /* Quita la paleta y los radios por defecto de Tailwind:
      así solo existen los colores y radios de la marca. */
   --color-*: initial;
   --radius-*: initial;
 
-  /* Color: base */
+  /* Base */
   --color-white: #ffffff;
-  --color-fondo: #fbe3e0;
-  --color-superficie: #ffffff;
-  --color-tinta: #2e3031;
-  --color-tinta-suave: #5e5759;
+  --color-canvas: #f6f7f9; /* fondo de la app */
+  --color-surface: #ffffff; /* tarjetas y controles */
+  --color-ink: #111827; /* texto principal */
+  --color-ink-muted: #4b5563; /* texto secundario */
+  --color-line: #e5e7eb; /* bordes de tarjetas y separadores */
+  --color-line-strong: #868e99; /* bordes de controles: 3:1 contra el fondo */
+  --color-muted: #eef0f3; /* días que ya pasaron, fondos apagados */
+  --color-highlight: #fef3c7; /* letras que coinciden al buscar */
 
-  /* Color: rosas */
-  --color-rosa-suave: #f7d6df;
-  --color-rosa-medio: #e88ea8;
-  --color-rosa: #d75b7f;
-  --color-rosa-fuerte: #b83360;
-  --color-rosa-fuerte-presionado: #8f2549;
+  /* Color principal (de la marca) */
+  --color-primary: var(--brand-primary);
+  --color-primary-hover: color-mix(in oklab, var(--brand-primary) 82%, black);
+  --color-primary-soft: color-mix(in oklab, var(--brand-primary) 10%, white);
+  --color-primary-ink: color-mix(in oklab, var(--brand-primary) 78%, black);
 
-  /* Color: dorados */
-  --color-dorado: #a89070;
-  --color-dorado-logo: #9a7a45;
-  --color-dorado-oscuro: #6f5b3a;
-  --color-borde: #d9c7a8;
-  --color-borde-control: #a89070;
-  --color-dorado-icono: #7d6845;
+  /* Estados de pago (texto + fondo del chip) */
+  --color-paid: #065f46;
+  --color-paid-soft: #d1fae5;
+  --color-deposit: #92400e;
+  --color-deposit-soft: #fef3c7;
+  --color-unpaid: #b91c1c;
+  --color-unpaid-soft: #fee2e2;
 
-  /* Color: apoyo */
-  --color-gris-suave: #ece6e6; /* globito de días que ya pasaron */
-  --color-resaltado: #f3e3c9; /* letras que coinciden al buscar */
-
-  /* Color: estados de pago (texto + fondo del chip) */
-  --color-pagado: #2f6b4f;
-  --color-pagado-fondo: #dff1e6;
-  --color-anticipo: #8a5a00;
-  --color-anticipo-fondo: #fdeccb;
-  --color-sin-pago: #a3341f;
-  --color-sin-pago-fondo: #fde0d6;
-
-  /* Tipografías */
-  --font-titulos: "Playfair Display Variable", Georgia, "Times New Roman", serif;
-  --font-texto: "Nunito Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Tipografía: Inter en todo. Los números van alineados (tabular-nums, en body). */
+  --font-heading: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-body: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
   /* Estilos de texto: tamaño, interlineado y peso juntos.
      En rem para respetar el tamaño de letra que la persona
      tenga configurado en su celular (1rem = 16px). */
-  --text-titulo-pantalla: 1.75rem; /* 28px */
-  --text-titulo-pantalla--line-height: 2.125rem; /* 34px */
-  --text-titulo-pantalla--font-weight: 600;
+  --text-title: 1.5rem; /* 24px */
+  --text-title--line-height: 2rem;
+  --text-title--font-weight: 700;
+  --text-title--letter-spacing: -0.01em;
 
-  --text-titulo-seccion: 1.25rem; /* 20px */
-  --text-titulo-seccion--line-height: 1.625rem; /* 26px */
-  --text-titulo-seccion--font-weight: 600;
+  --text-section: 1.0625rem; /* 17px */
+  --text-section--line-height: 1.5rem;
+  --text-section--font-weight: 700;
 
-  --text-monto: 1.375rem; /* 22px */
-  --text-monto--line-height: 1.75rem; /* 28px */
-  --text-monto--font-weight: 800;
+  --text-amount: 1.25rem; /* 20px */
+  --text-amount--line-height: 1.75rem;
+  --text-amount--font-weight: 700;
 
-  --text-cuerpo: 1rem; /* 16px */
-  --text-cuerpo--line-height: 1.5rem; /* 24px */
+  --text-body: 1rem; /* 16px */
+  --text-body--line-height: 1.5rem;
 
-  --text-etiqueta: 0.875rem; /* 14px */
-  --text-etiqueta--line-height: 1.25rem; /* 20px */
-  --text-etiqueta--font-weight: 700;
+  --text-label: 0.875rem; /* 14px */
+  --text-label--line-height: 1.25rem;
+  --text-label--font-weight: 600;
 
-  --text-detalle: 0.8125rem; /* 13px, el tamaño mínimo de la app */
-  --text-detalle--line-height: 1.125rem; /* 18px */
+  --text-caption: 0.8125rem; /* 13px, el tamaño mínimo de la app */
+  --text-caption--line-height: 1.125rem;
 
-  /* Radios */
-  --radius-sm: 8px;
-  --radius-md: 14px;
-  --radius-lg: 22px;
+  /* Radios: esquinas medianas, sin exagerar */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
   --radius-pill: 999px;
 
   /*
-    Espaciado: no hace falta declararlo. Tailwind ya usa pasos de 4px,
-    que coinciden con nuestra escala:
-      space-1 (4px)  -> p-1, gap-1
-      space-2 (8px)  -> p-2, gap-2
-      space-3 (12px) -> p-3, gap-3
-      space-4 (16px) -> p-4, gap-4
-      space-6 (24px) -> p-6, gap-6
-      space-8 (32px) -> p-8, gap-8
+    Espaciado: Tailwind ya usa pasos de 4px (p-1 = 4px, p-2 = 8px, p-4 = 16px...),
+    así que no hace falta declararlo.
   */
 }
 
@@ -104,17 +102,18 @@ body,
 /* En la capa "base" para que clases como outline-none puedan ganarle. */
 @layer base {
   :focus-visible {
-    outline: 3px solid var(--color-rosa-fuerte);
+    outline: 3px solid var(--color-primary);
     outline-offset: 2px;
   }
 }
 
 body {
   margin: 0;
-  background-color: var(--color-fondo);
-  color: var(--color-tinta);
-  font-family: var(--font-texto);
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-body);
   font-size: 1rem;
   line-height: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
 }
-

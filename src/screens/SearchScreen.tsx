@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { BackIcon, CloseIcon, SearchIcon } from '../components/icons'
 import { OrderList, OrderRow, SectionHeader } from '../components/OrderList'
+import { ListSkeleton, LoadError, StateMessage } from '../components/states'
 import { goBack, navigate } from '../router'
 import { useOrders } from '../store/context'
 import type { Order } from '../types/order'
@@ -18,14 +19,14 @@ function Highlight({ text, query }: { text: string; query: string }) {
   return (
     <>
       {text.slice(0, start)}
-      <mark className="rounded-[4px] bg-resaltado text-inherit">{text.slice(start, end)}</mark>
+      <mark className="rounded-[4px] bg-highlight text-inherit">{text.slice(start, end)}</mark>
       {text.slice(end)}
     </>
   )
 }
 
 export function SearchScreen({ initialQuery }: { initialQuery: string }) {
-  const { orders } = useOrders()
+  const { orders, status, retry } = useOrders()
   const now = useNow()
   const [query, setQuery] = useState(initialQuery)
 
@@ -74,17 +75,18 @@ export function SearchScreen({ initialQuery }: { initialQuery: string }) {
   }
 
   let summary = 'Escribe el nombre o el teléfono del cliente.'
-  if (q && matches.length === 0) summary = `No encontramos pedidos con "${q}".`
+  if (q && status === 'loading') summary = 'Buscando…'
+  else if (q && matches.length === 0) summary = `No encontramos pedidos con "${q}".`
   else if (q) summary = byPhone ? `${pluralOrders(matches.length)} con el teléfono "${q}".` : `${pluralOrders(matches.length)} de clientes con "${q}". También puedes buscar por teléfono.`
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex shrink-0 items-center gap-1 pt-4 pr-4 pl-1">
-        <button type="button" aria-label="Volver" onClick={() => goBack()} className="inline-flex size-12 shrink-0 items-center justify-center text-tinta">
+        <button type="button" aria-label="Volver" onClick={() => goBack()} className="inline-flex size-12 shrink-0 items-center justify-center text-ink">
           <BackIcon size={24} />
         </button>
-        <div className="flex h-13 grow items-center gap-2 rounded-md border-2 border-rosa-fuerte bg-superficie pr-1 pl-3.5">
-          <span className="inline-flex text-tinta-suave">
+        <div className="flex h-13 grow items-center gap-2 rounded-md border-2 border-primary bg-surface pr-1 pl-3.5">
+          <span className="inline-flex text-ink-muted">
             <SearchIcon size={20} />
           </span>
           <input
@@ -94,10 +96,10 @@ export function SearchScreen({ initialQuery }: { initialQuery: string }) {
             enterKeyHint="search"
             value={query}
             onChange={(e) => update(e.target.value)}
-            className="h-11 min-w-0 grow bg-transparent text-tinta outline-none [&::-webkit-search-cancel-button]:hidden"
+            className="h-11 min-w-0 grow bg-transparent text-ink outline-none [&::-webkit-search-cancel-button]:hidden"
           />
           {query && (
-            <button type="button" aria-label="Borrar búsqueda" onClick={() => update('')} className="inline-flex size-11 shrink-0 items-center justify-center text-tinta-suave">
+            <button type="button" aria-label="Borrar búsqueda" onClick={() => update('')} className="inline-flex size-11 shrink-0 items-center justify-center text-ink-muted">
               <CloseIcon size={18} />
             </button>
           )}
@@ -105,9 +107,16 @@ export function SearchScreen({ initialQuery }: { initialQuery: string }) {
       </header>
 
       <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-6 *:shrink-0">
-        <p className="text-etiqueta font-normal text-tinta-suave" aria-live="polite">
+        <p className="text-label font-normal text-ink-muted" aria-live="polite">
           {summary}
         </p>
+        {status === 'error' && <LoadError onRetry={retry} />}
+        {status === 'loading' && q && <ListSkeleton label="Buscando pedidos…" rows={3} />}
+        {status === 'ready' && q && matches.length === 0 && (
+          <StateMessage icon={<SearchIcon />} title="Sin resultados">
+            Revisa cómo está escrito el nombre o busca por los últimos dígitos del teléfono.
+          </StateMessage>
+        )}
         {groups
           .filter((g) => g.orders.length > 0)
           .map((g) => (

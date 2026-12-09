@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { BottomNav } from '../components/BottomNav'
-import { AlertIcon, CalendarIcon, PinIcon, PlusIcon, StoreIcon } from '../components/icons'
+import { CalendarIcon, PinIcon, PlusIcon, StoreIcon } from '../components/icons'
 import { Link } from '../components/Link'
 import { LogoBadge } from '../components/Logo'
 import { OrderList, OrderRow, SectionHeader } from '../components/OrderList'
 import { PaymentChip } from '../components/PaymentChip'
+import { LoadError, StateMessage } from '../components/states'
 import { SearchButton } from '../components/ui'
 import { useOrders } from '../store/context'
 import type { Order } from '../types/order'
@@ -30,8 +31,8 @@ export function TodayScreen() {
       <header className="flex shrink-0 items-center gap-3 px-4 pt-5">
         <LogoBadge />
         <div className="flex min-w-0 flex-col">
-          <h1 className="font-titulos text-titulo-pantalla">Pedidos de hoy</h1>
-          <div className="text-etiqueta font-normal text-tinta-suave">{capitalize(formatLongDate(now))}</div>
+          <h1 className="font-heading text-title">Pedidos de hoy</h1>
+          <div className="text-label font-normal text-ink-muted">{capitalize(formatLongDate(now))}</div>
         </div>
         <SearchButton />
       </header>
@@ -41,7 +42,7 @@ export function TodayScreen() {
           {status === 'loading' ? (
             <TodaySkeleton />
           ) : status === 'error' ? (
-            <LoadError onRetry={retry} />
+            <LoadError onRetry={retry} className="mt-10" />
           ) : todays.length === 0 ? (
             <EmptyToday orders={orders} now={now} />
           ) : (
@@ -71,7 +72,7 @@ export function TodayScreen() {
 
         {status !== 'error' && <Link
           to="/nuevo"
-          className="absolute right-4 bottom-4 inline-flex h-14 items-center gap-2 rounded-pill bg-rosa-fuerte pr-6 pl-5 font-bold text-white no-underline shadow-[0_4px_14px_rgba(46,48,49,0.25)]"
+          className="absolute right-4 bottom-4 inline-flex h-14 items-center gap-2 rounded-lg bg-primary pr-6 pl-5 font-bold text-white no-underline shadow-[0_4px_12px_rgba(17,24,39,0.18)] active:bg-primary-hover"
         >
           <PlusIcon />
           Nuevo pedido
@@ -129,16 +130,16 @@ function NextOrderCard({ order }: { order: Order }) {
   return (
     <Link
       to={`/pedido/${encodeURIComponent(order.id)}`}
-      className="flex flex-col gap-1 rounded-lg border-2 border-rosa-fuerte bg-superficie px-4 py-3.5 text-tinta no-underline"
+      className="flex flex-col gap-1 rounded-lg border-2 border-primary bg-surface px-4 py-3.5 text-ink no-underline"
     >
       <div className="flex items-center justify-between gap-3">
-        <span className="text-monto whitespace-nowrap">{formatTime(order.deliveryAt)}</span>
+        <span className="text-amount whitespace-nowrap">{formatTime(order.deliveryAt)}</span>
         <PaymentChip order={order} size="md" variant="long" />
       </div>
       <div className="font-bold">{order.customer.name}</div>
       <div>{describeOrder(order)}</div>
-      <div className="flex items-center gap-1 text-detalle text-tinta-suave">
-        <span className="inline-flex text-dorado-icono">{order.delivery.method === 'delivery' ? <PinIcon size={14} /> : <StoreIcon size={14} />}</span>
+      <div className="flex items-center gap-1 text-caption text-ink-muted">
+        <span className="inline-flex text-ink-muted">{order.delivery.method === 'delivery' ? <PinIcon size={14} /> : <StoreIcon size={14} />}</span>
         {order.delivery.method === 'delivery' ? order.delivery.address : 'Recoge en el local'}
       </div>
     </Link>
@@ -164,47 +165,32 @@ function EmptyToday({ orders, now }: { orders: Order[]; now: Date }) {
   const next = orders.filter((o) => o.status === 'pending' && o.deliveryAt >= tomorrow).sort(byDeliveryTime)[0]
 
   return (
-    <div className="mt-10 flex flex-col items-center gap-3 rounded-lg border border-borde bg-superficie px-6 py-8 text-center">
-      <span className="inline-flex size-14 items-center justify-center rounded-pill bg-rosa-suave text-rosa-fuerte">
-        <CalendarIcon size={28} />
-      </span>
-      <h2 className="font-titulos text-titulo-seccion">Hoy no hay entregas</h2>
-      <p className="text-tinta-suave">
-        {next ? `El siguiente pedido es ${relativeDay(next.deliveryAt, now)} a las ${formatTime(next.deliveryAt)}` /* la hora ya termina en "m." */ : 'Todavía no hay pedidos próximos.'}
-      </p>
-      <Link to="/calendario" replace className="mt-1 inline-flex h-12 items-center rounded-md border-[1.5px] border-borde-control px-5 text-etiqueta text-tinta no-underline">
-        Ver el calendario
-      </Link>
-    </div>
+    <StateMessage
+      icon={<CalendarIcon size={24} />}
+      title="Hoy no hay entregas"
+      className="mt-10"
+      action={
+        <Link to="/calendario" replace className="mt-1 inline-flex h-12 items-center rounded-md border-[1.5px] border-line-strong px-5 text-label text-ink no-underline">
+          Ver el calendario
+        </Link>
+      }
+    >
+      {next ? `El siguiente pedido es ${relativeDay(next.deliveryAt, now)} a las ${formatTime(next.deliveryAt)}` /* la hora ya termina en "m." */ : 'Todavía no hay pedidos próximos.'}
+    </StateMessage>
   )
 }
 
-
-function LoadError({ onRetry }: { onRetry: () => void }) {
-  return (
-    <div className="mt-10 flex flex-col items-center gap-3 rounded-lg border border-borde bg-superficie px-6 py-8 text-center">
-      <span className="inline-flex size-14 items-center justify-center rounded-pill bg-sin-pago-fondo text-sin-pago">
-        <AlertIcon size={28} />
-      </span>
-      <h2 className="font-titulos text-titulo-seccion">No pudimos cargar los pedidos</h2>
-      <p className="text-tinta-suave">Puede ser el internet. Tus pedidos están guardados, no se perdió nada.</p>
-      <button type="button" onClick={onRetry} className="mt-1 h-12 rounded-md bg-rosa-fuerte px-6 font-bold text-white">
-        Intentar de nuevo
-      </button>
-    </div>
-  )
-}
 
 function TodaySkeleton() {
-  const block = 'animate-pulse rounded-md bg-superficie/70'
+  const block = 'animate-pulse rounded-md bg-muted'
   return (
-    <div aria-busy="true" className="flex flex-col gap-4">
+    <div role="status" aria-busy="true" className="flex flex-col gap-4">
       <div className="flex gap-2">
         {[0, 1, 2].map((i) => (
           <div key={i} className={`h-[60px] flex-1 ${block}`} />
         ))}
       </div>
-      <p className="text-center text-etiqueta font-normal text-tinta-suave">Cargando los pedidos de hoy…</p>
+      <p className="text-center text-label font-normal text-ink-muted">Cargando los pedidos de hoy…</p>
       <div className={`h-[120px] rounded-lg ${block}`} />
       <div className={`h-[256px] rounded-lg ${block}`} />
     </div>
@@ -213,9 +199,9 @@ function TodaySkeleton() {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0 flex-1 basis-0 rounded-md border border-borde bg-superficie px-3 py-2">
-      <div className="text-detalle text-tinta-suave">{label}</div>
-      <div className="truncate text-xl leading-[26px] font-extrabold">{value}</div>
+    <div className="min-w-0 flex-1 basis-0 rounded-md border border-line bg-surface px-3 py-2">
+      <div className="text-caption text-ink-muted">{label}</div>
+      <div className="truncate text-xl leading-[26px] font-bold">{value}</div>
     </div>
   )
 }
@@ -226,7 +212,7 @@ function FilterChip({ label, selected, onClick }: { label: string; selected: boo
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`h-10 shrink-0 rounded-pill px-3 text-etiqueta whitespace-nowrap text-tinta ${selected ? 'border-2 border-rosa-fuerte bg-rosa-suave' : 'border-[1.5px] border-borde-control bg-superficie'}`}
+      className={`h-10 shrink-0 rounded-md px-3 text-label whitespace-nowrap text-ink ${selected ? 'border-2 border-primary bg-primary-soft' : 'border-[1.5px] border-line-strong bg-surface'}`}
     >
       {label}
     </button>
@@ -234,5 +220,5 @@ function FilterChip({ label, selected, onClick }: { label: string; selected: boo
 }
 
 function Notice({ children }: { children: string }) {
-  return <p className="rounded-lg border border-borde bg-superficie px-4 py-6 text-center text-tinta-suave">{children}</p>
+  return <p className="rounded-lg border border-line bg-surface px-4 py-6 text-center text-ink-muted">{children}</p>
 }

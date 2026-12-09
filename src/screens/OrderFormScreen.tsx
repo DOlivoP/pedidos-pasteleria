@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { PlusIcon, TrashIcon } from '../components/icons'
+import { MissingOrder } from '../components/states'
 import { BackHeader, Choice, Field, inputClass, PrimaryButton, SecondaryButton, Stepper, TextInput } from '../components/ui'
 import { goBack, navigate } from '../router'
 import { useOrders } from '../store/context'
@@ -89,20 +90,11 @@ const toNumber = (text: string) => Number(text.replace(/[^\d]/g, '')) || 0
 /* ---------- Pantalla ---------- */
 
 export function OrderFormScreen({ orderId, day }: { orderId?: string; day?: string }) {
-  const { getOrder, status } = useOrders()
+  const { getOrder } = useOrders()
   const existing = orderId ? getOrder(orderId) : undefined
 
   // Al editar, se espera a que llegue el pedido antes de llenar el formulario.
-  if (orderId && !existing) {
-    return (
-      <div className="flex h-full flex-col">
-        <BackHeader title="Editar pedido" />
-        <p className="m-4 rounded-lg border border-borde bg-superficie px-4 py-6 text-center text-tinta-suave">
-          {status === 'loading' ? 'Cargando el pedido…' : 'No encontramos este pedido.'}
-        </p>
-      </div>
-    )
-  }
+  if (orderId && !existing) return <MissingOrder title="Editar pedido" />
   return <OrderForm existing={existing} day={day} />
 }
 
@@ -253,7 +245,7 @@ function OrderForm({ existing, day }: { existing: Order | undefined; day: string
             </Field>
             {existing ? (
               <Field label="Ya pagaron">
-                <div className="flex h-12 items-center px-1 text-tinta-suave">{formatPrice(alreadyPaid)}</div>
+                <div className="flex h-12 items-center px-1 text-ink-muted">{formatPrice(alreadyPaid)}</div>
               </Field>
             ) : (
               <Field label="Anticipo recibido" htmlFor="anticipo">
@@ -261,11 +253,11 @@ function OrderForm({ existing, day }: { existing: Order | undefined; day: string
               </Field>
             )}
           </div>
-          <div className="flex items-center justify-between rounded-md border border-borde bg-superficie px-4 py-3">
+          <div className="flex items-center justify-between rounded-md border border-line bg-surface px-4 py-3">
             <span>Falta cobrar</span>
-            <span className="text-monto">{formatPrice(remaining)}</span>
+            <span className="text-amount">{formatPrice(remaining)}</span>
           </div>
-          {existing && <div className="-mt-2 text-detalle text-tinta-suave">Los pagos nuevos se registran desde el detalle del pedido.</div>}
+          {existing && <div className="-mt-2 text-caption text-ink-muted">Los pagos nuevos se registran desde el detalle del pedido.</div>}
         </FormSection>
 
         <PrimaryButton type="submit" disabled={saving}>
@@ -281,7 +273,7 @@ function OrderForm({ existing, day }: { existing: Order | undefined; day: string
 function FormSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="font-titulos text-titulo-seccion">{title}</h2>
+      <h2 className="font-heading text-section">{title}</h2>
       {children}
     </section>
   )
@@ -289,8 +281,8 @@ function FormSection({ title, children }: { title: string; children: ReactNode }
 
 function MoneyInput({ id, value, onChange, invalid }: { id: string; value: string; onChange: (value: string) => void; invalid?: boolean }) {
   return (
-    <div className={`flex h-12 items-center gap-1 rounded-md border-[1.5px] bg-superficie px-4 ${invalid ? 'border-sin-pago' : 'border-borde-control'}`}>
-      <span className="text-tinta-suave" aria-hidden="true">
+    <div className={`flex h-12 items-center gap-1 rounded-md border-[1.5px] bg-surface px-4 ${invalid ? 'border-unpaid' : 'border-line-strong'}`}>
+      <span className="text-ink-muted" aria-hidden="true">
         $
       </span>
       <input
@@ -299,7 +291,7 @@ function MoneyInput({ id, value, onChange, invalid }: { id: string; value: strin
         value={value}
         aria-invalid={invalid || undefined}
         onChange={(e) => onChange(e.target.value.replace(/[^\d]/g, ''))}
-        className="h-11 min-w-0 grow bg-transparent text-tinta outline-none"
+        className="h-11 min-w-0 grow bg-transparent text-ink outline-none"
       />
     </div>
   )
@@ -339,11 +331,11 @@ function ProductEditor({
   const setTier = (i: number, change: Partial<Tier>) => onChange({ tiers: product.tiers.map((t, j) => (j === i ? { ...t, ...change } : t)) })
 
   return (
-    <div className={`flex flex-col gap-4 ${count > 1 ? 'rounded-lg border border-borde bg-superficie/60 p-3' : ''}`}>
+    <div className={`flex flex-col gap-4 ${count > 1 ? 'rounded-lg border border-line bg-surface/60 p-3' : ''}`}>
       {count > 1 && (
         <div className="flex items-center justify-between">
           <span className="font-bold">Producto {index + 1}</span>
-          <button type="button" onClick={onRemove} className="inline-flex h-10 items-center gap-1 px-2 text-etiqueta text-sin-pago">
+          <button type="button" onClick={onRemove} className="inline-flex h-10 items-center gap-1 px-2 text-label text-unpaid">
             <TrashIcon size={18} />
             Quitar
           </button>
@@ -386,11 +378,11 @@ function ProductEditor({
           />
           <Stepper id={`${id}-pisos`} label="Pisos" value={product.tiers.length} min={1} max={5} onChange={setTiers} />
           {product.tiers.map((tier, i) => (
-            <div key={i} className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4">
+            <div key={i} className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4">
               {product.tiers.length > 1 && (
                 <div className="flex items-baseline justify-between">
                   <span className="font-bold">Piso {i + 1}</span>
-                  <span className="text-detalle text-tinta-suave">{i === 0 ? 'el de abajo' : i === product.tiers.length - 1 ? 'el de arriba' : 'en medio'}</span>
+                  <span className="text-caption text-ink-muted">{i === 0 ? 'el de abajo' : i === product.tiers.length - 1 ? 'el de arriba' : 'en medio'}</span>
                 </div>
               )}
               <FlavorFields idPrefix={`${id}-piso${i}`} flavor={tier.flavor} filling={tier.filling} onChange={(change) => setTier(i, change)} />

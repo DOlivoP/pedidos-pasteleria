@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { BottomNav } from '../components/BottomNav'
-import { BackIcon, ChevronDownIcon, ForwardIcon, PlusIcon } from '../components/icons'
+import { BackIcon, CalendarIcon, ChevronDownIcon, ForwardIcon, PlusIcon } from '../components/icons'
 import { Link } from '../components/Link'
 import { OrderList, OrderRow, SectionHeader } from '../components/OrderList'
+import { ListSkeleton, LoadError, StateMessage } from '../components/states'
 import { SearchButton } from '../components/ui'
 import { navigate } from '../router'
 import { useOrders } from '../store/context'
@@ -12,14 +13,14 @@ import { formatPrice } from '../utils/payments'
 import { useNow } from '../utils/useNow'
 
 export function CalendarScreen({ day }: { day?: string }) {
-  const { orders } = useOrders()
+  const { orders, status, retry } = useOrders()
   const now = useNow()
   const today = startOfDay(now)
   const selected = (day && parseDateKey(day)) || today
   const [collapsed, setCollapsed] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
 
-  // Cuántos pedidos hay cada día, para el globito rosa.
+  // Cuántos pedidos hay cada día, para el globito con el número.
   const counts = useMemo(() => {
     const map = new Map<string, number>()
     for (const o of orders) {
@@ -62,17 +63,17 @@ export function CalendarScreen({ day }: { day?: string }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex shrink-0 items-center px-4 pt-4">
-        <h1 className="font-titulos text-titulo-pantalla">Calendario</h1>
+        <h1 className="font-heading text-title">Calendario</h1>
         <SearchButton />
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 pt-1.5">
-        <section aria-label={monthTitle} className="flex shrink-0 flex-col gap-0.5 rounded-lg border border-borde bg-superficie px-2 pt-1 pb-2.5">
+        <section aria-label={monthTitle} className="flex shrink-0 flex-col gap-0.5 rounded-lg border border-line bg-surface px-2 pt-1 pb-2.5">
           {collapsed ? (
             <>
               <div className="flex items-center justify-between">
                 <NavButton label="Semana anterior" onClick={() => select(addDays(selected, -7))} icon={<BackIcon />} />
-                <button type="button" onClick={expand} aria-label="Ver el mes completo" className="inline-flex h-12 items-center gap-1 px-2 font-titulos text-titulo-seccion">
+                <button type="button" onClick={expand} aria-label="Ver el mes completo" className="inline-flex h-12 items-center gap-1 px-2 font-heading text-section">
                   {monthTitle}
                   <ChevronDownIcon size={20} />
                 </button>
@@ -89,7 +90,7 @@ export function CalendarScreen({ day }: { day?: string }) {
             <>
               <div className="flex items-center justify-between">
                 <NavButton label="Mes anterior" onClick={() => moveMonth(-1)} icon={<BackIcon />} />
-                <h2 className="font-titulos text-titulo-seccion">{monthTitle}</h2>
+                <h2 className="font-heading text-section">{monthTitle}</h2>
                 <NavButton label="Mes siguiente" onClick={() => moveMonth(1)} icon={<ForwardIcon />} />
               </div>
               <WeekdayHeader />
@@ -111,24 +112,30 @@ export function CalendarScreen({ day }: { day?: string }) {
         >
           <SectionHeader
             title={capitalize(formatLongDate(selected))}
-            caption={dayOrders.length === 0 ? 'Sin pedidos' : `${pluralOrders(dayOrders.length)} · ${remaining > 0 ? `falta ${formatPrice(remaining)}` : 'todo cobrado'}`}
+            caption={status !== 'ready' ? undefined : dayOrders.length === 0 ? 'Sin pedidos' : `${pluralOrders(dayOrders.length)} · ${remaining > 0 ? `falta ${formatPrice(remaining)}` : 'todo cobrado'}`}
           />
-          {dayOrders.length > 0 ? (
+          {status === 'loading' ? (
+            <ListSkeleton label="Cargando los pedidos del día…" rows={3} />
+          ) : status === 'error' ? (
+            <LoadError onRetry={retry} />
+          ) : dayOrders.length > 0 ? (
             <OrderList>
               {dayOrders.map((o) => (
                 <OrderRow key={o.id} order={o} tone={o.status === 'delivered' ? 'muted' : 'normal'} />
               ))}
             </OrderList>
           ) : (
-            <p className="rounded-lg border border-borde bg-superficie px-4 py-6 text-center text-tinta-suave">No hay entregas este día.</p>
+            <StateMessage icon={<CalendarIcon size={24} />} title="No hay entregas este día">
+              Puedes agregar uno con el botón de abajo.
+            </StateMessage>
           )}
         </div>
       </div>
 
-      <div className="shrink-0 border-t border-borde bg-superficie px-4 py-2">
+      <div className="shrink-0 border-t border-line bg-surface px-4 py-2">
         <Link
           to={`/nuevo?dia=${dateKey(selected)}`}
-          className="flex h-13 items-center justify-center gap-2 rounded-md bg-rosa-fuerte font-bold text-white no-underline"
+          className="flex h-13 items-center justify-center gap-2 rounded-md bg-primary font-bold text-white no-underline"
         >
           <PlusIcon size={20} strokeWidth={2.5} />
           {isToday ? 'Nuevo pedido para hoy' : `Nuevo pedido para el ${DAY_NAMES[selected.getDay()]} ${selected.getDate()}`}
@@ -154,7 +161,7 @@ function WeekdayHeader() {
   return (
     <div className="flex gap-0.5" aria-hidden="true">
       {DAY_INITIALS.map((d, i) => (
-        <div key={i} className="flex-1 basis-0 text-center text-detalle leading-5 font-bold text-dorado-oscuro">
+        <div key={i} className="flex-1 basis-0 text-center text-caption leading-5 font-bold text-primary-ink">
           {d}
         </div>
       ))}
@@ -164,7 +171,7 @@ function WeekdayHeader() {
 
 function NavButton({ label, onClick, icon }: { label: string; onClick: () => void; icon: ReactNode }) {
   return (
-    <button type="button" aria-label={label} onClick={onClick} className="inline-flex size-12 items-center justify-center text-tinta">
+    <button type="button" aria-label={label} onClick={onClick} className="inline-flex size-12 items-center justify-center text-ink">
       {icon}
     </button>
   )
@@ -181,9 +188,9 @@ type DayCellProps = {
 
 function DayCell({ date, count, isToday, isSelected, isPast, onSelect }: DayCellProps) {
   const label = `${date.getDate()} de ${MONTHS[date.getMonth()]}, ${count === 0 ? 'sin pedidos' : pluralOrders(count)}`
-  const color = isSelected ? 'bg-tinta text-white' : isPast || count === 0 ? 'text-tinta-suave' : 'text-tinta'
-  const border = isToday && !isSelected ? 'border-borde-control' : 'border-transparent'
-  const badge = isPast && !isSelected ? 'bg-gris-suave text-tinta-suave' : 'bg-rosa-suave text-tinta'
+  const color = isSelected ? 'bg-primary text-white' : isPast || count === 0 ? 'text-ink-muted' : 'text-ink'
+  const border = isToday && !isSelected ? 'border-line-strong' : 'border-transparent'
+  const badge = isPast && !isSelected ? 'bg-muted text-ink-muted' : 'bg-primary-soft text-ink'
 
   return (
     <button
@@ -191,11 +198,11 @@ function DayCell({ date, count, isToday, isSelected, isPast, onSelect }: DayCell
       aria-label={label}
       aria-pressed={isSelected}
       onClick={() => onSelect(date)}
-      className={`flex h-11 min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-px rounded-[12px] border-[1.5px] p-0 text-[15px] leading-5 ${count > 0 ? 'font-bold' : 'font-normal'} ${color} ${border}`}
+      className={`flex h-11 min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-px rounded-md border-[1.5px] p-0 text-[15px] leading-5 ${count > 0 ? 'font-bold' : 'font-normal'} ${color} ${border}`}
     >
       {date.getDate()}
       {count > 0 ? (
-        <span className={`inline-flex h-[18px] min-w-[22px] items-center justify-center rounded-pill px-1 text-detalle font-extrabold ${badge}`}>{count}</span>
+        <span className={`inline-flex h-[18px] min-w-[22px] items-center justify-center rounded-pill px-1 text-caption font-bold ${badge}`}>{count}</span>
       ) : (
         <span className="h-[18px]" />
       )}

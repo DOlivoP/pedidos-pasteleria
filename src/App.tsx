@@ -35,7 +35,7 @@ function WriteErrorToast() {
   const { writeError, clearWriteError } = useOrders()
   if (!writeError) return null
   return (
-    <div role="alert" className="absolute inset-x-3 top-3 z-10 flex items-start gap-2 rounded-md bg-sin-pago px-4 py-3 text-etiqueta font-normal text-white shadow-lg">
+    <div role="alert" className="absolute inset-x-3 top-3 z-10 flex items-start gap-2 rounded-md bg-unpaid px-4 py-3 text-label font-normal text-white shadow-lg">
       <span className="grow">{writeError}</span>
       <button type="button" aria-label="Cerrar aviso" onClick={clearWriteError} className="-m-2 inline-flex size-10 shrink-0 items-center justify-center">
         <CloseIcon size={18} />
@@ -83,7 +83,7 @@ function DemoLayout() {
     <div className="lg:flex lg:min-h-dvh lg:py-6 lg:items-center lg:justify-center lg:gap-16 lg:px-10">
       <DemoShowcase />
       <div
-        className="bg-fondo lg:h-[min(844px,calc(100dvh-48px))] lg:w-[410px] lg:shrink-0 lg:overflow-hidden lg:rounded-[52px] lg:border-[10px] lg:border-tinta lg:shadow-2xl lg:*:h-full"
+        className="bg-canvas lg:h-[min(844px,calc(100dvh-48px))] lg:w-[410px] lg:shrink-0 lg:overflow-hidden lg:rounded-[52px] lg:border-[10px] lg:border-ink lg:shadow-2xl lg:*:h-full"
       >
         <Screen />
       </div>

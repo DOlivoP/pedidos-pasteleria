@@ -1,0 +1,101 @@
+import type { ReactNode } from 'react'
+import { useOrders } from '../store/context'
+import { AlertIcon, SearchIcon } from './icons'
+import { BackHeader } from './ui'
+
+/*
+  Los estados que comparten todas las pantallas: cargando, vacío y error.
+  Así cada pantalla los muestra igual y con los mismos textos.
+*/
+
+type Tone = 'neutral' | 'danger'
+
+/** Una tarjeta centrada con ícono, título, explicación y una acción opcional. */
+export function StateMessage({
+  icon,
+  tone = 'neutral',
+  title,
+  children,
+  action,
+  className = '',
+}: {
+  icon: ReactNode
+  tone?: Tone
+  title: string
+  children?: ReactNode
+  action?: ReactNode
+  className?: string
+}) {
+  const iconColors = tone === 'danger' ? 'bg-unpaid-soft text-unpaid' : 'bg-primary-soft text-primary-ink'
+  return (
+    <div role={tone === 'danger' ? 'alert' : undefined} className={`flex flex-col items-center gap-3 rounded-lg border border-line bg-surface px-6 py-8 text-center ${className}`}>
+      <span className={`inline-flex size-12 items-center justify-center rounded-md ${iconColors}`}>{icon}</span>
+      <h2 className="font-heading text-section">{title}</h2>
+      {children && <p className="text-ink-muted">{children}</p>}
+      {action}
+    </div>
+  )
+}
+
+/** El error al cargar los pedidos, con el botón para volver a intentar. */
+export function LoadError({ onRetry, className = '' }: { onRetry: () => void; className?: string }) {
+  return (
+    <StateMessage
+      icon={<AlertIcon size={24} />}
+      tone="danger"
+      title="No pudimos cargar los pedidos"
+      className={className}
+      action={
+        <button type="button" onClick={onRetry} className="mt-1 h-12 rounded-md bg-primary px-6 font-bold text-white hover:bg-primary-hover active:bg-primary-hover">
+          Intentar de nuevo
+        </button>
+      }
+    >
+      Puede ser el internet. Tus pedidos están guardados, no se perdió nada.
+    </StateMessage>
+  )
+}
+
+/** Bloques grises que ocupan el lugar de la lista mientras carga. */
+export function ListSkeleton({ label, rows = 4 }: { label: string; rows?: number }) {
+  return (
+    <div role="status" aria-busy="true" className="flex flex-col gap-3">
+      <span className="sr-only">{label}</span>
+      <div className="overflow-hidden rounded-lg border border-line bg-surface">
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className="flex h-16 items-center gap-3 border-b border-line px-4 last:border-b-0">
+            <div className="h-4 w-10 animate-pulse rounded-sm bg-muted" />
+            <div className="flex grow flex-col gap-2">
+              <div className="h-3.5 w-2/5 animate-pulse rounded-sm bg-muted" />
+              <div className="h-3 w-3/5 animate-pulse rounded-sm bg-muted" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Lo que se ve cuando una pantalla pide un pedido que todavía no está en memoria:
+ * cargando, error de conexión o pedido que no existe.
+ */
+export function MissingOrder({ title }: { title: string }) {
+  const { status, retry } = useOrders()
+  return (
+    <div className="flex h-full flex-col">
+      <BackHeader title={title} />
+      <div className="p-4">
+        {status === 'loading' ? (
+          <ListSkeleton label="Cargando el pedido…" rows={3} />
+        ) : status === 'error' ? (
+          <LoadError onRetry={retry} />
+        ) : (
+          <StateMessage icon={<SearchIcon />} title="No encontramos este pedido">
+            Puede que lo hayan borrado o que el enlace esté incompleto.
+          </StateMessage>
+        )}
+      </div>
+    </div>
+  )
+}

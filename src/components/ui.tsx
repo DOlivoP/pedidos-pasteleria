@@ -6,15 +6,15 @@ import { Link } from './Link'
 /* Piezas pequeñas que se repiten en varias pantallas. */
 
 export const inputClass =
-  'h-12 w-full rounded-md border-[1.5px] border-borde-control bg-superficie px-4 text-tinta placeholder:text-tinta-suave/70'
+  'h-12 w-full rounded-md border-[1.5px] border-line-strong bg-surface px-4 text-ink placeholder:text-ink-muted/70'
 
 export function BackHeader({ title, fallback = '/', action }: { title: string; fallback?: string; action?: ReactNode }) {
   return (
     <header className="flex shrink-0 items-center gap-1 pt-4 pr-4 pb-2 pl-1">
-      <button type="button" aria-label="Volver" onClick={() => goBack(fallback)} className="inline-flex size-12 shrink-0 items-center justify-center text-tinta">
+      <button type="button" aria-label="Volver" onClick={() => goBack(fallback)} className="inline-flex size-12 shrink-0 items-center justify-center text-ink">
         <BackIcon size={24} />
       </button>
-      <h1 className="min-w-0 grow truncate font-titulos text-titulo-pantalla">{title}</h1>
+      <h1 className="min-w-0 grow truncate font-heading text-title">{title}</h1>
       {action}
     </header>
   )
@@ -25,7 +25,7 @@ export function SearchButton() {
     <Link
       to="/buscar"
       aria-label="Buscar un pedido"
-      className="ml-auto inline-flex size-12 shrink-0 items-center justify-center rounded-pill border border-borde bg-superficie text-tinta"
+      className="ml-auto inline-flex size-12 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-ink"
     >
       <SearchIcon />
     </Link>
@@ -33,14 +33,14 @@ export function SearchButton() {
 }
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4 ${className}`}>{children}</section>
+  return <section className={`flex flex-col gap-3 rounded-lg border border-line bg-surface p-4 ${className}`}>{children}</section>
 }
 
 export function PrimaryButton({ className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
       {...props}
-      className={`flex h-13 w-full items-center justify-center gap-2 rounded-md bg-rosa-fuerte font-bold text-white active:bg-rosa-fuerte-presionado disabled:opacity-60 ${className}`}
+      className={`flex h-13 w-full items-center justify-center gap-2 rounded-md bg-primary font-bold text-white hover:bg-primary-hover active:bg-primary-hover disabled:opacity-60 ${className}`}
     />
   )
 }
@@ -49,7 +49,7 @@ export function SecondaryButton({ className = '', ...props }: ButtonHTMLAttribut
   return (
     <button
       {...props}
-      className={`flex h-12 items-center justify-center gap-2 rounded-md border-[1.5px] border-borde-control bg-superficie px-4 text-etiqueta text-tinta disabled:opacity-60 ${className}`}
+      className={`flex h-12 items-center justify-center gap-2 rounded-md border-[1.5px] border-line-strong bg-surface px-4 text-label text-ink disabled:opacity-60 ${className}`}
     />
   )
 }
@@ -58,21 +58,21 @@ export function Field({ label, htmlFor, hint, error, children }: { label: string
   return (
     <div className="flex min-w-0 flex-1 basis-0 flex-col gap-1">
       {htmlFor ? (
-        <label htmlFor={htmlFor} className="text-etiqueta">
+        <label htmlFor={htmlFor} className="text-label">
           {label}
         </label>
       ) : (
-        <div className="text-etiqueta">{label}</div>
+        <div className="text-label">{label}</div>
       )}
       {children}
-      {hint && !error && <div className="text-detalle text-tinta-suave">{hint}</div>}
-      {error && <div className="text-detalle font-bold text-sin-pago">{error}</div>}
+      {hint && !error && <div className="text-caption text-ink-muted">{hint}</div>}
+      {error && <div className="text-caption font-bold text-unpaid">{error}</div>}
     </div>
   )
 }
 
 export function TextInput({ invalid, className = '', ...props }: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }) {
-  return <input {...props} aria-invalid={invalid || undefined} className={`${inputClass} ${invalid ? 'border-sin-pago' : ''} ${className}`} />
+  return <input {...props} aria-invalid={invalid || undefined} className={`${inputClass} ${invalid ? 'border-unpaid' : ''} ${className}`} />
 }
 
 /** Botones de "escoge uno" (WhatsApp / Facebook / En persona). */
@@ -89,7 +89,7 @@ export function Choice<T extends string>({
 }) {
   return (
     <div className="flex flex-col gap-1" role="group" aria-label={label}>
-      <div className="text-etiqueta">{label}</div>
+      <div className="text-label">{label}</div>
       <div className="flex gap-2">
         {options.map((option) => {
           const selected = option.value === value
@@ -99,7 +99,7 @@ export function Choice<T extends string>({
               type="button"
               aria-pressed={selected}
               onClick={() => onChange(option.value)}
-              className={`h-12 flex-1 basis-0 rounded-md bg-superficie px-3 text-etiqueta text-tinta ${selected ? 'border-2 border-rosa-fuerte bg-rosa-suave/40' : 'border-[1.5px] border-borde-control'}`}
+              className={`h-12 flex-1 basis-0 rounded-md bg-surface px-3 text-label text-ink ${selected ? 'border-2 border-primary bg-primary-soft/40' : 'border-[1.5px] border-line-strong'}`}
             >
               {option.label}
             </button>
@@ -131,7 +131,7 @@ export function Stepper({
   hint?: string
 }) {
   const clamp = (n: number) => Math.min(max, Math.max(min, n))
-  const buttonClass = 'size-12 shrink-0 rounded-md border-[1.5px] border-borde-control bg-superficie text-[22px] leading-none font-extrabold text-tinta disabled:opacity-40'
+  const buttonClass = 'size-12 shrink-0 rounded-md border-[1.5px] border-line-strong bg-surface text-[22px] leading-none font-bold text-ink disabled:opacity-40'
   return (
     <Field label={label} htmlFor={id} hint={hint}>
       <div className="flex items-center gap-2">
@@ -147,7 +147,7 @@ export function Stepper({
             onChange(Number.isFinite(n) ? Math.min(max, n) : min)
           }}
           onBlur={() => onChange(clamp(value))}
-          className="h-12 w-24 rounded-md border-[1.5px] border-borde-control bg-superficie text-center text-monto text-tinta"
+          className="h-12 w-24 rounded-md border-[1.5px] border-line-strong bg-surface text-center text-amount text-ink"
         />
         <button type="button" aria-label={`Agregar ${label.toLocaleLowerCase('es-MX')}`} className={buttonClass} disabled={value >= max} onClick={() => onChange(clamp(value + step))}>
           +

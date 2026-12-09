@@ -18,6 +18,12 @@ export type Brand = {
    * TODO backend: la pastelería sube su logo en la etapa de personalización.
    */
   logoUrl: string | null
+  /**
+   * Color principal: botones, selección y enlaces. Con texto blanco encima debe
+   * tener contraste de 4.5:1 o más (AA).
+   * TODO backend: validar el contraste cuando la pastelería elija su color.
+   */
+  primaryColor: string
   /** Color de la barra del navegador y del fondo al abrir la app instalada. */
   themeColor: string
 }
@@ -27,7 +33,8 @@ export const brand: Brand = {
   shortName: 'Pedidos',
   description: 'Los pedidos de la pastelería: hoy, calendario y cobros.',
   logoUrl: null,
-  themeColor: '#fbe3e0',
+  primaryColor: '#0f766e',
+  themeColor: '#f6f7f9',
 }
 
 /** La primera letra del nombre, para el logo de respaldo. */
