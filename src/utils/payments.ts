@@ -1,5 +1,10 @@
 import type { Order } from '../types/order'
 
+/** Suma de los pagos. Puede pasar del precio en pedidos viejos guardados antes de validar los pagos. */
+export function totalPaid(order: Order): number {
+  return order.payments.reduce((acc, payment) => acc + payment.amount, 0)
+}
+
 export function formatPrice(amount: number): string {
   return '$' + amount.toLocaleString('es-MX')
 }

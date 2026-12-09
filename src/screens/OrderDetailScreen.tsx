@@ -9,7 +9,7 @@ import { useOrders } from '../store/context'
 import type { Order, OrderItem } from '../types/order'
 import { capitalize, formatDayMonth, formatLongDate, formatShortDate, formatShortDay, formatTime, relativeDay } from '../utils/dates'
 import { channelSentence, describeItem, flavorLabel, tierLabel } from '../utils/orders'
-import { formatPrice, getPaymentSummary } from '../utils/payments'
+import { formatPrice, getPaymentSummary, totalPaid } from '../utils/payments'
 import { callUrl, whatsappUrl } from '../utils/phone'
 import { useNow } from '../utils/useNow'
 
@@ -189,7 +189,7 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
 function PaymentCard({ order }: { order: Order }) {
   const { addPayment } = useOrders()
   const { remaining } = getPaymentSummary(order)
-  const paid = order.totalPrice - remaining
+  const paid = totalPaid(order)
   const [open, setOpen] = useState(false)
   const [amount, setAmount] = useState('')
   const [error, setError] = useState('')
@@ -198,6 +198,10 @@ function PaymentCard({ order }: { order: Order }) {
     const value = Number(amount.replace(/[^\d]/g, ''))
     if (!value) {
       setError('Escribe cuánto pagaron.')
+      return
+    }
+    if (value > remaining) {
+      setError(`Es más de lo que falta (${formatPrice(remaining)}).`)
       return
     }
     void addPayment(order.id, value)
@@ -254,6 +258,9 @@ function PaymentCard({ order }: { order: Order }) {
               id="pago"
               inputMode="numeric"
               autoFocus
+              // Viene lleno con lo que falta; al tocarlo se selecciona para escribir otro monto encima.
+              onFocus={(e) => e.currentTarget.select()}
+              aria-invalid={error ? true : undefined}
               value={amount}
               onChange={(e) => {
                 setAmount(e.target.value.replace(/[^\d]/g, ''))

@@ -79,6 +79,25 @@ describe('ordersService', () => {
     await expect(addPayment(created.id, 0)).rejects.toMatchObject({ code: 'invalid' })
   })
 
+  it('no acepta pagos mayores a lo que falta', async () => {
+    const created = await createOrder(sampleInput({ totalPrice: 900, deposit: 300 }))
+    await expect(addPayment(created.id, 601)).rejects.toMatchObject({ code: 'invalid', message: 'Es más de lo que falta ($600).' })
+    const paidOff = await addPayment(created.id, 600)
+    expect(paidOff.payments.map((p) => p.amount)).toEqual([300, 600])
+    await expect(addPayment(created.id, 1)).rejects.toMatchObject({ code: 'invalid' })
+  })
+
+  it('no acepta un anticipo mayor al precio', async () => {
+    await expect(createOrder(sampleInput({ totalPrice: 900, deposit: 1000 }))).rejects.toMatchObject({ code: 'invalid' })
+  })
+
+  it('no deja bajar el precio por debajo de lo ya pagado', async () => {
+    const created = await createOrder(sampleInput({ totalPrice: 900, deposit: 500 }))
+    await expect(updateOrder(created.id, sampleInput({ totalPrice: 400 }))).rejects.toMatchObject({ code: 'invalid' })
+    const updated = await updateOrder(created.id, sampleInput({ totalPrice: 500 }))
+    expect(updated.totalPrice).toBe(500)
+  })
+
   it('avisa si el pedido no existe', async () => {
     await expect(getOrder('no-existe')).rejects.toMatchObject({ code: 'not-found' })
     await expect(updateOrderStatus('no-existe', 'delivered')).rejects.toMatchObject({ code: 'not-found' })

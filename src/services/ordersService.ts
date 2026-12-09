@@ -3,6 +3,7 @@ import { dateKey } from '../utils/dates'
 import { requireCurrentUser } from './authService'
 import { orderFromDto, orderInputToDto, orderToDto, type OrderDto } from './dto'
 import { ServiceError } from './errors'
+import { formatPrice } from '../utils/payments'
 import { newId, readJson, simulateNetwork, writeJson } from './mock/network'
 import { createSampleOrders } from './mock/sampleOrders'
 
@@ -41,6 +42,11 @@ function findIndex(orders: OrderDto[], id: string): number {
 }
 
 /** Cambia un pedido guardado y regresa cómo quedó. */
+/** Lo que ya se pagó de un pedido guardado. */
+function paidSoFar(order: OrderDto): number {
+  return order.payments.reduce((sum, p) => sum + p.amount, 0)
+}
+
 function change(id: string, apply: (order: OrderDto) => OrderDto): Order {
   const orders = loadAll()
   const index = findIndex(orders, id)
@@ -76,6 +82,7 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
   await simulateNetwork()
   validate(input)
   if (input.deposit < 0) throw new ServiceError('invalid', 'El anticipo no puede ser negativo.')
+  if (input.deposit > input.totalPrice) throw new ServiceError('invalid', `El anticipo no puede ser mayor al precio (${formatPrice(input.totalPrice)}).`)
   const user = requireCurrentUser()
   const now = new Date().toISOString()
   const id = newId()
@@ -98,7 +105,11 @@ export async function updateOrder(id: string, input: OrderInput): Promise<Order>
   await simulateNetwork()
   validate(input)
   requireCurrentUser()
-  return change(id, (order) => ({ ...order, ...orderInputToDto(input) }))
+  return change(id, (order) => {
+    const paid = paidSoFar(order)
+    if (input.totalPrice < paid) throw new ServiceError('invalid', `El precio no puede ser menor a lo que ya pagaron (${formatPrice(paid)}).`)
+    return { ...order, ...orderInputToDto(input) }
+  })
 }
 
 // TODO backend: PATCH /api/orders/{id}/status
@@ -113,8 +124,13 @@ export async function addPayment(id: string, amount: number): Promise<Order> {
   await simulateNetwork()
   if (!(amount > 0)) throw new ServiceError('invalid', 'Escribe cuánto pagaron.')
   const user = requireCurrentUser()
-  return change(id, (order) => ({
-    ...order,
-    payments: [...order.payments, { id: newId(), amount, paidAt: new Date().toISOString(), receivedBy: user }],
-  }))
+  return change(id, (order) => {
+    // Un pago de más casi siempre es un error de dedo; si dejan propina, se anota en el diseño.
+    const remaining = order.totalPrice - paidSoFar(order)
+    if (amount > remaining) throw new ServiceError('invalid', `Es más de lo que falta (${formatPrice(remaining)}).`)
+    return {
+      ...order,
+      payments: [...order.payments, { id: newId(), amount, paidAt: new Date().toISOString(), receivedBy: user }],
+    }
+  })
 }

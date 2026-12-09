@@ -7,7 +7,7 @@ import { useOrders } from '../store/context'
 import type { Channel, Order, OrderInput, OrderItem, Tier } from '../types/order'
 import { combineDateTime, dateKey, timeKey } from '../utils/dates'
 import { newId } from '../utils/orders'
-import { formatPrice, getPaymentSummary } from '../utils/payments'
+import { formatPrice, totalPaid } from '../utils/payments'
 
 /* ---------- Borrador del formulario ---------- */
 
@@ -37,7 +37,7 @@ type Draft = {
   deposit: string
 }
 
-type Errors = Partial<Record<'name' | 'day' | 'time' | 'address' | 'total', string>>
+type Errors = Partial<Record<'name' | 'day' | 'time' | 'address' | 'total' | 'deposit', string>>
 
 function emptyProduct(): ProductDraft {
   return { key: newId(), kind: 'cake', cakeSize: 'people', people: 20, shape: 'round', tiers: [{ flavor: '', filling: '' }], quantity: 12, flavor: '', filling: '' }
@@ -112,7 +112,7 @@ function OrderForm({ existing, day }: { existing: Order | undefined; day: string
     setDraft((d) => ({ ...d, products: d.products.map((p) => (p.key === key ? { ...p, ...change } : p)) }))
 
   const total = toNumber(draft.total)
-  const alreadyPaid = existing ? existing.totalPrice - getPaymentSummary(existing).remaining : toNumber(draft.deposit)
+  const alreadyPaid = existing ? totalPaid(existing) : toNumber(draft.deposit)
   const remaining = Math.max(0, total - alreadyPaid)
 
   const submit = async () => {
@@ -123,6 +123,8 @@ function OrderForm({ existing, day }: { existing: Order | undefined; day: string
     if (!draft.time) found.time = 'Escoge la hora.'
     if (draft.method === 'delivery' && !draft.address.trim()) found.address = 'Escribe a dónde se lleva.'
     if (!total) found.total = 'Escribe el precio.'
+    else if (existing && total < alreadyPaid) found.total = `No puede ser menor a lo que ya pagaron (${formatPrice(alreadyPaid)}).`
+    if (!existing && total && alreadyPaid > total) found.deposit = 'No puede ser mayor al precio.'
     const deliveryAt = combineDateTime(draft.day, draft.time)
     if (draft.day && draft.time && !deliveryAt) found.time = 'Revisa la fecha y la hora.'
 
@@ -248,8 +250,8 @@ function OrderForm({ existing, day }: { existing: Order | undefined; day: string
                 <div className="flex h-12 items-center px-1 text-ink-muted">{formatPrice(alreadyPaid)}</div>
               </Field>
             ) : (
-              <Field label="Anticipo recibido" htmlFor="anticipo">
-                <MoneyInput id="anticipo" value={draft.deposit} onChange={(v) => set('deposit', v)} />
+              <Field label="Anticipo recibido" htmlFor="anticipo" error={errors.deposit}>
+                <MoneyInput id="anticipo" value={draft.deposit} invalid={!!errors.deposit} onChange={(v) => set('deposit', v)} />
               </Field>
             )}
           </div>
