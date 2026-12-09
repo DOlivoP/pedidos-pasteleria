@@ -8,6 +8,8 @@ import { useMemo, useSyncExternalStore } from 'react'
  *   #/pedido/<id>/editar     Editar
  *   #/nuevo?dia=…            Nuevo pedido
  *   #/buscar?q=…             Buscar
+ *   #/ajustes                Ajustes
+ *   #/ajustes/precios        Lista de precios
  */
 export type Route =
   | { name: 'today' }
@@ -16,6 +18,8 @@ export type Route =
   | { name: 'edit'; id: string }
   | { name: 'new'; day?: string }
   | { name: 'search'; q: string }
+  | { name: 'settings' }
+  | { name: 'prices' }
 
 const NAVIGATE_EVENT = 'app:navigate'
 
@@ -35,6 +39,8 @@ function parse(hash: string): Route {
       return { name: 'new', day: params.get('dia') ?? undefined }
     case 'buscar':
       return { name: 'search', q: params.get('q') ?? '' }
+    case 'ajustes':
+      return parts[1] === 'precios' ? { name: 'prices' } : { name: 'settings' }
   }
   return { name: 'today' }
 }

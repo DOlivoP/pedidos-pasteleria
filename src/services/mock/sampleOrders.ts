@@ -1,5 +1,8 @@
 import type { Order, OrderItem, Payment } from '../../types/order'
+import type { DecorationLevel } from '../../types/prices'
 import { addDays, startOfDay } from '../../utils/dates'
+import { quoteOrder } from '../../utils/quote'
+import { createDefaultPriceList } from './priceList'
 import { DEMO_USERS } from './users'
 
 /*
@@ -64,7 +67,9 @@ export function createSampleOrders(now: Date = new Date()): Order[] {
   const orders: Order[] = []
   let nameIndex = 0
 
-  function makeItem(): { item: OrderItem; price: number } {
+  const prices = createDefaultPriceList()
+
+  function makeItem(): OrderItem {
     const roll = rand()
     const [flavor, filling] = pick(FLAVORS)
     if (roll < 0.62) {
@@ -75,18 +80,23 @@ export function createSampleOrders(now: Date = new Date()): Order[] {
         return { flavor: f, filling: r }
       })
       const shape = people >= 30 && rand() < 0.5 ? 'sheet' : 'round'
-      return { item: { kind: 'cake', people, shape, tiers }, price: Math.round((people * 40 + floors * 100) / 50) * 50 }
+      return { kind: 'cake', people, shape, tiers }
     }
     if (roll < 0.85) {
       const quantity = pick([12, 12, 24, 36])
-      return { item: { kind: 'cupcake', quantity, flavor, filling }, price: quantity * 20 }
+      return { kind: 'cupcake', quantity, flavor, filling }
     }
     const quantity = pick([4, 6, 8])
-    return { item: { kind: 'individual', quantity, flavor, filling }, price: quantity * 60 }
+    return { kind: 'individual', quantity, flavor, filling }
   }
 
   function makeOrder(at: Date, status: Order['status'], paidInFull = false): Order {
-    const { item, price } = makeItem()
+    const item = makeItem()
+    const decoration = pick<DecorationLevel>(['simple', 'simple', 'medium', 'medium', 'elaborate'])
+    const extras = prices.extras.filter(() => rand() < 0.15).map((e) => e.name)
+    const delivery = rand() < 0.55 ? { method: 'delivery' as const, address: pick(ADDRESSES) } : { method: 'pickup' as const }
+    // El precio acordado es el sugerido, redondeado a decenas como lo haría la pastelería.
+    const price = Math.round(quoteOrder({ items: [item], decoration, extras, delivery }, prices).total / 10) * 10
     const id = `ejemplo-${orders.length + 1}`
     const name = NAMES[nameIndex++ % NAMES.length]
     const createdBy = rand() < 0.5 ? DEMO_USERS[0] : DEMO_USERS[1]
@@ -98,7 +108,6 @@ export function createSampleOrders(now: Date = new Date()): Order[] {
     } else if (payRoll < 0.8) {
       payments.push({ id: `${id}-pago-1`, amount: Math.round(price / 2 / 50) * 50, paidAt: createdAt, receivedBy: createdBy })
     }
-    const delivery = rand() < 0.55 ? { method: 'delivery' as const, address: pick(ADDRESSES) } : { method: 'pickup' as const }
     return {
       id,
       customer: {
@@ -107,6 +116,8 @@ export function createSampleOrders(now: Date = new Date()): Order[] {
         channel: pick(['whatsapp', 'whatsapp', 'facebook', 'in-person'] as const),
       },
       items: [item],
+      decoration,
+      extras,
       design: pick(DESIGNS),
       deliveryAt: at,
       delivery,

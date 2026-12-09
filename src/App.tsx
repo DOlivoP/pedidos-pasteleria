@@ -6,10 +6,13 @@ import { CalendarScreen } from './screens/CalendarScreen'
 import { LoginScreen } from './screens/LoginScreen'
 import { OrderDetailScreen } from './screens/OrderDetailScreen'
 import { OrderFormScreen } from './screens/OrderFormScreen'
+import { PricesScreen } from './screens/PricesScreen'
 import { SearchScreen } from './screens/SearchScreen'
+import { SettingsScreen } from './screens/SettingsScreen'
 import { TodayScreen } from './screens/TodayScreen'
 import { useSession } from './store/context'
 import { OrdersProvider } from './store/OrdersProvider'
+import { PricesProvider } from './store/PricesProvider'
 import { SessionProvider } from './store/SessionProvider'
 
 function CurrentScreen() {
@@ -27,6 +30,10 @@ function CurrentScreen() {
       return <OrderFormScreen key={`nuevo-${route.day ?? ''}`} day={route.day} />
     case 'search':
       return <SearchScreen initialQuery={route.q} />
+    case 'settings':
+      return <SettingsScreen />
+    case 'prices':
+      return <PricesScreen />
   }
 }
 
@@ -45,8 +52,10 @@ function Shell() {
   // Los pedidos se cargan solo con la sesión abierta (la API pedirá el token).
   return (
     <OrdersProvider onUnauthorized={expire}>
-      <CurrentScreen />
-      <Toast />
+      <PricesProvider>
+        <CurrentScreen />
+        <Toast />
+      </PricesProvider>
     </OrdersProvider>
   )
 }

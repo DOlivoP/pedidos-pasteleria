@@ -9,6 +9,7 @@ import { useOrders } from '../store/context'
 import type { Order, OrderItem } from '../types/order'
 import { capitalize, formatDayMonth, formatLongDate, formatShortDate, formatShortDay, formatTime, relativeDay } from '../utils/dates'
 import { channelSentence, describeItem, flavorLabel, tierLabel } from '../utils/orders'
+import { DECORATION_LABELS } from '../utils/quote'
 import { formatPrice, getPaymentSummary, totalPaid } from '../utils/payments'
 import { callUrl, whatsappUrl } from '../utils/phone'
 import { useNow } from '../utils/useNow'
@@ -69,6 +70,8 @@ export function OrderDetailScreen({ id }: { id: string }) {
             <ItemBlock key={i} item={item} separated={i > 0} />
           ))}
           <div className="h-px bg-line" />
+          <Line label="Decoración" value={DECORATION_LABELS[order.decoration]} />
+          {order.extras.length > 0 && <Line label="Extras" value={order.extras.join(', ')} />}
           <div>
             <div className="text-label">Diseño y detalles extra</div>
             <div className="whitespace-pre-line">{order.design.trim() || 'Sin detalles extra.'}</div>

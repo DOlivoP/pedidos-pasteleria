@@ -29,7 +29,9 @@ export function TodayScreen() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex shrink-0 items-center gap-3 px-4 pt-5">
-        <LogoBadge />
+        <Link to="/ajustes" aria-label="Ajustes" className="-m-1 shrink-0 rounded-md p-1">
+          <LogoBadge />
+        </Link>
         <div className="flex min-w-0 flex-col">
           <h1 className="font-heading text-title">Pedidos de hoy</h1>
           <div className="text-label font-normal text-ink-muted">{capitalize(formatLongDate(now))}</div>

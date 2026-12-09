@@ -1,0 +1,61 @@
+import type { PriceList } from '../types/prices'
+import { requireCurrentUser } from './authService'
+import { ServiceError } from './errors'
+import { readJson, simulateNetwork, writeJson } from './mock/network'
+import { createDefaultPriceList } from './mock/priceList'
+
+/*
+  La lista de precios de la pastelería, simulada en localStorage.
+  TODO backend:
+    GET /api/price-list  -> la lista
+    PUT /api/price-list  -> la reemplaza completa (solo la dueña, cuando haya roles)
+*/
+
+const KEY = 'priceList.v1'
+
+export async function getPriceList(): Promise<PriceList> {
+  await simulateNetwork()
+  requireCurrentUser()
+  return readJson<PriceList>(KEY) ?? createDefaultPriceList()
+}
+
+export async function updatePriceList(list: PriceList): Promise<PriceList> {
+  await simulateNetwork()
+  // TODO backend: revisar que quien guarda tenga permiso de cambiar precios.
+  requireCurrentUser()
+  const clean = normalize(list)
+  validate(clean)
+  writeJson(KEY, clean)
+  return clean
+}
+
+/** Quita espacios de los nombres y renglones vacíos que la persona dejó sin llenar. */
+function normalize(list: PriceList): PriceList {
+  const named = <T extends { name: string }>(rows: T[]) => rows.map((r) => ({ ...r, name: r.name.trim() })).filter((r) => r.name)
+  return { ...list, flavors: named(list.flavors), fillings: named(list.fillings), extras: named(list.extras) }
+}
+
+/** Las mismas reglas que pondrá el backend con Bean Validation. */
+function validate(list: PriceList): void {
+  const amounts = [
+    list.cakePerPerson.round,
+    list.cakePerPerson.sheet,
+    list.extraTier,
+    list.cupcake,
+    list.individual,
+    list.delivery,
+    ...Object.values(list.decoration),
+    ...list.flavors.map((f) => f.extraPerPortion),
+    ...list.fillings.map((f) => f.extraPerPortion),
+    ...list.extras.map((e) => e.price),
+  ]
+  if (amounts.some((n) => !Number.isInteger(n) || n < 0)) throw new ServiceError('invalid', 'Los precios deben ser pesos enteros, sin negativos.')
+  if (!(list.cakePerPerson.round > 0 && list.cakePerPerson.sheet > 0 && list.cupcake > 0 && list.individual > 0)) {
+    throw new ServiceError('invalid', 'El precio por persona y por pieza debe ser mayor a cero.')
+  }
+  for (const [rows, what] of [[list.flavors, 'sabor'], [list.fillings, 'relleno'], [list.extras, 'extra']] as const) {
+    const names = rows.map((r) => r.name.toLocaleLowerCase('es-MX'))
+    const repeated = names.find((n, i) => names.indexOf(n) !== i)
+    if (repeated) throw new ServiceError('invalid', `El ${what} "${rows[names.indexOf(repeated)].name}" está repetido.`)
+  }
+}

@@ -28,6 +28,9 @@ export function paymentToDto(payment: Payment): PaymentDto {
 export function orderFromDto(dto: OrderDto): Order {
   return {
     ...dto,
+    // Los pedidos guardados antes de la Fase 3 no traen decoración ni extras.
+    decoration: dto.decoration ?? 'simple',
+    extras: dto.extras ?? [],
     deliveryAt: new Date(dto.deliveryAt),
     createdAt: new Date(dto.createdAt),
     payments: dto.payments.map(paymentFromDto),
@@ -47,6 +50,8 @@ export function orderInputToDto(input: OrderInput): OrderInputDto {
   return {
     customer: input.customer,
     items: input.items,
+    decoration: input.decoration,
+    extras: input.extras,
     design: input.design,
     deliveryAt: input.deliveryAt.toISOString(),
     delivery: input.delivery,

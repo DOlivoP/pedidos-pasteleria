@@ -156,3 +156,23 @@ export function Stepper({
     </Field>
   )
 }
+
+/** Campo para pesos enteros, con el signo $ al inicio. Solo deja escribir dígitos. */
+export function MoneyInput({ id, value, onChange, invalid, label }: { id: string; value: string; onChange: (value: string) => void; invalid?: boolean; /** Solo si no hay un <label> visible. */ label?: string }) {
+  return (
+    <div className={`flex h-12 items-center gap-1 rounded-md border-[1.5px] bg-surface px-4 ${invalid ? 'border-unpaid' : 'border-line-strong'}`}>
+      <span className="text-ink-muted" aria-hidden="true">
+        $
+      </span>
+      <input
+        id={id}
+        inputMode="numeric"
+        value={value}
+        aria-label={label}
+        aria-invalid={invalid || undefined}
+        onChange={(e) => onChange(e.target.value.replace(/[^\d]/g, ''))}
+        className="h-11 min-w-0 grow bg-transparent text-ink outline-none"
+      />
+    </div>
+  )
+}

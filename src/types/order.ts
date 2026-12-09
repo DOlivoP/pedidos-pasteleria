@@ -1,3 +1,4 @@
+import type { DecorationLevel } from './prices'
 import type { User } from './user'
 
 /*
@@ -69,10 +70,13 @@ export type Order = {
   id: string
   customer: Customer
   items: OrderItem[]
+  decoration: DecorationLevel
+  /** Nombres de los extras elegidos de la lista de precios (topper, letrero…). */
+  extras: string[]
   design: string
   deliveryAt: Date
   delivery: DeliveryMethod
-  /** En pesos. */
+  /** En pesos. Es el precio acordado: puede ser distinto del sugerido por el cotizador. */
   totalPrice: number
   payments: Payment[]
   status: OrderStatus
@@ -87,6 +91,8 @@ export type Order = {
 export type OrderInput = {
   customer: Customer
   items: OrderItem[]
+  decoration: DecorationLevel
+  extras: string[]
   design: string
   deliveryAt: Date
   delivery: DeliveryMethod
