@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { ChatIcon, CheckIcon, ClockIcon, PinIcon, StoreIcon } from '../components/icons'
+import { ChatIcon, CheckIcon, ClockIcon, PhoneIcon, PinIcon, StoreIcon } from '../components/icons'
 import { Link } from '../components/Link'
 import { PaymentChip } from '../components/PaymentChip'
 import { MissingOrder } from '../components/states'
@@ -10,6 +10,7 @@ import type { Order, OrderItem } from '../types/order'
 import { capitalize, formatDayMonth, formatLongDate, formatShortDate, formatShortDay, formatTime, relativeDay } from '../utils/dates'
 import { channelSentence, describeItem, flavorLabel, tierLabel } from '../utils/orders'
 import { formatPrice, getPaymentSummary } from '../utils/payments'
+import { callUrl, whatsappUrl } from '../utils/phone'
 import { useNow } from '../utils/useNow'
 
 export function OrderDetailScreen({ id }: { id: string }) {
@@ -57,17 +58,10 @@ export function OrderDetailScreen({ id }: { id: string }) {
           )}
           <InfoRow
             icon={<ChatIcon size={20} />}
-            title={
-              order.customer.phone ? (
-                <a href={`tel:${order.customer.phone.replace(/\s/g, '')}`} className="text-ink">
-                  {order.customer.phone}
-                </a>
-              ) : (
-                'Sin teléfono'
-              )
-            }
+            title={order.customer.phone || 'Sin teléfono'}
             detail={channelSentence(order.customer.channel)}
           />
+          <ContactButtons phone={order.customer.phone} />
         </Card>
 
         <Card>
@@ -131,6 +125,30 @@ export function OrderDetailScreen({ id }: { id: string }) {
 function whenLabel(date: Date, now: Date): string {
   const day = relativeDay(date, now)
   return `${day.startsWith('el ') ? formatShortDay(date) : capitalize(day)}, ${formatTime(date)}`
+}
+
+/** Botones para llamar o escribir al cliente. Sin un número válido, no aparecen. */
+function ContactButtons({ phone }: { phone: string }) {
+  const call = callUrl(phone)
+  const chat = whatsappUrl(phone)
+  if (!call && !chat) return null
+  const buttonClass = 'flex h-11 flex-1 basis-0 items-center justify-center gap-2 rounded-md border-[1.5px] border-line-strong bg-surface text-label text-ink no-underline'
+  return (
+    <div className="flex gap-2 pl-8">
+      {call && (
+        <a href={call} className={buttonClass}>
+          <PhoneIcon size={18} />
+          Llamar
+        </a>
+      )}
+      {chat && (
+        <a href={chat} target="_blank" rel="noreferrer" className={buttonClass}>
+          <ChatIcon size={18} />
+          WhatsApp
+        </a>
+      )}
+    </div>
+  )
 }
 
 function InfoRow({ icon, title, detail }: { icon: ReactNode; title: ReactNode; detail: string }) {

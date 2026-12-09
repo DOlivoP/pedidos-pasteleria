@@ -103,7 +103,7 @@ export function createSampleOrders(now: Date = new Date()): Order[] {
       id,
       customer: {
         name,
-        phone: `55 ${100 + Math.floor(rand() * 900)} ${1000 + Math.floor(rand() * 9000)}`,
+        phone: `55 ${1000 + Math.floor(rand() * 9000)} ${1000 + Math.floor(rand() * 9000)}`, // 10 dígitos, como un celular de México
         channel: pick(['whatsapp', 'whatsapp', 'facebook', 'in-person'] as const),
       },
       items: [item],
