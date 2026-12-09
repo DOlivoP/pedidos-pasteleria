@@ -1,0 +1,129 @@
+@import "tailwindcss";
+
+/*
+  Tokens del sistema de diseño de Mi Pastelería.
+  Cada variable de @theme genera clases de Tailwind:
+    --color-rosa-fuerte   ->  bg-rosa-fuerte, text-rosa-fuerte, border-rosa-fuerte
+    --text-monto          ->  text-monto
+    --radius-lg           ->  rounded-lg
+    --font-titulos        ->  font-titulos
+*/
+@theme {
+  /* Quita la paleta y los radios por defecto de Tailwind:
+     así solo existen los colores y radios de la marca. */
+  --color-*: initial;
+  --radius-*: initial;
+
+  /* Color: base */
+  --color-white: #ffffff;
+  --color-fondo: #fbe3e0;
+  --color-superficie: #ffffff;
+  --color-tinta: #2e3031;
+  --color-tinta-suave: #5e5759;
+
+  /* Color: rosas */
+  --color-rosa-suave: #f7d6df;
+  --color-rosa-medio: #e88ea8;
+  --color-rosa: #d75b7f;
+  --color-rosa-fuerte: #b83360;
+  --color-rosa-fuerte-presionado: #8f2549;
+
+  /* Color: dorados */
+  --color-dorado: #a89070;
+  --color-dorado-logo: #9a7a45;
+  --color-dorado-oscuro: #6f5b3a;
+  --color-borde: #d9c7a8;
+  --color-borde-control: #a89070;
+  --color-dorado-icono: #7d6845;
+
+  /* Color: apoyo */
+  --color-gris-suave: #ece6e6; /* globito de días que ya pasaron */
+  --color-resaltado: #f3e3c9; /* letras que coinciden al buscar */
+
+  /* Color: estados de pago (texto + fondo del chip) */
+  --color-pagado: #2f6b4f;
+  --color-pagado-fondo: #dff1e6;
+  --color-anticipo: #8a5a00;
+  --color-anticipo-fondo: #fdeccb;
+  --color-sin-pago: #a3341f;
+  --color-sin-pago-fondo: #fde0d6;
+
+  /* Tipografías */
+  --font-titulos: "Playfair Display Variable", Georgia, "Times New Roman", serif;
+  --font-texto: "Nunito Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* Estilos de texto: tamaño, interlineado y peso juntos.
+     En rem para respetar el tamaño de letra que la persona
+     tenga configurado en su celular (1rem = 16px). */
+  --text-titulo-pantalla: 1.75rem; /* 28px */
+  --text-titulo-pantalla--line-height: 2.125rem; /* 34px */
+  --text-titulo-pantalla--font-weight: 600;
+
+  --text-titulo-seccion: 1.25rem; /* 20px */
+  --text-titulo-seccion--line-height: 1.625rem; /* 26px */
+  --text-titulo-seccion--font-weight: 600;
+
+  --text-monto: 1.375rem; /* 22px */
+  --text-monto--line-height: 1.75rem; /* 28px */
+  --text-monto--font-weight: 800;
+
+  --text-cuerpo: 1rem; /* 16px */
+  --text-cuerpo--line-height: 1.5rem; /* 24px */
+
+  --text-etiqueta: 0.875rem; /* 14px */
+  --text-etiqueta--line-height: 1.25rem; /* 20px */
+  --text-etiqueta--font-weight: 700;
+
+  --text-detalle: 0.8125rem; /* 13px, el tamaño mínimo de la app */
+  --text-detalle--line-height: 1.125rem; /* 18px */
+
+  /* Radios */
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+
+  /*
+    Espaciado: no hace falta declararlo. Tailwind ya usa pasos de 4px,
+    que coinciden con nuestra escala:
+      space-1 (4px)  -> p-1, gap-1
+      space-2 (8px)  -> p-2, gap-2
+      space-3 (12px) -> p-3, gap-3
+      space-4 (16px) -> p-4, gap-4
+      space-6 (24px) -> p-6, gap-6
+      space-8 (32px) -> p-8, gap-8
+  */
+}
+
+/* Base de toda la app */
+html,
+body,
+#root {
+  height: 100%;
+}
+/* En la capa "base" para que clases como outline-none puedan ganarle. */
+@layer base {
+  :focus-visible {
+    outline: 3px solid var(--color-rosa-fuerte);
+    outline-offset: 2px;
+  }
+}
+
+body {
+  margin: 0;
+  background-color: var(--color-fondo);
+  color: var(--color-tinta);
+  font-family: var(--font-texto);
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+
+/* Fondo de mármol: una capa fija detrás del contenido,
+   para que se quede quieta mientras la pantalla se desliza. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: url("./assets/marmol-rosa.jpg") center / cover;
+}
