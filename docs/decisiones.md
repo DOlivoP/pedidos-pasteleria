@@ -160,7 +160,7 @@ El nombre, el nombre corto, la descripción, el logo y el color del navegador sa
 
 Por ahora la marca es neutral: "Mi Pastelería", sin logo. Cuando no hay logo, la app dibuja un círculo con la inicial del nombre. El ícono de la app es un pastel sencillo.
 
-Los colores y las tipografías siguen en `src/index.css` hasta que se elija la dirección visual. Después pasan a `brand.ts`.
+Los colores y las tipografías se quedaron en `src/index.css` hasta elegir la dirección visual. El color principal pasó después a `brand.ts` (decisión 8).
 
 ### Por qué
 
@@ -175,3 +175,37 @@ Variables de entorno (`VITE_BRAND_NAME`). Sirven para un valor por despliegue, p
 ¿Cómo harías que cada pastelería vea su propia marca sin compilar una versión por cliente?
 
 Guardando la marca en la base de datos y pidiéndola al abrir la app (`GET /api/brand`). Los colores se aplican como variables CSS en tiempo de ejecución y el logo se sirve desde el almacenamiento de archivos. El título y el manifest se pueden generar en el servidor, o el manifest se puede servir desde un endpoint.
+
+## 8. Sistema de diseño "Mostrador" y color de marca al arrancar
+
+9 de diciembre de 2026, Fase 2.
+
+### Decisión
+
+De las tres direcciones visuales (Horno, Mostrador y Merengue), Daniel eligió Mostrador: fondo gris muy claro, tarjetas blancas, esquinas medianas, Inter en toda la app y números alineados (`tabular-nums`) para leer horas y montos rápido.
+
+Los tokens de `src/index.css` cambiaron de nombre. Antes describían el color (`rosa-fuerte`, `tinta`, `dorado-oscuro`) y ahora dicen para qué sirven (`primary`, `ink`, `line`, `paid`, `unpaid`). También quité la paleta por defecto de Tailwind con `--color-*: initial`, así que en el código solo se pueden usar los colores de la marca.
+
+El color principal está en `brand.ts` (`primaryColor`). Al arrancar, `applyBrand()` lo escribe en la variable CSS `--brand-primary`. Los tonos derivados (hover, fondo suave y texto sobre fondo suave) se calculan en el CSS con `color-mix`. Medí el contraste en el navegador y todos los pares de texto cumplen AA. El más bajo es el texto blanco sobre el color principal, con 5.47 : 1.
+
+Los estados de carga, vacío y error ahora salen de `src/components/states.tsx` y todas las pantallas los usan. Calendario y Búsqueda no tenían estados de carga ni de error, y Detalle y Editar decían "No encontramos este pedido" aunque el problema fuera la conexión.
+
+### Por qué
+
+Cada pastelería va a usar la app con su propio logo y su color. Sobre una base neutral se ve bien casi cualquier color de marca; el terracota de Horno o el ciruela de Merengue chocarían con muchos logos.
+
+Con el color en una variable CSS que se llena al arrancar, cada pastelería puede tener el suyo sin compilar una versión por cliente. Cuando exista el backend, la app pedirá la marca a la API y llamará `applyBrand()` con ella.
+
+Los nombres por función también importan aquí: si una pastelería elige azul, una clase llamada `bg-rosa-fuerte` pintaría azul y confundiría a quien lea el código.
+
+### Otras opciones
+
+Dejar todos los colores fijos en `index.css`. Es más simple hoy, pero cada pastelería necesitaría su propio build.
+
+Calcular los tonos derivados en JavaScript y escribir cuatro variables en lugar de una. Funciona en navegadores viejos, pero repite en JavaScript algo que CSS ya resuelve, y `color-mix` funciona en todos los navegadores actuales.
+
+### Pregunta de entrevista
+
+¿Qué pasa si una pastelería elige un color principal muy claro, como amarillo?
+
+El texto blanco del botón dejaría de cumplir contraste AA. Por eso `brand.ts` tiene un TODO para el backend: validar el contraste cuando la pastelería elija su color, y rechazarlo o proponer una versión más oscura.
