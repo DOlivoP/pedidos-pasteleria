@@ -109,6 +109,7 @@ describe('ordersService', () => {
   it('no deja guardar sin sesión', async () => {
     await logout()
     await expect(createOrder(sampleInput())).rejects.toMatchObject({ code: 'unauthorized' })
+    await expect(getOrders()).rejects.toMatchObject({ code: 'unauthorized' })
   })
 })
 
@@ -124,3 +125,28 @@ describe('fotos del pedido', () => {
     expect(await getBlob(photo.id)).toBeUndefined()
   })
 })
+
+it('no sube la foto si el pedido no existe', async () => {
+  const before = await countPhotos()
+  await expect(addOrderPhoto('no-existe', new Blob([new Uint8Array(3)], { type: 'image/jpeg' }), 'finished')).rejects.toMatchObject({ code: 'not-found' })
+  expect(await countPhotos()).toBe(before)
+})
+
+/** Cuántas fotos hay guardadas en IndexedDB. */
+function countPhotos(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('pedidos-fotos')
+    // Si la base todavía no existe, se cancela para no crearla vacía: no hay fotos.
+    open.onupgradeneeded = () => open.transaction?.abort()
+    open.onerror = () => (open.error?.name === 'AbortError' ? resolve(0) : reject(open.error))
+    open.onsuccess = () => {
+      const db = open.result
+      const count = db.transaction('photos').objectStore('photos').count()
+      count.onsuccess = () => {
+        db.close()
+        resolve(count.result)
+      }
+      count.onerror = () => reject(count.error)
+    }
+  })
+}

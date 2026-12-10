@@ -72,12 +72,14 @@ function validate(input: OrderInput): void {
 // TODO backend: GET /api/orders (con un rango de fechas para no traer todo el historial).
 export async function getOrders(): Promise<Order[]> {
   await simulateNetwork()
+  requireCurrentUser()
   return loadAll().map(orderFromDto)
 }
 
 // TODO backend: GET /api/orders/{id}
 export async function getOrder(id: string): Promise<Order> {
   await simulateNetwork()
+  requireCurrentUser()
   const orders = loadAll()
   return orderFromDto(orders[findIndex(orders, id)])
 }
@@ -163,6 +165,10 @@ async function photosFromRequest(referencePhotoId: string | undefined, modelId: 
 
 // TODO backend: POST /api/orders/{id}/photos (multipart, con el tipo de foto)
 export async function addOrderPhoto(id: string, blob: Blob, kind: OrderPhoto['kind']): Promise<Order> {
+  await simulateNetwork()
+  requireCurrentUser()
+  // Primero se revisa que el pedido exista, para no subir una foto que nadie va a usar.
+  findIndex(loadAll(), id)
   const photoId = await uploadPhoto(blob)
   return change(id, (order) => ({ ...order, photos: [...(order.photos ?? []), { id: photoId, kind }] }))
 }
