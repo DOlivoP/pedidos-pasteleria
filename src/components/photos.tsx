@@ -55,9 +55,14 @@ export function PhotoPicker({ onPick, children, className = '' }: { onPick: (blo
   }
 
   return (
-    <div className="flex flex-col gap-1">
-      <input ref={input} id={inputId} type="file" accept="image/*" className="sr-only" onChange={(e) => void handle(e.target.files?.[0])} />
-      <label htmlFor={inputId} aria-busy={busy} className={`cursor-pointer ${busy ? 'opacity-60' : ''} ${className}`}>
+    // relative: el campo escondido se coloca dentro de esta caja; si no, enfocarlo recorre toda la página.
+    <div className="relative flex flex-col gap-1">
+      <input ref={input} id={inputId} type="file" accept="image/*" className="peer sr-only" onChange={(e) => void handle(e.target.files?.[0])} />
+      {/* El campo real está escondido; cuando recibe el foco con teclado, el contorno se dibuja en la etiqueta. */}
+      <label
+        htmlFor={inputId}
+        aria-busy={busy}
+        className={`cursor-pointer peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary ${busy ? 'opacity-60' : ''} ${className}`}>
         {busy ? 'Preparando la foto…' : children}
       </label>
       {error && (
@@ -75,8 +80,13 @@ export function PhotoPicker({ onPick, children, className = '' }: { onPick: (blo
  */
 export function PhotoViewer({ id, alt, onClose, actions }: { id: string; alt: string; onClose: () => void; actions?: ReactNode }) {
   const close = useRef<HTMLButtonElement>(null)
+  // Al abrir, el foco pasa al botón de cerrar; al cerrar, regresa a la miniatura que abrió el visor.
   useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     close.current?.focus()
+    return () => opener?.focus()
+  }, [])
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
