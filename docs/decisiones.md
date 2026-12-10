@@ -400,3 +400,50 @@ La prueba `contextLoads` que trae Initializr arranca toda la app y necesita una 
 ¿Qué diferencia hay entre `@WebMvcTest` y `@SpringBootTest`?
 
 `@WebMvcTest` arranca solo la capa web: controladores, filtros y la conversión a JSON. Es rápida y no necesita base de datos; los servicios se reemplazan con `@MockitoBean`. `@SpringBootTest` arranca la aplicación completa con todos sus beans, así que prueba que todo encaje, pero es más lenta y necesita todo lo que la app usa, como la base de datos.
+
+## 14. Tablas de pedidos: una tabla para los tres tipos de producto
+
+9 de diciembre de 2026, Fase 8.
+
+### Decisión
+
+Las primeras tablas son `shops`, `users`, `orders`, `order_items`, `cake_tiers`, `order_extras` y `payments`. Las crean dos migraciones de Flyway (`V1` y `V2`) y Hibernate solo valida que las entidades coincidan con ellas.
+
+Los tres tipos de producto (pastel, cupcakes e individuales) viven en una sola tabla, `order_items`, con una columna `kind`. En Java son clases que heredan de `OrderItem` con la estrategia `SINGLE_TABLE`. Una regla `CHECK` obliga a que cada tipo llene sus columnas y deje vacías las del otro. Los pisos de un pastel van en `cake_tiers`.
+
+El cliente va dentro de `orders` (un `@Embeddable` en Java), igual que la forma de entrega.
+
+`shops` y las tablas que se consultan solas (`users` y `orders`) llevan `shop_id`. Las tablas hijas no lo llevan, porque pertenecen a un pedido y el pedido ya dice de qué pastelería es. Todas las búsquedas del repositorio de pedidos piden el `shopId`.
+
+Otras reglas del esquema:
+
+- Ids `UUID`, generados por Hibernate.
+- Dinero en `NUMERIC(10,2)`, que en Java es `BigDecimal`.
+- Fechas en `TIMESTAMPTZ`, que en Java es `Instant`. La zona horaria de cada pastelería se guarda en `shops`.
+- Enums como texto con `CHECK`, que en Java es `@Enumerated(STRING)`.
+- Extras con el nombre copiado.
+- Una columna `version` para el bloqueo optimista.
+
+### Por qué
+
+Con una sola tabla, "cuántos pasteles de chocolate hay esta semana" es una consulta normal de SQL, y PostgreSQL revisa cada fila con la regla `CHECK`. Las pruebas confirman que la base rechaza un pastel sin personas aunque Java lo deje pasar.
+
+El cliente dentro del pedido refleja cómo trabaja hoy la app: no hay una lista de clientes, cada pedido trae nombre y teléfono.
+
+El bloqueo optimista evita que una persona pise sin darse cuenta los cambios de otra. Es el caso común en una pastelería: dos personas abren el mismo pedido en sus teléfonos.
+
+### Otras opciones
+
+Guardar los productos como JSON en una columna `JSONB`. Es más rápido de escribir, pero los datos quedan escondidos en un texto: PostgreSQL no puede revisar sus reglas y consultarlos es más difícil.
+
+Una tabla por tipo de producto (`JOINED` o `TABLE_PER_CLASS` en JPA). Evita las columnas vacías, pero cada lectura necesita uniones o consultas extra, y con solo tres tipos parecidos no vale la pena.
+
+Una tabla `customers`. Permitiría ver el historial de cada cliente; queda como mejora para después.
+
+`ENUM` de PostgreSQL en lugar de texto con `CHECK`. Ocupa menos, pero agregar o quitar valores necesita sentencias especiales y Hibernate los maneja peor.
+
+### Pregunta de entrevista
+
+¿Qué es el bloqueo optimista y cuándo usarías el pesimista?
+
+El optimista asume que los choques son raros. Cada fila tiene una versión; al guardar, la actualización incluye `WHERE version = ?`, y si otra persona guardó antes no se actualiza nada y la app recibe un error para avisar. No bloquea a nadie mientras se edita. El pesimista bloquea la fila al leerla (`SELECT ... FOR UPDATE`) hasta que termina la transacción. Conviene cuando los choques son frecuentes y caros, como descontar inventario o apartar un asiento, y siempre con transacciones cortas.
