@@ -13,6 +13,7 @@ import com.pedidosautomaticos.api.mapper.ApiEnums;
 import com.pedidosautomaticos.api.mapper.OrderMapper;
 import com.pedidosautomaticos.api.model.DecorationLevel;
 import com.pedidosautomaticos.api.model.Order;
+import com.pedidosautomaticos.api.model.OrderRequest;
 import com.pedidosautomaticos.api.model.OrderStatus;
 import com.pedidosautomaticos.api.model.Payment;
 import com.pedidosautomaticos.api.model.User;
@@ -47,9 +48,10 @@ public class OrderService {
     private final UserRepository users;
     private final CurrentUserProvider currentUser;
     private final OrderMapper mapper;
+    private final RequestService requests;
 
     /**
-     * Inyección por constructor: Spring ve que la clase necesita estas cinco piezas, las busca
+     * Inyección por constructor: Spring ve que la clase necesita estas seis piezas, las busca
      * entre sus beans y las pasa al crearla. Con un solo constructor no hace falta @Autowired.
      */
     public OrderService(
@@ -57,12 +59,14 @@ public class OrderService {
             ShopRepository shops,
             UserRepository users,
             CurrentUserProvider currentUser,
-            OrderMapper mapper) {
+            OrderMapper mapper,
+            RequestService requests) {
         this.orders = orders;
         this.shops = shops;
         this.users = users;
         this.currentUser = currentUser;
         this.mapper = mapper;
+        this.requests = requests;
     }
 
     /** readOnly: Hibernate no revisa si hubo cambios al terminar, y PostgreSQL puede optimizar la lectura. */
@@ -84,6 +88,11 @@ public class OrderService {
         return mapper.toResponse(load(id));
     }
 
+    /**
+     * Crea un pedido. Con requestId, además acepta esa solicitud del link público. Las dos cosas
+     * pasan en la misma transacción: o se guardan las dos, o ninguna. No puede quedar un pedido
+     * creado con su solicitud todavía "nueva" en la bandeja.
+     */
     public OrderResponse create(CreateOrderRequest request) {
         BigDecimal deposit = request.deposit() == null ? BigDecimal.ZERO : request.deposit();
         if (deposit.compareTo(request.totalPrice()) > 0) {
@@ -92,6 +101,8 @@ public class OrderService {
         }
 
         CurrentUser me = currentUser.get();
+        // Se revisa antes de crear nada: si la solicitud ya se revisó, responde 409.
+        OrderRequest fromRequest = request.requestId() == null ? null : requests.loadForReview(request.requestId(), me.shopId());
         // getReferenceById no consulta la base: crea un proxy con el id, suficiente para la llave foránea.
         User author = users.getReferenceById(me.userId());
         Order order = new Order(
@@ -108,6 +119,12 @@ public class OrderService {
         if (deposit.signum() > 0) {
             order.addPayment(new Payment(deposit, Instant.now(), author));
         }
+        if (fromRequest != null) {
+            // save le pone su id al pedido; la solicitud necesita ese id para apuntar a él.
+            fromRequest.accept(orders.save(order), author, Instant.now());
+        }
+        // El flush escribe el pedido y la solicitud. Si otra persona aceptó la misma solicitud
+        // al mismo tiempo, @Version lo detecta aquí y nada de esto se guarda.
         return saveAndMap(order);
     }
 

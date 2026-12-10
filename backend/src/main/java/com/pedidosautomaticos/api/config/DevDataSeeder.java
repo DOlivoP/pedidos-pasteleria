@@ -1,5 +1,13 @@
 package com.pedidosautomaticos.api.config;
 
+import com.pedidosautomaticos.api.dto.order.CakeDto;
+import com.pedidosautomaticos.api.dto.order.CupcakeDto;
+import com.pedidosautomaticos.api.dto.order.HomeDeliveryDto;
+import com.pedidosautomaticos.api.dto.order.PickupDto;
+import com.pedidosautomaticos.api.dto.order.TierDto;
+import com.pedidosautomaticos.api.dto.request.RequestContent;
+import com.pedidosautomaticos.api.mapper.ApiEnums;
+import com.pedidosautomaticos.api.mapper.RequestMapper;
 import com.pedidosautomaticos.api.model.CakeItem;
 import com.pedidosautomaticos.api.model.CakeShape;
 import com.pedidosautomaticos.api.model.CakeTier;
@@ -11,18 +19,23 @@ import com.pedidosautomaticos.api.model.Delivery;
 import com.pedidosautomaticos.api.model.IndividualItem;
 import com.pedidosautomaticos.api.model.Order;
 import com.pedidosautomaticos.api.model.OrderItem;
+import com.pedidosautomaticos.api.model.OrderRequest;
 import com.pedidosautomaticos.api.model.OrderStatus;
 import com.pedidosautomaticos.api.model.Payment;
+import com.pedidosautomaticos.api.model.PriceList;
 import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.model.User;
 import com.pedidosautomaticos.api.repository.OrderRepository;
+import com.pedidosautomaticos.api.repository.OrderRequestRepository;
 import com.pedidosautomaticos.api.repository.ShopRepository;
 import com.pedidosautomaticos.api.repository.UserRepository;
+import com.pedidosautomaticos.api.service.QuoteCalculator;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,7 +52,7 @@ import org.springframework.transaction.annotation.Transactional;
  * ./mvnw spring-boot:run. En las pruebas y en producción no existe.
  *
  * ApplicationRunner: Spring llama a run() una vez, cuando la aplicación terminó de arrancar.
- * Si ya hay una pastelería no hace nada, así que se puede reiniciar la API sin duplicar datos.
+ * Solo crea lo que falta, así que se puede reiniciar la API sin duplicar datos.
  */
 @Component
 @Profile("dev")
@@ -51,22 +64,35 @@ public class DevDataSeeder implements ApplicationRunner {
     private final ShopRepository shops;
     private final UserRepository users;
     private final OrderRepository orders;
+    private final OrderRequestRepository requests;
+    private final RequestMapper requestMapper;
 
     public DevDataSeeder(
             ShopRepository shops,
             UserRepository users,
-            OrderRepository orders) {
+            OrderRepository orders,
+            OrderRequestRepository requests,
+            RequestMapper requestMapper) {
         this.shops = shops;
         this.users = users;
         this.orders = orders;
+        this.requests = requests;
+        this.requestMapper = requestMapper;
     }
 
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        if (shops.count() > 0) {
-            return;
+        if (shops.count() == 0) {
+            seedShop();
         }
+        // Las solicitudes llegaron en la Fase 11, cuando la base de desarrollo ya tenía pedidos.
+        if (requests.count() == 0) {
+            shops.findBySlug("muestra").ifPresent(this::seedRequests);
+        }
+    }
+
+    private void seedShop() {
         Shop shop = shops.save(new Shop("Pastelería de muestra", "muestra", ZONE));
         User ana = users.save(new User(shop, "Ana", "ana@ejemplo.com", null));
         User luis = users.save(new User(shop, "Luis", null, "5512345678"));
@@ -113,6 +139,38 @@ public class DevDataSeeder implements ApplicationRunner {
 
         orders.saveAll(sample);
         log.info("Datos de ejemplo creados: 1 pastelería, 2 personas y {} pedidos.", sample.size());
+    }
+
+    /** Tres solicitudes nuevas, como si las hubieran mandado clientes desde el link. */
+    private void seedRequests(Shop shop) {
+        PriceList prices = PriceList.defaults(shop.getId());
+        Instant now = Instant.now();
+        List<OrderRequest> sample = List.of(
+                request(shop, prices, now.minus(1, ChronoUnit.HOURS), 3, "17:00", "Valeria Fuentes", "55 2345 6789",
+                        new RequestContent(List.of(new CakeDto(30, "round", List.of(new TierDto("Red velvet", "Queso crema")))),
+                                "medium", List.of("Topper", "Velas"),
+                                "Para los 30 de mi hermana, en tonos lila. El topper que diga \"Fer 30\".", new PickupDto())),
+                request(shop, prices, now.minus(5, ChronoUnit.HOURS), 2, "09:00", "Ernesto Galindo", "55 8765 4321",
+                        new RequestContent(List.of(new CupcakeDto(24, "Chocolate", "Nutella")), "simple", List.of(),
+                                "Para una junta en la oficina, sin letreros.",
+                                new HomeDeliveryDto("Col. Industrial, calle Fresno #210"))),
+                request(shop, prices, now.minus(26, ChronoUnit.HOURS), 10, "13:00", "Silvia Robles", "55 3456 7812",
+                        new RequestContent(List.of(new CakeDto(60, "round", List.of(
+                                        new TierDto("Tres leches", "Durazno"), new TierDto("Vainilla", "Fresa")))),
+                                "elaborate", List.of("Flores naturales"),
+                                "Boda civil, blanco con flores naturales en cascada.", new PickupDto())));
+        requests.saveAll(sample);
+        log.info("Solicitudes de ejemplo creadas: {}.", sample.size());
+    }
+
+    private OrderRequest request(
+            Shop shop, PriceList prices, Instant createdAt, int daysFromToday, String time, String name, String phone,
+            RequestContent content) {
+        Instant deliveryAt = LocalDate.now(ZONE).plusDays(daysFromToday).atTime(LocalTime.parse(time)).atZone(ZONE).toInstant();
+        BigDecimal estimate = QuoteCalculator.quote(
+                content.items(), ApiEnums.fromApi(DecorationLevel.class, content.decoration(), "la decoración"), content.extras(),
+                content.delivery() instanceof HomeDeliveryDto, prices).total();
+        return new OrderRequest(shop, name, phone, deliveryAt, estimate, requestMapper.writeContent(content), createdAt);
     }
 
     private static Order order(

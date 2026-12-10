@@ -12,8 +12,14 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
-/** El cuerpo de POST /api/orders: el formulario más el anticipo, si dejaron uno. */
+/**
+ * El cuerpo de POST /api/orders: el formulario más el anticipo, si dejaron uno.
+ *
+ * @param requestId si el pedido sale de una solicitud del link público, su id. La API acepta la
+ *     solicitud en la misma transacción en que crea el pedido.
+ */
 public record CreateOrderRequest(
         @Valid @NotNull(message = "Faltan los datos del cliente.")
         CustomerDto customer,
@@ -46,5 +52,7 @@ public record CreateOrderRequest(
 
         @PositiveOrZero(message = "El anticipo no puede ser negativo.")
         @Digits(integer = 8, fraction = 2, message = "Revisa el anticipo.")
-        BigDecimal deposit) implements OrderFields {
+        BigDecimal deposit,
+
+        UUID requestId) implements OrderFields {
 }

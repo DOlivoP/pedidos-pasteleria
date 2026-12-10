@@ -3,6 +3,7 @@ package com.pedidosautomaticos.api.config;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.pedidosautomaticos.api.security.AuthProperties;
 import com.pedidosautomaticos.api.security.ProblemAuthenticationEntryPoint;
+import com.pedidosautomaticos.api.security.RateLimitProperties;
 import java.time.Clock;
 import java.util.Base64;
 import javax.crypto.SecretKey;
@@ -31,12 +32,14 @@ import org.springframework.security.web.SecurityFilterChain;
  * en el header Authorization, y qué responder cuando falta.
  */
 @Configuration
-@EnableConfigurationProperties(AuthProperties.class)
+@EnableConfigurationProperties({AuthProperties.class, RateLimitProperties.class})
 public class SecurityConfig {
 
     /** Rutas que se usan sin sesión: entrar, crear cuenta, la salud de la API y Swagger. */
     private static final String[] PUBLIC_PATHS = {
         "/api/auth/signup", "/api/auth/code", "/api/auth/verify",
+        // El link para clientes: la pastelería y su formulario.
+        "/api/public/**",
         "/api/health",
         "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**",
         // Spring reenvía aquí algunos errores; sin abrirla, un error se volvería un 401.

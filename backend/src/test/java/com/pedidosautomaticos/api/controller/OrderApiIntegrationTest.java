@@ -16,6 +16,7 @@ import com.pedidosautomaticos.api.model.Order;
 import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.model.User;
 import com.pedidosautomaticos.api.repository.OrderRepository;
+import com.pedidosautomaticos.api.repository.OrderRequestRepository;
 import com.pedidosautomaticos.api.repository.ShopRepository;
 import com.pedidosautomaticos.api.repository.UserRepository;
 import com.pedidosautomaticos.api.security.TokenService;
@@ -73,6 +74,9 @@ class OrderApiIntegrationTest {
     @Autowired
     private OrderRepository orders;
 
+    @Autowired
+    private OrderRequestRepository requests;
+
     private Order otherShopsOrder;
 
     /**
@@ -81,6 +85,7 @@ class OrderApiIntegrationTest {
      */
     @BeforeEach
     void resetDatabase() {
+        requests.deleteAll();
         orders.deleteAll();
         users.deleteAll();
         shops.deleteAll();

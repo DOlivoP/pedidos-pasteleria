@@ -1,5 +1,6 @@
 package com.pedidosautomaticos.api.exception;
 
+import com.pedidosautomaticos.api.model.OrderRequest;
 import com.pedidosautomaticos.api.service.OrderService;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -56,10 +57,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(HttpStatus.CONFLICT, "Conflicto", e.getMessage());
     }
 
-    /** Dos personas guardaron el mismo pedido casi al mismo tiempo, y Hibernate lo detectó con @Version. */
+    /**
+     * Dos personas guardaron lo mismo casi al mismo tiempo, y Hibernate lo detectó con @Version.
+     * La excepción dice qué entidad chocó: un pedido o una solicitud.
+     */
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
     ProblemDetail staleData(ObjectOptimisticLockingFailureException e) {
-        return problem(HttpStatus.CONFLICT, "Conflicto", OrderService.STALE_MESSAGE);
+        boolean request = OrderRequest.class.getName().equals(e.getPersistentClassName());
+        return problem(HttpStatus.CONFLICT, "Conflicto", request ? "Esta solicitud ya se revisó." : OrderService.STALE_MESSAGE);
     }
 
     @ExceptionHandler(UnauthorizedException.class)
