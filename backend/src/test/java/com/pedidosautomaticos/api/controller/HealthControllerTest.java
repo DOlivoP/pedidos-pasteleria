@@ -1,0 +1,48 @@
+package com.pedidosautomaticos.api.controller;
+
+import static org.mockito.BDDMockito.given;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.pedidosautomaticos.api.service.HealthService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+/**
+ * @WebMvcTest arranca solo la parte web de Spring (este controlador y la conversión a JSON),
+ * sin base de datos. El servicio se reemplaza por uno falso con @MockitoBean, así la prueba
+ * decide qué responde y revisa solo lo que hace el controlador.
+ */
+@WebMvcTest(HealthController.class)
+class HealthControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private HealthService healthService;
+
+    @Test
+    void respondeOkCuandoLaBaseContesta() throws Exception {
+        given(healthService.isDatabaseUp()).willReturn(true);
+
+        mockMvc.perform(get("/api/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ok"))
+                .andExpect(jsonPath("$.database").value("ok"));
+    }
+
+    @Test
+    void responde503CuandoLaBaseNoContesta() throws Exception {
+        given(healthService.isDatabaseUp()).willReturn(false);
+
+        mockMvc.perform(get("/api/health"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.status").value("error"))
+                .andExpect(jsonPath("$.database").value("sin conexión"));
+    }
+}

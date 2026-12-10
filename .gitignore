@@ -26,3 +26,9 @@ dist-ssr
 
 # Instrucciones locales para Claude Code; no se suben al repositorio
 CLAUDE.md
+
+# Secretos locales (contraseñas de la base, llave del JWT)
+.env
+
+# Compilación de Java
+target/

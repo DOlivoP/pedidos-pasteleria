@@ -1,0 +1,23 @@
+# Servicios para desarrollo. Arráncalos con: docker compose up -d
+# Los valores salen del archivo .env (copia .env.example y cambia la contraseña).
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    # Solo se puede conectar desde esta computadora, no desde la red.
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    # Los datos se guardan en un volumen, así no se pierden al apagar el contenedor.
+    volumes:
+      - pedidos-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pedidos-db:

@@ -2,26 +2,34 @@
 
 App web para que una pastelería lleve sus pedidos desde el celular: qué lleva cada pastel, cuándo se entrega y cuánto falta por cobrar.
 
-Por ahora solo existe la interfaz. Los datos son de ejemplo y se guardan en el navegador. La siguiente etapa es una API en Java con Spring Boot y PostgreSQL.
+La interfaz está completa y por ahora usa datos de ejemplo guardados en el navegador. La API en Java con Spring Boot y PostgreSQL está en construcción en `backend/`.
 
-## Cómo correrla
+## Estructura
+
+| Carpeta | Qué hay |
+|---|---|
+| `frontend/` | La app de React |
+| `backend/` | La API en Spring Boot |
+| `docs/` | Decisiones, guías de aprendizaje, exámenes y el mapa de la API pendiente |
+| `docker-compose.yml` | PostgreSQL para desarrollo |
+
+## Frontend
 
 Necesitas Node.js 22 o más reciente.
 
 ```bash
+cd frontend
 npm install
 npm run dev
 ```
 
-La app abre en http://localhost:5173. Para entrar, escribe `ana@ejemplo.com` o `55 1234 5678`, o crea una cuenta. Como todavía no hay backend, no se manda ningún correo ni SMS: la app muestra el código en pantalla.
+La app abre en http://localhost:5173. Para entrar, escribe `ana@ejemplo.com` o `55 1234 5678`, o crea una cuenta. Como todavía no está conectada al backend, no se manda ningún correo ni SMS: la app muestra el código en pantalla.
 
 El formulario para clientes está en http://localhost:5173/#/p/mi-pasteleria y no pide sesión. Lo que mandes ahí aparece en la pestaña Solicitudes de la app. Si agregas modelos en Ajustes → Catálogo, el formulario abre primero con sus fotos.
 
 Las fotos se reducen en el navegador y se guardan en IndexedDB, en la base `pedidos-fotos`. Para empezar de cero, bórrala junto con el `localStorage` desde las herramientas del navegador.
 
-## Comandos
-
-| Comando | Qué hace |
+| Comando (en `frontend/`) | Qué hace |
 |---|---|
 | `npm run dev` | Servidor de desarrollo |
 | `npm test` | Pruebas de la capa de servicios (Vitest) |
@@ -29,14 +37,42 @@ Las fotos se reducen en el navegador y se guardan en IndexedDB, en la base `pedi
 | `npm run build` | Revisa los tipos y genera la versión final en `dist/` |
 | `npm run iconos` | Genera los íconos de la app a partir de `public/logo-app.svg` |
 
-## Cómo está organizada
+## Backend
 
-- `src/screens/`: las pantallas (hoy, calendario, detalle, formulario, búsqueda, entrada, ajustes, lista de precios, catálogo, solicitudes y el formulario público para clientes).
-- `src/services/`: todo el acceso a datos. Las pantallas nunca leen datos directo; cuando llegue la API, solo cambia esta carpeta.
-- `src/types/`: los tipos, pensados con la misma forma que tendrán los DTOs de la API.
-- `src/config/brand.ts`: nombre, logo y colores de la pastelería.
-- `docs/decisiones.md`: las decisiones del proyecto y por qué se tomaron.
+Necesitas Java 21 y Docker Desktop. Maven no hace falta: el proyecto trae `mvnw`, que lo descarga la primera vez.
+
+1. Copia `.env.example` como `.env` en la raíz y cambia la contraseña.
+2. Levanta PostgreSQL:
+
+   ```bash
+   docker compose up -d
+   ```
+
+3. Arranca la API:
+
+   ```bash
+   cd backend
+   ./mvnw spring-boot:run
+   ```
+
+La API escucha en http://localhost:8080. Para revisar que esté viva y que alcance la base: http://localhost:8080/api/health.
+
+| Comando (en `backend/`) | Qué hace |
+|---|---|
+| `./mvnw spring-boot:run` | Arranca la API |
+| `./mvnw test` | Corre las pruebas |
+| `./mvnw package` | Genera el jar en `target/` |
+
+En Windows con PowerShell, usa `.\mvnw` en lugar de `./mvnw`.
+
+## Documentación
+
+- `docs/decisiones.md`: las decisiones del proyecto, por qué se tomaron y qué otras opciones había.
+- `docs/api-pendiente.md`: los endpoints que necesita la app y lo que falta construir.
+- `docs/aprendizaje/`: cómo funciona cada pieza del backend por dentro.
 
 ## Stack
 
-React 19, TypeScript, Vite, Tailwind CSS y PWA. Pruebas con Vitest.
+Frontend: React 19, TypeScript, Vite, Tailwind CSS y PWA, con pruebas en Vitest.
+
+Backend: Java 21, Spring Boot 4.2, Spring Data JPA, Flyway y PostgreSQL 18, con pruebas en JUnit 5, Mockito y MockMvc.
