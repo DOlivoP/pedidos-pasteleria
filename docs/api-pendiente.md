@@ -1,0 +1,133 @@
+# La API que falta construir
+
+Este documento junta los 29 comentarios `// TODO backend` del frontend. Sirve como punto de partida para la etapa de Spring Boot: dice qué endpoints necesita la app, quién puede llamarlos y qué hace hoy el modo muestra en su lugar.
+
+Cada función de `src/services/` corresponde a un endpoint. Cuando la API exista, esas funciones cambian `localStorage` por `fetch` y las pantallas no se tocan.
+
+## Convenciones
+
+- Todo vive bajo `/api`. Lo que usan los clientes sin cuenta vive bajo `/api/public`.
+- El JSON usa los DTOs de `src/services/dto.ts`. Las fechas van como texto ISO 8601 (`2026-12-12T15:00:00-06:00`) y el dinero en pesos enteros. En Java el dinero será `BigDecimal`.
+- Los errores regresan `{ code, message }`. El `code` es uno de los que ya entiende `ServiceError`:
+
+| `code` | HTTP | Cuándo |
+|---|---|---|
+| `invalid` | 400 | Falta un dato o no cumple una regla |
+| `unauthorized` | 401 | No hay sesión o el token venció |
+| `not-found` | 404 | El pedido, modelo o pastelería no existe |
+| `conflict` | 409 | La solicitud ya se revisó, o la cuenta ya existe |
+| `unknown` | 500 | Cualquier otra cosa |
+
+- Con sesión quiere decir que la petición lleva `Authorization: Bearer <JWT>`.
+
+## Endpoints
+
+### Inicio de sesión (`authService.ts`)
+
+| Método y ruta | Sesión | Qué hace |
+|---|---|---|
+| `POST /api/auth/signup` `{ name, contact }` | No | Crea la cuenta y manda el código. 409 si ya existe |
+| `POST /api/auth/code` `{ contact }` | No | Manda un código para entrar. 404 si no hay cuenta |
+| `POST /api/auth/verify` `{ contact, code }` | No | Regresa `{ token, user }` |
+| `GET /api/auth/me` | Sí | Regresa el usuario, o 401 si el token venció |
+
+El servidor guarda solo el hash del código, lo vence a los 10 minutos, limita los intentos y nunca lo regresa en la respuesta. Hoy `demoCode` lo muestra en pantalla y `LoginScreen` tiene dos avisos de "modo muestra" que se quitan.
+
+### Pedidos (`ordersService.ts`)
+
+| Método y ruta | Qué hace |
+|---|---|
+| `GET /api/orders?from=&to=` | Los pedidos de un rango de fechas, para no traer todo el historial |
+| `GET /api/orders/{id}` | Un pedido |
+| `POST /api/orders` | Crea un pedido. Con `requestId`, también acepta la solicitud |
+| `PUT /api/orders/{id}` | Cambia los datos del pedido |
+| `PATCH /api/orders/{id}/status` `{ status }` | Entregado, cancelado o pendiente |
+| `POST /api/orders/{id}/payments` `{ amount }` | Registra un pago. 400 si es más de lo que falta |
+| `POST /api/orders/{id}/photos` | Sube una foto (multipart, con `kind`) |
+| `DELETE /api/orders/{id}/photos/{photoId}` | Quita la foto y borra el archivo |
+
+Todos piden sesión. `POST /api/orders` con `requestId` es un solo método `@Transactional`: crea el pedido, copia las fotos y marca la solicitud como aceptada. Si la solicitud ya se revisó, responde 409.
+
+### Lista de precios (`pricesService.ts`)
+
+| Método y ruta | Qué hace |
+|---|---|
+| `GET /api/price-list` | La lista |
+| `PUT /api/price-list` | La reemplaza completa |
+
+Cuando haya roles, solo la dueña puede usar el `PUT`. La pantalla `PricesScreen` también tiene que esconder el botón de guardar para los demás.
+
+### Catálogo (`catalogService.ts`)
+
+| Método y ruta | Qué hace |
+|---|---|
+| `GET /api/catalog` | Todos los modelos, visibles y ocultos |
+| `POST /api/catalog` | Crea un modelo |
+| `PUT /api/catalog/{id}` | Lo cambia. Si cambió la foto, borra la anterior |
+| `DELETE /api/catalog/{id}` | Lo borra con su foto |
+| `POST /api/catalog/{id}/move` `{ direction }` | Lo sube o baja un lugar |
+
+Todos piden sesión. La tabla necesita una columna `position` para el orden.
+
+### Fotos (`photosService.ts`)
+
+| Método y ruta | Sesión | Qué hace |
+|---|---|---|
+| `POST /api/photos` | Sí | Sube una foto y regresa su id |
+| `GET /api/photos/{id}` | Depende | Regresa la imagen o una URL firmada |
+| `DELETE /api/photos/{id}` | Sí | Borra el archivo |
+
+Los archivos van a un almacenamiento de objetos (MinIO en desarrollo, R2 o S3 después) y la tabla guarda la ruta. El servidor revisa el tipo y el tamaño aunque el navegador ya haya reducido la foto.
+
+`GET /api/photos/{id}` necesita una regla: las fotos de modelos visibles son públicas porque las ve el cliente en el link. Las de pedidos y solicitudes piden sesión. Hoy `getPhotoUrl` no revisa nada.
+
+### Link para clientes (`requestsService.ts`, `photosService.ts`)
+
+| Método y ruta | Sesión | Qué hace |
+|---|---|---|
+| `GET /api/public/shops/{slug}` | No | Nombre, lista de precios y modelos visibles |
+| `POST /api/public/shops/{slug}/requests` | No | Crea la solicitud. Recalcula el precio y pone el nombre del modelo |
+| `POST /api/public/shops/{slug}/photos` | No | La foto de referencia del cliente |
+| `GET /api/requests` | Sí | La bandeja |
+| `POST /api/requests/{id}/reject` | Sí | Rechaza la solicitud |
+
+Los endpoints públicos necesitan un límite por IP y por teléfono (por ejemplo, con Bucket4j). Aceptar no tiene endpoint propio: es `POST /api/orders` con `requestId`.
+
+## Lo que el servidor hace y el modo muestra no
+
+**Varias pastelerías.** Hoy hay una sola, en `brand.ts`. En la API cada tabla lleva `shop_id`, cada consulta filtra por la pastelería del token y el `slug` es único. El logo, el color y el nombre se guardan por pastelería; al elegir el color hay que validar el contraste AA (`brand.ts`).
+
+**Roles.** Por ahora todos los usuarios pueden todo. La primera regla es que solo la dueña cambia precios.
+
+**Fotos huérfanas.** Quedan fotos sin dueño en tres casos: el cliente sube su foto y la solicitud falla, se rechaza una solicitud con foto, o se sube una foto a un pedido que ya no existe. Un proceso con `@Scheduled` puede borrar cada noche las que nadie usa desde hace un día.
+
+**Solicitudes nuevas en vivo.** `RequestsProvider` vuelve a pedir la bandeja cuando la app regresa al frente. Con el servidor se puede preguntar cada minuto o usar Server-Sent Events.
+
+**Mensajes de WhatsApp.** Hoy la persona los manda desde su teléfono con un link `wa.me`. Mandarlos automáticos requiere la API de WhatsApp Business, que cobra por mensaje, así que queda fuera mientras el proyecto sea de gasto cero.
+
+**Link con dominio propio.** El link es `#/p/<slug>` sobre la dirección de la app. Con un dominio quedaría como `pedidos.app/mi-pasteleria` (`SettingsScreen.tsx`).
+
+## Dónde está cada comentario
+
+| Archivo | Comentarios | Tema |
+|---|---|---|
+| `services/ordersService.ts` | 8 | Endpoints de pedidos y fotos del pedido |
+| `services/authService.ts` | 3 | Código por correo o SMS, JWT, sesión vencida |
+| `config/brand.ts` | 3 | Logo, contraste del color, slug único |
+| `services/photosService.ts` | 2 | Endpoints de fotos, límite por IP |
+| `services/pricesService.ts` | 2 | Endpoints de precios, permiso para cambiarlos |
+| `services/requestsService.ts` | 2 | Endpoints públicos y bandeja |
+| `screens/LoginScreen.tsx` | 2 | Avisos de modo muestra |
+| `services/catalogService.ts` | 1 | Endpoints del catálogo |
+| `screens/PricesScreen.tsx` | 1 | Solo la dueña guarda |
+| `screens/PublicOrderScreen.tsx` | 1 | Foto huérfana si falla la solicitud |
+| `screens/SettingsScreen.tsx` | 1 | Dominio propio |
+| `store/RequestsProvider.tsx` | 1 | Solicitudes nuevas en vivo |
+| `types/user.ts` | 1 | El servidor nunca regresa el código |
+| `utils/requestMessages.ts` | 1 | WhatsApp automático (con costo) |
+
+Para volver a contarlos:
+
+```bash
+grep -rn "TODO backend" src
+```
