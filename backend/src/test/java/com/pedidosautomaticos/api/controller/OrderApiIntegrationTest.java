@@ -18,6 +18,7 @@ import com.pedidosautomaticos.api.model.User;
 import com.pedidosautomaticos.api.repository.OrderRepository;
 import com.pedidosautomaticos.api.repository.ShopRepository;
 import com.pedidosautomaticos.api.repository.UserRepository;
+import com.pedidosautomaticos.api.security.TokenService;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -25,10 +26,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 
 /**
  * De punta a punta: la aplicación completa contra PostgreSQL en Docker. Pasa por el
@@ -36,7 +40,6 @@ import org.springframework.test.web.servlet.MockMvc;
  * base, igual que una petición real de la app.
  */
 @SpringBootTest
-@AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class OrderApiIntegrationTest {
 
@@ -53,6 +56,12 @@ class OrderApiIntegrationTest {
             """;
 
     @Autowired
+    private WebApplicationContext context;
+
+    @Autowired
+    private TokenService tokens;
+
+    // Se arma en cada prueba, ya con el token de Ana en todas las peticiones.
     private MockMvc mockMvc;
 
     @Autowired
@@ -77,8 +86,12 @@ class OrderApiIntegrationTest {
         shops.deleteAll();
 
         Shop mine = shops.save(new Shop("Mi pastelería", "mia", ZoneId.of("America/Mexico_City")));
-        // La persona que DemoCurrentUserProvider usa para todas las peticiones.
-        users.save(new User(mine, "Ana", "ana@ejemplo.com", null));
+        User ana = users.save(new User(mine, "Ana", "ana@ejemplo.com", null));
+        // Igual que la app: cada petición lleva el JWT de quien entró, aquí el de Ana.
+        mockMvc = MockMvcBuilders.webAppContextSetup(context)
+                .apply(SecurityMockMvcConfigurers.springSecurity())
+                .defaultRequest(get("/").header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.issue(ana)))
+                .build();
 
         Shop other = shops.save(new Shop("Otra pastelería", "otra", ZoneId.of("America/Mexico_City")));
         User bruno = users.save(new User(other, "Bruno", null, "5511112222"));

@@ -26,7 +26,6 @@ import java.time.ZoneId;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
@@ -52,17 +51,14 @@ public class DevDataSeeder implements ApplicationRunner {
     private final ShopRepository shops;
     private final UserRepository users;
     private final OrderRepository orders;
-    private final String demoEmail;
 
     public DevDataSeeder(
             ShopRepository shops,
             UserRepository users,
-            OrderRepository orders,
-            @Value("${pedidos.demo-user-email}") String demoEmail) {
+            OrderRepository orders) {
         this.shops = shops;
         this.users = users;
         this.orders = orders;
-        this.demoEmail = demoEmail;
     }
 
     @Override
@@ -72,7 +68,7 @@ public class DevDataSeeder implements ApplicationRunner {
             return;
         }
         Shop shop = shops.save(new Shop("Pastelería de muestra", "muestra", ZONE));
-        User ana = users.save(new User(shop, "Ana", demoEmail, null));
+        User ana = users.save(new User(shop, "Ana", "ana@ejemplo.com", null));
         User luis = users.save(new User(shop, "Luis", null, "5512345678"));
 
         // Las fechas se cuentan desde hoy, así la agenda siempre tiene pedidos cerca.

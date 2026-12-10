@@ -7,6 +7,7 @@ import com.pedidosautomaticos.api.dto.order.StatusChangeRequest;
 import com.pedidosautomaticos.api.dto.order.UpdateOrderRequest;
 import com.pedidosautomaticos.api.service.OrderService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -34,6 +35,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/orders")
 @Tag(name = "Pedidos")
+// Todas estas rutas piden el JWT. En Swagger se marcan con un candado.
+@SecurityRequirement(name = "bearer")
 public class OrderController {
 
     private final OrderService orders;

@@ -19,6 +19,8 @@ import com.pedidosautomaticos.api.dto.order.TierDto;
 import com.pedidosautomaticos.api.dto.order.UserSummary;
 import com.pedidosautomaticos.api.exception.ConflictException;
 import com.pedidosautomaticos.api.exception.NotFoundException;
+import com.pedidosautomaticos.api.config.SecurityConfig;
+import com.pedidosautomaticos.api.security.ProblemAuthenticationEntryPoint;
 import com.pedidosautomaticos.api.service.OrderService;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -27,7 +29,10 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -36,6 +41,12 @@ import org.springframework.test.web.servlet.MockMvc;
  * Bean Validation detenga los datos malos y que cada error llegue con su código y su mensaje.
  */
 @WebMvcTest(OrderController.class)
+// @WebMvcTest no carga las clases @Configuration propias; sin esta línea usaría la seguridad
+// que Spring Boot trae por defecto, no la de la API.
+@Import({SecurityConfig.class, ProblemAuthenticationEntryPoint.class})
+// Todas las pruebas corren como si ya hubiera una sesión. El servicio es un mock, así que
+// no importa de quién.
+@WithMockUser
 class OrderControllerTest {
 
     private static final String VALID_ORDER = """
@@ -154,5 +165,16 @@ class OrderControllerTest {
         mockMvc.perform(get("/api/orders/abc"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Revisa el valor de id."));
+    }
+
+    @Test
+    @WithAnonymousUser
+    void sinSesionResponde401EnEspanolYNoLlegaAlServicio() throws Exception {
+        mockMvc.perform(get("/api/orders/" + UUID.randomUUID()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("WWW-Authenticate", "Bearer"))
+                .andExpect(jsonPath("$.detail").value("Tu sesión terminó. Entra de nuevo."));
+
+        verifyNoInteractions(orderService);
     }
 }

@@ -13,4 +13,6 @@ public interface ShopRepository extends JpaRepository<Shop, UUID> {
 
     /** Spring lee el nombre del método y arma: SELECT ... FROM shops WHERE slug = ? */
     Optional<Shop> findBySlug(String slug);
+
+    boolean existsBySlug(String slug);
 }

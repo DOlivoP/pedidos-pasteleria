@@ -67,6 +67,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(HttpStatus.UNAUTHORIZED, "Sin sesión", e.getMessage());
     }
 
+    @ExceptionHandler(TooManyRequestsException.class)
+    ProblemDetail tooManyRequests(TooManyRequestsException e) {
+        return problem(HttpStatus.TOO_MANY_REQUESTS, "Demasiadas peticiones", e.getMessage());
+    }
+
     /**
      * Cualquier otro error es un error del servidor. Se guarda completo en el log para
      * investigarlo, pero a la app solo le llega un mensaje general: los detalles internos
