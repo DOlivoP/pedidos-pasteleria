@@ -17,7 +17,8 @@ public record CustomerDto(
         @Size(max = 120, message = "El nombre del cliente es demasiado largo.")
         String name,
 
-        @NotBlank(message = "Falta el teléfono del cliente.")
+        // Puede ir vacío: no siempre se tiene (por ejemplo, alguien que pide en el mostrador).
+        @NotNull(message = "Falta el teléfono del cliente.")
         @Size(max = 20, message = "El teléfono del cliente es demasiado largo.")
         String phone,
 

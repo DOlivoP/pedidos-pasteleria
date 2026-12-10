@@ -107,6 +107,19 @@ class OrderControllerTest {
     }
 
     @Test
+    void aceptaTelefonoSaborYRellenoVacios() throws Exception {
+        given(orderService.create(any())).willReturn(sampleResponse(UUID.randomUUID()));
+        // El formulario de la app deja estos campos vacíos y manda "".
+        String noFilling = VALID_ORDER
+                .replace("\"filling\": \"Fresa\"", "\"filling\": \"\"")
+                .replace("\"flavor\": \"Vainilla\"", "\"flavor\": \"\"")
+                .replace("\"phone\": \"55 1122 3344\"", "\"phone\": \"\"");
+
+        mockMvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(noFilling))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
     void rechazaUnTipoDeProductoQueNoExiste() throws Exception {
         String invalid = VALID_ORDER.replace("\"kind\": \"cake\"", "\"kind\": \"pizza\"");
 

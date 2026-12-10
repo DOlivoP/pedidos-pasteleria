@@ -40,7 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class OrderService {
 
     public static final String STALE_MESSAGE = "Alguien más cambió este pedido. Recárgalo y vuelve a intentarlo.";
-    private static final Duration MAX_RANGE = Duration.ofDays(400);
+    private static final Duration MAX_RANGE = Duration.ofDays(731);
 
     private final OrderRepository orders;
     private final ShopRepository shops;
@@ -72,7 +72,7 @@ public class OrderService {
             throw new InvalidRequestException("La fecha inicial debe ser antes que la final.");
         }
         if (Duration.between(from, to).compareTo(MAX_RANGE) > 0) {
-            throw new InvalidRequestException("Pide como máximo 400 días de pedidos a la vez.");
+            throw new InvalidRequestException("Pide como máximo dos años de pedidos a la vez.");
         }
         return orders.findDeliveriesBetween(currentUser.get().shopId(), from, to).stream()
                 .map(mapper::toResponse)

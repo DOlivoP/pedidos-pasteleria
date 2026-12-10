@@ -2,7 +2,7 @@
 
 App web para que una pastelería lleve sus pedidos desde el celular: qué lleva cada pastel, cuándo se entrega y cuánto falta por cobrar.
 
-La interfaz está completa y por ahora usa datos de ejemplo guardados en el navegador. La API en Java con Spring Boot y PostgreSQL está en construcción en `backend/`.
+La app de React vive en `frontend/` y la API en Java con Spring Boot y PostgreSQL en `backend/`. Los pedidos ya pueden guardarse en la API; el inicio de sesión, las solicitudes, el catálogo y las fotos todavía usan datos de ejemplo guardados en el navegador.
 
 ## Estructura
 
@@ -23,7 +23,9 @@ npm install
 npm run dev
 ```
 
-La app abre en http://localhost:5173. Para entrar, escribe `ana@ejemplo.com` o `55 1234 5678`, o crea una cuenta. Como todavía no está conectada al backend, no se manda ningún correo ni SMS: la app muestra el código en pantalla.
+La app abre en http://localhost:5173. Para entrar, escribe `ana@ejemplo.com` o `55 1234 5678`, o crea una cuenta. El inicio de sesión todavía es de ejemplo: no se manda ningún correo ni SMS y la app muestra el código en pantalla.
+
+Sin más configuración, la app funciona sola, en modo muestra, con pedidos de ejemplo guardados en el navegador. Para usar la API, copia `frontend/.env.example` como `frontend/.env.local` (trae `VITE_API_URL=/api`), arranca el backend y reinicia `npm run dev`. Vite manda las peticiones de `/api` a http://localhost:8080. Las pruebas siempre corren en modo muestra.
 
 El formulario para clientes está en http://localhost:5173/#/p/mi-pasteleria y no pide sesión. Lo que mandes ahí aparece en la pestaña Solicitudes de la app. Si agregas modelos en Ajustes → Catálogo, el formulario abre primero con sus fotos.
 
