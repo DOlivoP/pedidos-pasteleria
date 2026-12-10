@@ -360,3 +360,43 @@ Mandar la foto original y que el servidor la reduzca. Es más confiable en todos
 En Spring, ¿dónde guardarías las fotos y cómo las servirías?
 
 En un almacenamiento de objetos como S3 o Cloudflare R2 (R2 tiene capa gratuita), no en PostgreSQL. La base guarda el id, el tipo y el tamaño. El controlador recibe `MultipartFile`, revisa el tipo y el tamaño con `spring.servlet.multipart.max-file-size`, y sube el archivo. Para mostrarla, el servidor da una URL firmada que vence en unos minutos, así el navegador la baja directo del almacenamiento sin pasar por la API.
+
+## 13. Arranque del backend: Spring Boot 4.2, Docker Compose y un endpoint de salud
+
+9 de diciembre de 2026, Fase 7.
+
+### Decisión
+
+El repositorio se dividió en `frontend/` (la app de React, movida con `git mv` para conservar su historial) y `backend/` (la API). En la raíz quedan `docs/`, `docker-compose.yml` y `.env.example`.
+
+El backend se generó con Spring Initializr: Java 21, Maven Wrapper, Spring Boot 4.2.0 y el paquete `com.pedidosautomaticos.api`. Trae Spring Web, Spring Data JPA, el driver de PostgreSQL, Flyway y Bean Validation.
+
+PostgreSQL 18 corre en Docker Compose, abierto solo para esta computadora (`127.0.0.1`) y con los datos en un volumen. La contraseña vive en `.env`, que Git ignora; Docker Compose y Spring leen el mismo archivo.
+
+El primer endpoint es `GET /api/health`: responde 200 si PostgreSQL contesta a `SELECT 1` y 503 si no. Tiene controlador, servicio y DTO, igual que tendrán los demás.
+
+### Por qué
+
+El plan decía Spring Boot 3, pero Spring Initializr ya no lo ofrece porque su soporte gratuito terminó. Empezar con una versión sin parches de seguridad no tiene sentido en un proyecto nuevo. Spring Boot 4 cambia poco para este proyecto: los paquetes de prueba se separaron por módulo (`spring-boot-starter-webmvc-test`) y usa Jackson 3.
+
+`ddl-auto=validate` hace que Hibernate solo revise que las tablas coincidan con las entidades. Las tablas las crea Flyway con scripts versionados, así cada cambio queda en el historial y se aplica igual en todas las computadoras.
+
+`open-in-view=false` cierra la conexión a la base al terminar el servicio. Si queda abierta hasta escribir la respuesta, un controlador puede disparar consultas sin que nadie lo note.
+
+El endpoint de salud es la pieza más chica que recorre todas las capas: HTTP, controlador, servicio y base de datos. Sirve para comprobar que la configuración funciona antes de escribir tablas.
+
+### Otras opciones
+
+Spring Boot 3.5 escrito a mano en el `pom.xml`. Se puede descargar todavía, pero ya no recibe parches gratuitos.
+
+PostgreSQL instalado directo en Windows. Es más ligero, pero las pruebas de la Fase 8 usan Testcontainers, que necesita Docker, y en las empresas casi siempre se trabaja con Docker Compose.
+
+Spring Boot Actuator para la salud (`/actuator/health`). Es lo que se usa en producción y revisa la base sin escribir código. Lo dejamos para más adelante porque aquí el objetivo era ver las capas por dentro; cuando se agregue, el endpoint propio puede desaparecer.
+
+La prueba `contextLoads` que trae Initializr arranca toda la app y necesita una base de datos. Se quitó por ahora y vuelve en la Fase 8 con Testcontainers.
+
+### Pregunta de entrevista
+
+¿Qué diferencia hay entre `@WebMvcTest` y `@SpringBootTest`?
+
+`@WebMvcTest` arranca solo la capa web: controladores, filtros y la conversión a JSON. Es rápida y no necesita base de datos; los servicios se reemplazan con `@MockitoBean`. `@SpringBootTest` arranca la aplicación completa con todos sus beans, así que prueba que todo encaje, pero es más lenta y necesita todo lo que la app usa, como la base de datos.
