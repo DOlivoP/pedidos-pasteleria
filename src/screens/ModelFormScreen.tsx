@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { CameraIcon } from '../components/icons'
 import { DecorationField, ExtrasPicker, FormSection, ProductsFields } from '../components/OrderFields'
 import { BlobPhoto, PhotoPicker, StoredPhoto } from '../components/photos'
-import { ListSkeleton, StateMessage } from '../components/states'
+import { ListSkeleton, LoadError, StateMessage } from '../components/states'
 import { BackHeader, Field, inputClass, PrimaryButton, TextInput } from '../components/ui'
 import { goBack, navigate } from '../router'
 import { useCatalog, useOrders, usePrices, type PhotoDraft } from '../store/context'
@@ -49,19 +49,23 @@ function initialDraft(model: CatalogModel | undefined, order: Order | undefined,
 
 /** Crear o editar un modelo del catálogo. También se abre desde la foto de un pedido entregado. */
 export function ModelFormScreen({ id, fromOrder, photo }: { id?: string; fromOrder?: string; photo?: string }) {
-  const { status, getModel } = useCatalog()
-  const { getOrder, status: ordersStatus } = useOrders()
+  const { status, retry, getModel } = useCatalog()
+  const { getOrder, status: ordersStatus, retry: retryOrders } = useOrders()
   const model = id ? getModel(id) : undefined
   const order = fromOrder ? getOrder(fromOrder) : undefined
 
   const waiting = (id && !model && status === 'loading') || (fromOrder && !order && ordersStatus === 'loading')
-  if (waiting || (id && !model)) {
+  // Si no cargó el catálogo (o el pedido de donde viene la foto), no sabemos si el modelo existe: se ofrece reintentar.
+  const failed = (id && !model && status === 'error') || (fromOrder && !order && ordersStatus === 'error')
+  if (waiting || failed || (id && !model)) {
     return (
       <div className="flex h-full min-h-0 flex-col">
         <BackHeader title="Modelo" fallback="/ajustes/catalogo" />
         <div className="p-4">
           {waiting ? (
             <ListSkeleton label="Cargando el modelo…" />
+          ) : failed ? (
+            <LoadError onRetry={status === 'error' ? retry : retryOrders} />
           ) : (
             <StateMessage icon={<CameraIcon size={28} />} title="No encontramos este modelo">
               Puede que alguien lo haya borrado.

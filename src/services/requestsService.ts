@@ -15,7 +15,7 @@ import { readStoredPriceList } from './pricesService'
   Solicitudes del link público. Las dos primeras funciones son públicas:
   las usa el cliente, sin sesión. Las demás son para la pastelería.
   TODO backend:
-    GET  /api/public/shops/{slug}           -> nombre y lista de precios (sin sesión)
+    GET  /api/public/shops/{slug}           -> nombre, lista de precios y modelos visibles (sin sesión)
     POST /api/public/shops/{slug}/requests  -> crea la solicitud (sin sesión)
     GET  /api/requests                      -> la bandeja
     POST /api/requests/{id}/reject
