@@ -55,12 +55,12 @@ Necesitas Java 21 y Docker Desktop. Maven no hace falta: el proyecto trae `mvnw`
    ./mvnw spring-boot:run
    ```
 
-La API escucha en http://localhost:8080. Para revisar que esté viva y que alcance la base: http://localhost:8080/api/health.
+Al arrancar, Flyway crea o actualiza las tablas. La API escucha en http://localhost:8080. Para revisar que esté viva y que alcance la base: http://localhost:8080/api/health.
 
 | Comando (en `backend/`) | Qué hace |
 |---|---|
 | `./mvnw spring-boot:run` | Arranca la API |
-| `./mvnw test` | Corre las pruebas |
+| `./mvnw test` | Corre las pruebas. Necesita Docker abierto: las pruebas levantan su propio PostgreSQL con Testcontainers |
 | `./mvnw package` | Genera el jar en `target/` |
 
 En Windows con PowerShell, usa `.\mvnw` en lugar de `./mvnw`.
@@ -75,4 +75,4 @@ En Windows con PowerShell, usa `.\mvnw` en lugar de `./mvnw`.
 
 Frontend: React 19, TypeScript, Vite, Tailwind CSS y PWA, con pruebas en Vitest.
 
-Backend: Java 21, Spring Boot 4.2, Spring Data JPA, Flyway y PostgreSQL 18, con pruebas en JUnit 5, Mockito y MockMvc.
+Backend: Java 21, Spring Boot 4.2, Spring Data JPA, Flyway y PostgreSQL 18, con pruebas en JUnit 5, Mockito, MockMvc y Testcontainers.
