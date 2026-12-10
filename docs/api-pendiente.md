@@ -1,6 +1,6 @@
 # La API que falta construir
 
-Este documento junta los comentarios `// TODO backend` del frontend (quedan 21). Sirve como punto de partida para la etapa de Spring Boot: dice qué endpoints necesita la app, quién puede llamarlos y qué hace hoy el modo muestra en su lugar.
+Este documento junta los comentarios `// TODO backend` del frontend (quedan 18). Sirve como punto de partida para la etapa de Spring Boot: dice qué endpoints necesita la app, quién puede llamarlos y qué hace hoy el modo muestra en su lugar.
 
 Cada función de `src/services/` corresponde a un endpoint. Cuando la API exista, esas funciones cambian `localStorage` por `fetch` y las pantallas no se tocan.
 
@@ -16,7 +16,7 @@ Cada función de `src/services/` corresponde a un endpoint. Cuando la API exista
 | `unauthorized` | 401 | No hay sesión o el token venció |
 | `not-found` | 404 | El pedido, modelo o pastelería no existe |
 | `conflict` | 409 | Alguien más cambió el pedido, la solicitud ya se revisó o la cuenta ya existe |
-| `invalid` | 429 | Se pidió otro código demasiado pronto |
+| `invalid` | 429 | Se pidió otro código demasiado pronto, o se pasó el límite de peticiones por hora |
 | `unknown` | 500 | Cualquier otra cosa |
 
 - Con sesión quiere decir que la petición lleva `Authorization: Bearer <JWT>`.
@@ -47,14 +47,14 @@ El servidor guarda solo el hash del código, lo vence a los 10 minutos y lo borr
 | `POST /api/orders/{id}/photos` | Fase 12 | Sube una foto (multipart, con `kind`) |
 | `DELETE /api/orders/{id}/photos/{photoId}` | Fase 12 | Quita la foto y borra el archivo |
 
-Todos piden sesión desde la Fase 10, y cada uno ve solo los pedidos de la pastelería del token. Falta que `POST /api/orders` reciba `requestId` y, en un solo método `@Transactional`, cree el pedido, copie las fotos y marque la solicitud como aceptada, respondiendo 409 si ya se revisó. Eso llega con las solicitudes, en la Fase 11. Hoy el frontend hace esos pasos por separado.
+Todos piden sesión desde la Fase 10, y cada uno ve solo los pedidos de la pastelería del token. Desde la Fase 11, `POST /api/orders` recibe `requestId`: crea el pedido y marca la solicitud como aceptada en la misma transacción, y responde 409 si ya se revisó. Copiar las fotos de la solicitud al pedido llega con las fotos, en la Fase 12.
 
 ### Lista de precios (`pricesService.ts`)
 
-| Método y ruta | Qué hace |
-|---|---|
-| `GET /api/price-list` | La lista |
-| `PUT /api/price-list` | La reemplaza completa |
+| Método y ruta | Estado | Qué hace |
+|---|---|---|
+| `GET /api/price-list` | Hecho (Fase 11) | La lista. Si la pastelería no ha guardado una, la de ejemplo |
+| `PUT /api/price-list` | Hecho (Fase 11) | La reemplaza completa, con las mismas reglas y mensajes que la app |
 
 Cuando haya roles, solo la dueña puede usar el `PUT`. La pantalla `PricesScreen` también tiene que esconder el botón de guardar para los demás.
 
@@ -84,19 +84,20 @@ Los archivos van a un almacenamiento de objetos (MinIO en desarrollo, R2 o S3 de
 
 ### Link para clientes (`requestsService.ts`, `photosService.ts`)
 
-| Método y ruta | Sesión | Qué hace |
-|---|---|---|
-| `GET /api/public/shops/{slug}` | No | Nombre, lista de precios y modelos visibles |
-| `POST /api/public/shops/{slug}/requests` | No | Crea la solicitud. Recalcula el precio y pone el nombre del modelo |
-| `POST /api/public/shops/{slug}/photos` | No | La foto de referencia del cliente |
-| `GET /api/requests` | Sí | La bandeja |
-| `POST /api/requests/{id}/reject` | Sí | Rechaza la solicitud |
+| Método y ruta | Sesión | Estado | Qué hace |
+|---|---|---|---|
+| `GET /api/public/shops/{slug}` | No | Hecho (Fase 11) | Nombre y lista de precios. `catalog` llega vacío hasta la Fase 12 |
+| `POST /api/public/shops/{slug}/requests` | No | Hecho (Fase 11) | Crea la solicitud y recalcula el precio. 429 si se pasa del límite |
+| `POST /api/public/shops/{slug}/photos` | No | Fase 12 | La foto de referencia del cliente |
+| `GET /api/requests` | Sí | Hecho (Fase 11) | La bandeja, con las nuevas primero |
+| `POST /api/requests/{id}/reject` | Sí | Hecho (Fase 11) | Rechaza la solicitud. 409 si ya se revisó |
+| `GET /api/shop` | Sí | Hecho (Fase 11) | La pastelería de quien entró, con el slug de su link |
 
-Los endpoints públicos necesitan un límite por IP y por teléfono (por ejemplo, con Bucket4j). Aceptar no tiene endpoint propio: es `POST /api/orders` con `requestId`.
+Los endpoints públicos y los de pedir código tienen un límite por hora: 5 solicitudes por IP, 3 por teléfono y 10 códigos por IP. Los contadores viven en memoria (decisión 17). Al publicar la API detrás de un proxy hay que configurar `server.forward-headers-strategy` para que el límite use la IP del cliente. Aceptar no tiene endpoint propio: es `POST /api/orders` con `requestId`.
 
 ## Lo que el servidor hace y el modo muestra no
 
-**Varias pastelerías.** En la API ya hay varias: cada tabla lleva `shop_id`, cada consulta filtra por la pastelería del token y el `slug` es único. La app todavía muestra el nombre y el link de `brand.ts`. El logo, el color y el nombre se guardan por pastelería; al elegir el color hay que validar el contraste AA (`brand.ts`).
+**Varias pastelerías.** En la API ya hay varias: cada tabla lleva `shop_id`, cada consulta filtra por la pastelería del token y el `slug` es único. El link de Ajustes y el nombre del formulario público ya salen de la API; el resto de la app todavía usa `brand.ts`. El logo, el color y el nombre se guardan por pastelería; al elegir el color hay que validar el contraste AA (`brand.ts`).
 
 **Roles.** Por ahora todos los usuarios pueden todo. La primera regla es que solo la dueña cambia precios.
 
@@ -112,16 +113,15 @@ Los endpoints públicos necesitan un límite por IP y por teléfono (por ejemplo
 
 | Archivo | Comentarios | Tema |
 |---|---|---|
-| `services/ordersService.ts` | 3 | Fotos del pedido y aceptar una solicitud en un solo paso |
 | `config/brand.ts` | 3 | Logo, contraste del color, slug único |
+| `services/ordersService.ts` | 2 | Fotos del pedido |
 | `services/api/ordersApi.ts` | 2 | Fotos del pedido en el navegador, historial por rango |
 | `services/photosService.ts` | 2 | Endpoints de fotos, límite por IP |
-| `services/pricesService.ts` | 2 | Endpoints de precios, permiso para cambiarlos |
-| `services/requestsService.ts` | 2 | Endpoints públicos y bandeja |
+| `screens/PublicOrderScreen.tsx` | 2 | Foto de referencia con la API, foto huérfana si falla la solicitud |
+| `services/pricesService.ts` | 1 | Solo la dueña guarda |
 | `screens/LoginScreen.tsx` | 1 | Mandar el código por correo |
 | `services/catalogService.ts` | 1 | Endpoints del catálogo |
 | `screens/PricesScreen.tsx` | 1 | Solo la dueña guarda |
-| `screens/PublicOrderScreen.tsx` | 1 | Foto huérfana si falla la solicitud |
 | `screens/SettingsScreen.tsx` | 1 | Dominio propio |
 | `store/RequestsProvider.tsx` | 1 | Solicitudes nuevas en vivo |
 | `utils/requestMessages.ts` | 1 | WhatsApp automático (con costo) |

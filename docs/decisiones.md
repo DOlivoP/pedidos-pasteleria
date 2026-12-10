@@ -542,3 +542,53 @@ Responder siempre "si hay una cuenta, te mandamos el código". Es más seguro y 
 ¿Qué pasa si alguien cambia el `shop` dentro de su JWT para ver los pedidos de otra pastelería?
 
 Puede cambiarlo, porque los datos de un JWT van en Base64 y no están cifrados. Pero la firma se calculó sobre los datos originales con una llave que solo tiene el servidor. Al cambiar un solo carácter, la firma ya no coincide, y Spring rechaza el token con un 401 antes de llegar al controlador. Por eso el JWT puede llevar el id de la pastelería sin consultar la base, y por eso la llave nunca debe subirse al repositorio.
+
+## 17. Lista de precios, solicitudes y límite de peticiones
+
+10 de diciembre de 2026, Fase 11.
+
+### Decisión
+
+La lista de precios, el link público y la bandeja de solicitudes ya viven en la API. Cuatro decisiones:
+
+1. **Lista de precios en tablas normales.** `price_lists` tiene una fila por pastelería con los precios fijos (por persona, por pieza, decoración, envío). Los sabores, rellenos y extras van en `price_options`, mapeada con `@ElementCollection` y `@OrderColumn` para guardar el orden. La restricción que impide nombres repetidos es `DEFERRABLE INITIALLY DEFERRED`.
+2. **Solicitudes con su contenido en JSONB.** `order_requests` tiene columnas para lo que se filtra u ordena (pastelería, estado, fecha de entrega, cuándo llegó) y una columna `content` de tipo JSONB con los productos, la decoración, los extras, el diseño y la entrega.
+3. **Límite de peticiones en memoria.** Bucket4j guarda una cubeta de fichas por IP o por teléfono en un caché de Caffeine. Mandar solicitudes: 5 por hora por IP y 3 por teléfono. Pedir código: 10 por hora por IP. Al pasarse, la API responde 429.
+4. **Sin fotos ni catálogo por ahora.** Con la API, el formulario público no pide foto y `catalog` llega vacío. Las fotos y el catálogo llegan en la Fase 12.
+
+Aceptar una solicitud no tiene endpoint propio: es `POST /api/orders` con `requestId`. Crear el pedido y marcar la solicitud pasan en la misma transacción.
+
+### Por qué
+
+Los precios se editan seguido y la API los usa para calcular el precio de cada solicitud. En tablas normales, PostgreSQL rechaza montos negativos y nombres repetidos aunque falle una validación de Java. La restricción es `DEFERRABLE` por cómo Hibernate guarda una lista ordenada: si intercambias dos sabores de lugar, actualiza las filas una por una, y a la mitad del cambio las dos dicen "Chocolate". Con `DEFERRABLE`, PostgreSQL revisa los nombres al hacer commit y no en cada fila. Hay una prueba que intercambia dos sabores; sin `DEFERRABLE` falla con "duplicate key".
+
+Una solicitud, en cambio, nunca se edita. Se lee entera en la bandeja y, al aceptarla, sus datos se copian a un pedido, que sí tiene tablas normales. Repetir para ella las tablas de productos y pisos sería mucho código para datos que solo se leen. El JSONB guarda la misma forma que usa la app, y PostgreSQL revisa que sea JSON válido.
+
+El precio estimado lo calcula `QuoteCalculator` en el servidor con la lista guardada, con la misma regla que `quote.ts`. El formulario es público, así que cualquiera puede mandar el precio que quiera; la API lo ignora.
+
+Aceptar en un solo POST arregla un problema del modo muestra: antes el navegador creaba el pedido y luego marcaba la solicitud, y si fallaba el segundo paso quedaba un pedido con su solicitud todavía "nueva". `@Version` en la solicitud cubre el otro caso: si dos personas la aceptan al mismo tiempo, una recibe 409 y no se crea un segundo pedido.
+
+Los endpoints públicos no piden sesión, así que cualquiera puede llenarlos de basura. El límite en memoria fue la opción más simple que cubre eso hoy:
+
+- Un atacante no puede reiniciar la API, así que perder los contadores al reiniciar no le sirve.
+- Con varias copias de la API, cada una lleva su propio contador y el límite real se multiplica por el número de copias. Con dos copias, son 10 solicitudes por hora en vez de 5. Sigue frenando a quien manda miles.
+- Guardar contadores en la base significa una escritura por cada petición. Durante una inundación, esa carga cae justo sobre la base que se quiere proteger.
+- Bucket4j tiene módulos para PostgreSQL y Redis. Para compartir los contadores basta con mover las cubetas a uno de ellos; la regla queda igual.
+
+El momento de cambiar es cuando el código se mande por SMS: ahí cada código cuesta dinero, y un límite que se multiplica o se reinicia ya es un gasto.
+
+### Otras opciones
+
+Guardar la lista de precios entera como JSONB. Es menos código, pero la base ya no revisaría nada.
+
+Tablas normales para las solicitudes, iguales a las de pedidos. Más consultas posibles, pero el doble de mapeo para datos que no cambian.
+
+Contadores del límite en una tabla de PostgreSQL. Sobreviven reinicios y se comparten entre copias, con el costo de escribir en la base en cada petición.
+
+Un endpoint `POST /api/requests/{id}/accept` que reciba el pedido. Funciona igual, pero duplica la validación de `POST /api/orders`.
+
+### Pregunta de entrevista
+
+La API corre detrás de un proxy, como en casi cualquier hosting. ¿Qué pasa con el límite por IP?
+
+`getRemoteAddr()` regresa la IP de quien abrió la conexión, y detrás de un proxy esa es la del proxy. Todos los clientes parecerían la misma IP y el quinto cliente de la hora quedaría bloqueado. Hay que configurar `server.forward-headers-strategy` para que Spring lea la IP real del header `X-Forwarded-For`, y solo confiar en ese header cuando viene del proxy. Si la API lo leyera de cualquiera, un atacante mandaría una IP distinta en cada petición y nunca llegaría al límite.

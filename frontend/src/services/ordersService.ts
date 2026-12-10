@@ -90,10 +90,8 @@ export async function getOrder(id: string): Promise<Order> {
 
 /**
  * Con requestId, el pedido sale de una solicitud del link público: se queda con sus fotos y la
- * solicitud se marca como aceptada.
- * TODO backend (Fase 11): con las solicitudes en la API, el pedido y la solicitud se guardan
- * en una sola transacción. Hoy, si la app se cierra entre los dos pasos, la solicitud queda
- * sin marcar aunque el pedido ya exista.
+ * solicitud se marca como aceptada. En modo muestra son dos pasos en el navegador, y si la app
+ * se cierra entre los dos, la solicitud queda sin marcar. Con la API es una sola transacción.
  */
 export async function createOrder(input: CreateOrderInput): Promise<Order> {
   validate(input)

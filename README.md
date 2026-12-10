@@ -2,7 +2,7 @@
 
 App web para que una pastelería lleve sus pedidos desde el celular: qué lleva cada pastel, cuándo se entrega y cuánto falta por cobrar.
 
-La app de React vive en `frontend/` y la API en Java con Spring Boot y PostgreSQL en `backend/`. Los pedidos ya pueden guardarse en la API; el inicio de sesión, las solicitudes, el catálogo y las fotos todavía usan datos de ejemplo guardados en el navegador.
+La app de React vive en `frontend/` y la API en Java con Spring Boot y PostgreSQL en `backend/`. Con la API ya funcionan el inicio de sesión, los pedidos, la lista de precios, el link para clientes y la bandeja de solicitudes. El catálogo y las fotos todavía usan datos de ejemplo guardados en el navegador.
 
 ## Estructura
 
@@ -57,12 +57,12 @@ Necesitas Java 21 y Docker Desktop. Maven no hace falta: el proyecto trae `mvnw`
    ./mvnw spring-boot:run
    ```
 
-Al arrancar, Flyway crea o actualiza las tablas. `spring-boot:run` usa el perfil `dev`, que llena la base con una pastelería, dos personas y pedidos de ejemplo la primera vez. La API escucha en http://localhost:8080:
+Al arrancar, Flyway crea o actualiza las tablas. `spring-boot:run` usa el perfil `dev`, que llena la base con una pastelería, dos personas, pedidos y solicitudes de ejemplo la primera vez. La API escucha en http://localhost:8080:
 
 - http://localhost:8080/api/health revisa que la API esté viva y que alcance la base.
 - http://localhost:8080/swagger-ui.html muestra todos los endpoints y deja probarlos desde el navegador.
 
-Casi todos los endpoints piden sesión. Para entrar desde la app, usa `ana@ejemplo.com` o `55 1234 5678`, o crea una cuenta. Todavía no se manda ningún correo: el código sale en el log de la API, y con el perfil `dev` la app también lo muestra en pantalla. Para probar en Swagger, pide el código en `POST /api/auth/code`, confírmalo en `POST /api/auth/verify` y pega el `token` en el botón Authorize.
+Casi todos los endpoints piden sesión; los de `/api/public` no, porque son los del link para clientes. Para entrar desde la app, usa `ana@ejemplo.com` o `55 1234 5678`, o crea una cuenta. Todavía no se manda ningún correo: el código sale en el log de la API, y con el perfil `dev` la app también lo muestra en pantalla. Para probar en Swagger, pide el código en `POST /api/auth/code`, confírmalo en `POST /api/auth/verify` y pega el `token` en el botón Authorize.
 
 | Comando (en `backend/`) | Qué hace |
 |---|---|
