@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { brand } from '../config/brand'
 import type { OrderRequestInput } from '../types/request'
 import { addDays, startOfDay } from '../utils/dates'
@@ -7,6 +7,7 @@ import { createModel } from './catalogService'
 import { createOrder } from './ordersService'
 import { uploadPhoto, uploadPublicPhoto } from './photosService'
 import { getPublicShop, getRequests, rejectRequest, submitRequest } from './requestsService'
+import { writeSession } from './session'
 
 function sampleInput(overrides: Partial<OrderRequestInput> = {}): OrderRequestInput {
   const deliveryAt = addDays(startOfDay(new Date()), 3)
@@ -133,5 +134,64 @@ describe('requestsService con catálogo y fotos', () => {
     expect(order.photos.map((p) => p.kind)).toEqual(['reference', 'reference'])
     expect(order.photos.map((p) => p.id)).not.toContain(referencePhotoId)
     expect(order.photos.map((p) => p.id)).not.toContain(m.photoId)
+  })
+})
+
+describe('requestsService con la API', () => {
+  function jsonResponse(status: number, body: unknown): Response {
+    return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+  }
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', '/api')
+    writeSession({ token: 'jwt-de-prueba', user: { id: 'u1', name: 'Ana' } })
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  it('manda la solicitud al link público sin el token de la pastelería', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(201, { id: 'r1' }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(submitRequest('dona-lupe', sampleInput())).resolves.toEqual({ id: 'r1' })
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/public/shops/dona-lupe/requests')
+    expect(init.headers.Authorization).toBeUndefined()
+    expect(typeof JSON.parse(init.body).deliveryAt).toBe('string')
+  })
+
+  it('revisa los datos antes de llamar a la API', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(submitRequest('dona-lupe', sampleInput({ customer: { name: 'Ana', phone: '55 12' } }))).rejects.toThrow('Escribe tu WhatsApp a 10 dígitos.')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('convierte las fechas de la bandeja', async () => {
+    const dto = {
+      ...sampleInput(),
+      id: 'r1',
+      deliveryAt: '2026-12-20T18:00:00Z',
+      estimatedPrice: 360,
+      status: 'new',
+      createdAt: '2026-12-10T18:00:00Z',
+    }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, [dto])))
+
+    const [request] = await getRequests()
+
+    expect(request.deliveryAt).toBeInstanceOf(Date)
+    expect(request.createdAt.toISOString()).toBe('2026-12-10T18:00:00.000Z')
+  })
+
+  it('un 409 de la API llega como conflicto con su mensaje', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(409, { status: 409, detail: 'Esta solicitud ya se revisó.' })))
+
+    await expect(rejectRequest('r1')).rejects.toMatchObject({ code: 'conflict', message: 'Esta solicitud ya se revisó.' })
   })
 })

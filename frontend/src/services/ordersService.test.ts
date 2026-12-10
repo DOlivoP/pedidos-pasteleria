@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CreateOrderInput } from '../types/order'
 import { getBlob } from './mock/photoStore'
 import { logout, requestLoginCode, verifyCode } from './authService'
+import { writeSession } from './session'
 import { addOrderPhoto, addPayment, createOrder, getOrder, getOrders, updateOrder, updateOrderStatus, removeOrderPhoto } from './ordersService'
 
 function sampleInput(overrides: Partial<CreateOrderInput> = {}): CreateOrderInput {
@@ -157,3 +158,25 @@ function countPhotos(): Promise<number> {
     }
   })
 }
+
+describe('ordersService con la API', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  it('aceptar una solicitud es un solo POST con requestId', async () => {
+    vi.stubEnv('VITE_API_URL', '/api')
+    writeSession({ token: 'jwt-de-prueba', user: { id: 'u1', name: 'Ana' } })
+    // La respuesta no importa aquí: solo se revisa lo que se mandó.
+    const fetchMock = vi.fn().mockResolvedValue(new Response('{}', { status: 500 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await createOrder(sampleInput({ requestId: 'r1' })).catch(() => {})
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/orders')
+    expect(JSON.parse(init.body).requestId).toBe('r1')
+  })
+})

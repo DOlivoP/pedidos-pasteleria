@@ -99,15 +99,12 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
   validate(input)
   if (input.deposit < 0) throw new ServiceError('invalid', 'El anticipo no puede ser negativo.')
   if (input.deposit > input.totalPrice) throw new ServiceError('invalid', `El anticipo no puede ser mayor al precio (${formatPrice(input.totalPrice)}).`)
+  // Con la API, POST /api/orders con requestId crea el pedido y acepta la solicitud en una sola
+  // transacción. Si alguien ya la revisó, responde 409. Las solicitudes de la API todavía no
+  // traen fotos ni modelos (Fase 12), así que no hay fotos que copiar.
+  if (isApiEnabled()) return api.createOrder(input)
+
   const request = input.requestId ? assertReviewable(input.requestId) : undefined
-  if (isApiEnabled()) {
-    const created = await api.createOrder(input)
-    if (!request) return created
-    const photos = await photosFromRequest(request.referencePhotoId, request.modelId)
-    api.writeOrderPhotos(created.id, photos)
-    markAccepted(request.id, created.id)
-    return { ...created, photos }
-  }
 
   await simulateNetwork()
   const user = requireCurrentUser()

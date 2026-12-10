@@ -4,8 +4,9 @@ import { dateKey, startOfDay } from '../utils/dates'
 import { formatPhone, phoneDigits } from '../utils/phone'
 import { quoteOrder } from '../utils/quote'
 import { requireCurrentUser } from './authService'
-import { requestFromDto, requestToDto, type OrderRequestDto } from './dto'
+import { requestFromDto, requestToDto, type OrderRequestDto, type OrderRequestInputDto } from './dto'
 import { ServiceError } from './errors'
+import { apiRequest, isApiEnabled } from './http'
 import { newId, readJson, simulateNetwork, writeJson } from './mock/network'
 import { createSampleRequests } from './mock/sampleRequests'
 import { readVisibleCatalog } from './catalogService'
@@ -14,9 +15,9 @@ import { readStoredPriceList } from './pricesService'
 /*
   Solicitudes del link público. Las dos primeras funciones son públicas:
   las usa el cliente, sin sesión. Las demás son para la pastelería.
-  TODO backend:
+  Con la API:
     GET  /api/public/shops/{slug}           -> nombre, lista de precios y modelos visibles (sin sesión)
-    POST /api/public/shops/{slug}/requests  -> crea la solicitud (sin sesión)
+    POST /api/public/shops/{slug}/requests  -> crea la solicitud (sin sesión, con límite por hora)
     GET  /api/requests                      -> la bandeja
     POST /api/requests/{id}/reject
   Aceptar no tiene endpoint propio: POST /api/orders con requestId crea el
@@ -45,6 +46,7 @@ function requireShop(slug: string): void {
 }
 
 export async function getPublicShop(slug: string): Promise<PublicShop> {
+  if (isApiEnabled()) return apiRequest<PublicShop>('GET', `/public/shops/${encodeURIComponent(slug)}`, undefined, { auth: false })
   await simulateNetwork()
   requireShop(slug)
   return { slug, name: brand.name, priceList: readStoredPriceList(), catalog: readVisibleCatalog() }
@@ -52,14 +54,17 @@ export async function getPublicShop(slug: string): Promise<PublicShop> {
 
 /**
  * El cliente manda su solicitud. El precio aproximado se calcula aquí con la
- * lista guardada: nunca se confía en un precio que mande el formulario.
- * TODO backend: limitar cuántas solicitudes manda una misma IP o teléfono por hora,
- * porque este endpoint no pide sesión y es fácil llenarlo de basura.
+ * lista guardada: nunca se confía en un precio que mande el formulario. La API
+ * además limita cuántas solicitudes manda una misma IP o teléfono por hora.
  */
 export async function submitRequest(slug: string, input: OrderRequestInput): Promise<{ id: string }> {
+  validate(input)
+  if (isApiEnabled()) {
+    const body: OrderRequestInputDto = { ...input, deliveryAt: input.deliveryAt.toISOString() }
+    return apiRequest<{ id: string }>('POST', `/public/shops/${encodeURIComponent(slug)}/requests`, body, { auth: false })
+  }
   await simulateNetwork()
   requireShop(slug)
-  validate(input)
   // El nombre del modelo lo pone el servidor; del cliente solo se toma el id.
   const model = input.modelId ? readVisibleCatalog().find((m) => m.id === input.modelId) : undefined
   if (input.modelId && !model) throw new ServiceError('invalid', 'Ese modelo ya no está disponible. Escoge otro.')
@@ -92,6 +97,7 @@ function validate(input: OrderRequestInput): void {
 
 /** La bandeja: primero las nuevas, de la más reciente a la más vieja. */
 export async function getRequests(): Promise<OrderRequest[]> {
+  if (isApiEnabled()) return (await apiRequest<OrderRequestDto[]>('GET', '/requests')).map(requestFromDto)
   await simulateNetwork()
   requireCurrentUser()
   return loadAll()
@@ -100,6 +106,7 @@ export async function getRequests(): Promise<OrderRequest[]> {
 }
 
 export async function rejectRequest(id: string): Promise<OrderRequest> {
+  if (isApiEnabled()) return requestFromDto(await apiRequest<OrderRequestDto>('POST', `/requests/${id}/reject`))
   await simulateNetwork()
   const user = requireCurrentUser()
   return review(id, (r) => ({ ...r, status: 'rejected', reviewedBy: user, reviewedAt: new Date().toISOString() }))
@@ -107,7 +114,8 @@ export async function rejectRequest(id: string): Promise<OrderRequest> {
 
 /**
  * Marca una solicitud como aceptada. Solo la llama ordersService.createOrder,
- * en el mismo paso en que crea el pedido.
+ * en el mismo paso en que crea el pedido. Solo en modo muestra: con la API,
+ * POST /api/orders con requestId hace las dos cosas.
  */
 export function markAccepted(id: string, orderId: string): void {
   const user = requireCurrentUser()

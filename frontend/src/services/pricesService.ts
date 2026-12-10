@@ -1,35 +1,40 @@
 import type { PriceList } from '../types/prices'
 import { requireCurrentUser } from './authService'
 import { ServiceError } from './errors'
+import { apiRequest, isApiEnabled } from './http'
 import { readJson, simulateNetwork, writeJson } from './mock/network'
 import { createDefaultPriceList } from './mock/priceList'
 
 /*
-  La lista de precios de la pastelería, simulada en localStorage.
-  TODO backend:
-    GET /api/price-list  -> la lista
-    PUT /api/price-list  -> la reemplaza completa (solo la dueña, cuando haya roles)
+  La lista de precios de la pastelería.
+  Con la API:
+    GET /api/price-list  -> la lista (la de ejemplo si la pastelería no ha guardado una)
+    PUT /api/price-list  -> la reemplaza completa
+  Sin API, vive en localStorage.
+  TODO backend: cuando haya roles, solo la dueña puede guardarla.
 */
 
 const KEY = 'priceList.v1'
 
 export async function getPriceList(): Promise<PriceList> {
+  if (isApiEnabled()) return apiRequest<PriceList>('GET', '/price-list')
   await simulateNetwork()
   requireCurrentUser()
   return readStoredPriceList()
 }
 
-/** Para otros servicios (el link público también usa la lista). Las pantallas usan getPriceList. */
+/** Para otros servicios en modo muestra (el link público también usa la lista). Las pantallas usan getPriceList. */
 export function readStoredPriceList(): PriceList {
   return readJson<PriceList>(KEY) ?? createDefaultPriceList()
 }
 
 export async function updatePriceList(list: PriceList): Promise<PriceList> {
-  await simulateNetwork()
-  // TODO backend: revisar que quien guarda tenga permiso de cambiar precios.
-  requireCurrentUser()
+  // Las mismas reglas corren aquí y en la API: aquí para avisar sin esperar al servidor.
   const clean = normalize(list)
   validate(clean)
+  if (isApiEnabled()) return apiRequest<PriceList>('PUT', '/price-list', clean)
+  await simulateNetwork()
+  requireCurrentUser()
   writeJson(KEY, clean)
   return clean
 }
@@ -40,7 +45,7 @@ function normalize(list: PriceList): PriceList {
   return { ...list, flavors: named(list.flavors), fillings: named(list.fillings), extras: named(list.extras) }
 }
 
-/** Las mismas reglas que pondrá el backend con Bean Validation. */
+/** Las mismas reglas que PriceListService en la API, con los mismos mensajes. */
 function validate(list: PriceList): void {
   const amounts = [
     list.cakePerPerson.round,

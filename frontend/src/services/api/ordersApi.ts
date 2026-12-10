@@ -49,7 +49,7 @@ export async function getOrder(id: string): Promise<Order> {
 }
 
 export async function createOrder(input: CreateOrderInput): Promise<Order> {
-  return toOrder(await apiRequest<OrderResponse>('POST', '/orders', { ...orderInputToDto(input), deposit: input.deposit }))
+  return toOrder(await apiRequest<OrderResponse>('POST', '/orders', { ...orderInputToDto(input), deposit: input.deposit, requestId: input.requestId }))
 }
 
 export async function updateOrder(id: string, input: OrderInput, version: number): Promise<Order> {

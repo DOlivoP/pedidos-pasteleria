@@ -12,6 +12,7 @@ import type { CatalogModel } from '../types/catalog'
 import type { OrderRequestInput, PublicShop } from '../types/request'
 import { DECORATION_LABELS } from '../utils/quote'
 import { describeItem, flavorLabel, tierLabel } from '../utils/orders'
+import { isApiEnabled } from '../services/http'
 import * as photosService from '../services/photosService'
 import { addDays, combineDateTime, dateKey, formatLongDate, startOfDay } from '../utils/dates'
 import { emptyProduct, fromDraft, toDraft, type ProductDraft } from '../utils/productDraft'
@@ -341,7 +342,8 @@ function PublicForm({
           <FormSection title="Decoración">
             <DecorationField value={draft.decoration} priceList={shop.priceList} onChange={(v) => set('decoration', v)} />
             <ExtrasPicker priceList={shop.priceList} selected={draft.extras} onChange={(extras) => set('extras', extras)} />
-            <ReferencePhoto photo={draft.photo} onChange={(photo) => set('photo', photo)} />
+            {/* TODO backend: las fotos llegan a la API en la Fase 12. Mientras, con la API no se piden. */}
+            {!isApiEnabled() && <ReferencePhoto photo={draft.photo} onChange={(photo) => set('photo', photo)} />}
             <Field label="Cuéntanos el diseño" htmlFor="p-diseno" hint="Colores, temática, qué dice el letrero…">
               <textarea id="p-diseno" rows={3} value={draft.design} onChange={(e) => set('design', e.target.value)} className={`${inputClass} h-auto resize-none py-3`} />
             </Field>

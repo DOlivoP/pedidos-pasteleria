@@ -13,11 +13,19 @@ export function isApiEnabled(): boolean {
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
-export async function apiRequest<T>(method: Method, path: string, body?: unknown): Promise<T> {
+type Options = {
+  /**
+   * false para el link de clientes: nunca manda el token. Si alguien del equipo abre el link con
+   * una sesión vencida, Spring Security rechazaría el token aunque la ruta sea pública.
+   */
+  auth?: boolean
+}
+
+export async function apiRequest<T>(method: Method, path: string, body?: unknown, { auth = true }: Options = {}): Promise<T> {
   const headers: Record<string, string> = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   // El JWT de quien entró. La API lo revisa en cada petición; si venció, responde 401.
-  const token = readSession()?.token
+  const token = auth ? readSession()?.token : undefined
   if (token) headers.Authorization = `Bearer ${token}`
 
   let response: Response

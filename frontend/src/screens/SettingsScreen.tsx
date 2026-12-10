@@ -1,8 +1,8 @@
-import { useState } from 'react'
-import { brand } from '../config/brand'
+import { useEffect, useState } from 'react'
 import { CopyIcon, ForwardIcon, ShareIcon } from '../components/icons'
 import { Link } from '../components/Link'
 import { BackHeader, Card } from '../components/ui'
+import { getMyShop, type Shop } from '../services/shopService'
 import { useSession } from '../store/context'
 
 /** Ajustes: la cuenta, el link para clientes, la lista de precios y cerrar sesión. */
@@ -50,8 +50,39 @@ export function SettingsScreen() {
  * TODO backend: con un dominio propio sería algo como pedidos.app/mi-pasteleria.
  */
 function ShareLinkCard() {
-  const url = `${window.location.origin}${window.location.pathname}#/p/${brand.slug}`
+  const [shop, setShop] = useState<Shop>()
+  const [failed, setFailed] = useState(false)
   const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    getMyShop().then(
+      (found) => !cancelled && setShop(found),
+      (error) => {
+        console.error('No se pudo cargar la pastelería', error)
+        if (!cancelled) setFailed(true)
+      },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  if (!shop) {
+    return (
+      <Card>
+        <div className="font-bold">Link para clientes</div>
+        <div className="text-caption text-ink-muted" role={failed ? 'alert' : undefined}>
+          {failed ? 'No pudimos cargar tu link. Revisa tu conexión y vuelve a abrir Ajustes.' : 'Cargando tu link…'}
+        </div>
+      </Card>
+    )
+  }
+  return <ShareLink shop={shop} copied={copied} onCopied={setCopied} />
+}
+
+function ShareLink({ shop, copied, onCopied: setCopied }: { shop: Shop; copied: boolean; onCopied: (copied: boolean) => void }) {
+  const url = `${window.location.origin}${window.location.pathname}#/p/${shop.slug}`
   const canShare = typeof navigator.share === 'function'
 
   async function copy() {
@@ -79,7 +110,7 @@ function ShareLinkCard() {
           <span aria-live="polite">{copied ? 'Copiado' : 'Copiar'}</span>
         </button>
         {canShare && (
-          <button type="button" onClick={() => void navigator.share({ title: brand.name, text: `Haz tu pedido en ${brand.name}`, url }).catch(() => {})} className={buttonClass}>
+          <button type="button" onClick={() => void navigator.share({ title: shop.name, text: `Haz tu pedido en ${shop.name}`, url }).catch(() => {})} className={buttonClass}>
             <ShareIcon size={18} />
             Compartir
           </button>
