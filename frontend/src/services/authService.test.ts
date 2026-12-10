@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getCurrentSession, logout, requestLoginCode, requestSignupCode, requireCurrentUser, verifyCode } from './authService'
 import { ServiceError } from './errors'
 
@@ -57,7 +57,7 @@ describe('authService', () => {
   })
 
   it('crea una cuenta nueva al confirmar el código', async () => {
-    const { demoCode } = await requestSignupCode('Marta', 'marta@ejemplo.com')
+    const { demoCode } = await requestSignupCode('Marta', 'Dulce Marta', 'marta@ejemplo.com')
     const session = await verifyCode('marta@ejemplo.com', demoCode!)
     expect(session.user.name).toBe('Marta')
 
@@ -67,12 +67,12 @@ describe('authService', () => {
   })
 
   it('no crea la cuenta si nunca se confirma el código', async () => {
-    await requestSignupCode('Marta', 'marta@ejemplo.com')
+    await requestSignupCode('Marta', 'Dulce Marta', 'marta@ejemplo.com')
     await expect(requestLoginCode('marta@ejemplo.com')).rejects.toMatchObject({ code: 'not-found' })
   })
 
   it('no deja crear una cuenta con un contacto que ya existe', async () => {
-    await expect(requestSignupCode('Otra Ana', 'ana@ejemplo.com')).rejects.toMatchObject({ code: 'conflict' })
+    await expect(requestSignupCode('Otra Ana', 'Otra pastelería', 'ana@ejemplo.com')).rejects.toMatchObject({ code: 'conflict' })
   })
 
   it('cierra la sesión', async () => {
@@ -80,5 +80,86 @@ describe('authService', () => {
     await logout()
     expect(await getCurrentSession()).toBeNull()
     expect(() => requireCurrentUser()).toThrow(ServiceError)
+  })
+
+  it('pide el nombre de la pastelería al crear una cuenta', async () => {
+    await expect(requestSignupCode('Marta', '  ', 'marta@ejemplo.com')).rejects.toMatchObject({
+      code: 'invalid',
+      message: 'Escribe el nombre de tu pastelería.',
+    })
+  })
+})
+
+describe('authService con la API', () => {
+  function jsonResponse(status: number, body: unknown): Response {
+    return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+  }
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', '/api')
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  it('manda el contacto ya limpio y convierte las fechas', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse(202, {
+        sentTo: '55 1234 5678',
+        channel: 'phone',
+        expiresAt: '2026-12-10T18:10:00Z',
+        resendAt: '2026-12-10T18:00:30Z',
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const challenge = await requestLoginCode('+52 55-1234-5678')
+
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ contact: '5512345678' })
+    expect(challenge.resendAt).toEqual(new Date('2026-12-10T18:00:30Z'))
+    expect(challenge.demoCode).toBeUndefined()
+  })
+
+  it('guarda el token al entrar y lo manda en las peticiones siguientes', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(200, { token: 'jwt-de-prueba', user: { id: 'u1', name: 'Ana' } }))
+      .mockResolvedValueOnce(jsonResponse(200, { id: 'u1', name: 'Ana López' }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await verifyCode('ana@ejemplo.com', '123456')
+    const session = await getCurrentSession()
+
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/auth/me')
+    expect(fetchMock.mock.calls[1][1].headers).toEqual({ Authorization: 'Bearer jwt-de-prueba' })
+    // El nombre se actualiza con lo que dice el servidor.
+    expect(session?.user.name).toBe('Ana López')
+  })
+
+  it('olvida la sesión si el servidor ya no acepta el token', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(200, { token: 'jwt-vencido', user: { id: 'u1', name: 'Ana' } }))
+      .mockResolvedValueOnce(jsonResponse(401, { status: 401, detail: 'Tu sesión terminó. Entra de nuevo.' }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await verifyCode('ana@ejemplo.com', '123456')
+
+    expect(await getCurrentSession()).toBeNull()
+    expect(() => requireCurrentUser()).toThrow(ServiceError)
+  })
+
+  it('sin conexión conserva la sesión guardada', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(200, { token: 'jwt', user: { id: 'u1', name: 'Ana' } }))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await verifyCode('ana@ejemplo.com', '123456')
+
+    expect((await getCurrentSession())?.token).toBe('jwt')
   })
 })

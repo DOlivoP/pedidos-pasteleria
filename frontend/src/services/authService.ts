@@ -1,23 +1,26 @@
 import type { AuthSession, CodeChallenge, User } from '../types/user'
 import { formatContact, parseContact, type Contact } from '../utils/contact'
 import { ServiceError } from './errors'
-import { newId, readJson, removeKey, simulateNetwork, writeJson } from './mock/network'
+import { apiRequest, isApiEnabled } from './http'
+import { newId, readJson, simulateNetwork, writeJson } from './mock/network'
 import { DEMO_ACCOUNTS, type Account } from './mock/users'
+import { clearSession, readSession, writeSession } from './session'
 
 /*
-  Inicio de sesión con código, simulado.
-  La persona escribe su correo o teléfono, recibe un código de 6 dígitos y lo
-  escribe en la app. No hay contraseñas.
+  Inicio de sesión con código, sin contraseñas. La persona escribe su correo o
+  teléfono, recibe un código de 6 dígitos y lo escribe en la app.
 
-  TODO backend:
-    POST /api/auth/signup  { name, contact }  -> 202, manda el código (409 si la cuenta ya existe)
-    POST /api/auth/code    { contact }        -> 202, manda el código (404 si no hay cuenta)
-    POST /api/auth/verify  { contact, code }  -> 200 { token, user } con un JWT
-  El servidor guarda solo el hash del código, lo manda por correo o SMS, lo
-  vence a los 10 minutos y limita los intentos. Aquí todo eso vive en localStorage.
+  Con la API (VITE_API_URL):
+    POST /api/auth/signup  { name, shopName, contact } -> 202, manda el código (409 si la cuenta ya existe)
+    POST /api/auth/code    { contact }                 -> 202, manda el código (404 si no hay cuenta)
+    POST /api/auth/verify  { contact, code }           -> 200 { token, user } con un JWT
+    GET  /api/auth/me                                  -> 200 { id, name }, o 401 si el token ya no sirve
+  El servidor guarda solo el hash del código, lo vence a los 10 minutos y
+  limita los intentos.
+
+  Sin API, lo mismo se simula en localStorage.
 */
 
-const SESSION_KEY = 'session'
 const ACCOUNTS_KEY = 'accounts.v1'
 const CODES_KEY = 'codes.v1'
 
@@ -26,7 +29,7 @@ const CODE_TTL_MS = 10 * 60 * 1000
 const RESEND_AFTER_MS = 30 * 1000
 const MAX_ATTEMPTS = 5
 
-/** Un código mandado que todavía no se usa. */
+/** Un código mandado que todavía no se usa (solo en modo muestra). */
 type PendingCode = {
   code: string
   expiresAt: number
@@ -35,10 +38,17 @@ type PendingCode = {
   signupName: string | null
 }
 
+/** Lo que regresa la API al mandar un código: las fechas llegan como texto ISO. */
+type CodeChallengeDto = Omit<CodeChallenge, 'expiresAt' | 'resendAt'> & { expiresAt: string; resendAt: string }
+
 /** Pide un código para entrar con una cuenta que ya existe. */
 export async function requestLoginCode(contactText: string): Promise<CodeChallenge> {
-  await simulateNetwork()
   const contact = requireContact(contactText)
+  if (isApiEnabled()) {
+    return toChallenge(await apiRequest<CodeChallengeDto>('POST', '/auth/code', { contact: contact.value }))
+  }
+
+  await simulateNetwork()
   if (!findAccount(contact)) {
     const what = contact.kind === 'email' ? 'ese correo' : 'ese teléfono'
     throw new ServiceError('not-found', `No hay una cuenta con ${what}. Revisa cómo lo escribiste o crea una cuenta.`)
@@ -46,23 +56,40 @@ export async function requestLoginCode(contactText: string): Promise<CodeChallen
   return sendCode(contact, null)
 }
 
-/** Pide un código para crear una cuenta nueva. La cuenta se crea al confirmar el código. */
-export async function requestSignupCode(name: string, contactText: string): Promise<CodeChallenge> {
-  await simulateNetwork()
+/**
+ * Pide un código para crear una cuenta nueva con su pastelería. La cuenta se crea
+ * al confirmar el código.
+ */
+export async function requestSignupCode(name: string, shopName: string, contactText: string): Promise<CodeChallenge> {
   const cleanName = name.trim()
   if (!cleanName) throw new ServiceError('invalid', 'Escribe tu nombre.')
+  const cleanShopName = shopName.trim()
+  if (!cleanShopName) throw new ServiceError('invalid', 'Escribe el nombre de tu pastelería.')
   const contact = requireContact(contactText)
+  if (isApiEnabled()) {
+    const body = { name: cleanName, shopName: cleanShopName, contact: contact.value }
+    return toChallenge(await apiRequest<CodeChallengeDto>('POST', '/auth/signup', body))
+  }
+
+  await simulateNetwork()
   if (findAccount(contact)) {
     const what = contact.kind === 'email' ? 'ese correo' : 'ese teléfono'
     throw new ServiceError('conflict', `Ya hay una cuenta con ${what}. Entra con él.`)
   }
+  // En modo muestra no hay pastelerías: solo se revisa que el nombre venga.
   return sendCode(contact, cleanName)
 }
 
 /** Revisa el código. Si es correcto, abre la sesión (y crea la cuenta si era nueva). */
 export async function verifyCode(contactText: string, code: string): Promise<AuthSession> {
-  await simulateNetwork()
   const contact = requireContact(contactText)
+  if (isApiEnabled()) {
+    const session = await apiRequest<AuthSession>('POST', '/auth/verify', { contact: contact.value, code })
+    writeSession(session)
+    return session
+  }
+
+  await simulateNetwork()
   const codes = readCodes()
   const key = contactKey(contact)
   const pending = codes[key]
@@ -99,24 +126,46 @@ export async function verifyCode(contactText: string, code: string): Promise<Aut
   }
 
   const session: AuthSession = { token: `demo-token-${newId()}`, user: { id: account.id, name: account.name } }
-  writeJson(SESSION_KEY, session)
+  writeSession(session)
   return session
 }
 
-/** La sesión guardada en este navegador, si hay. */
+/**
+ * La sesión guardada en este navegador, si hay. Con la API se confirma que el
+ * token siga sirviendo.
+ */
 export async function getCurrentSession(): Promise<AuthSession | null> {
-  // TODO backend: revisar que el JWT no haya vencido o pedir GET /api/auth/me.
-  await simulateNetwork()
-  return readSession()
+  const session = readSession()
+  if (!isApiEnabled()) {
+    await simulateNetwork()
+    return session
+  }
+  if (!session) return null
+  try {
+    const user = await apiRequest<User>('GET', '/auth/me')
+    const fresh = { ...session, user }
+    writeSession(fresh)
+    return fresh
+  } catch (error) {
+    if (error instanceof ServiceError && error.code === 'unauthorized') {
+      clearSession()
+      return null
+    }
+    // Sin conexión no se sabe si el token sirve. Se deja entrar y cada pantalla
+    // muestra su propio error si la API sigue sin responder.
+    return session
+  }
 }
 
 export async function logout(): Promise<void> {
-  removeKey(SESSION_KEY)
+  // El JWT no se puede "apagar" en el servidor: basta con olvidarlo aquí. Vence solo.
+  clearSession()
 }
 
 /** Para los otros servicios: la persona que hace la petición. */
 export function requireCurrentUser(): User {
-  // TODO backend: el servidor sabe quién es por el JWT; si venció, responde 401.
+  // Con la API esto solo evita peticiones sin sesión. Quien decide es el
+  // servidor, que revisa el JWT y responde 401 si ya no sirve.
   const session = readSession()
   if (!session) throw new ServiceError('unauthorized', 'Tu sesión terminó. Entra de nuevo.')
   return session.user
@@ -128,6 +177,10 @@ function requireContact(text: string): Contact {
   const contact = parseContact(text)
   if (!contact) throw new ServiceError('invalid', 'Escribe un correo o un teléfono de 10 dígitos.')
   return contact
+}
+
+function toChallenge(dto: CodeChallengeDto): CodeChallenge {
+  return { ...dto, expiresAt: new Date(dto.expiresAt), resendAt: new Date(dto.resendAt) }
 }
 
 function sendCode(contact: Contact, signupName: string | null): CodeChallenge {
@@ -165,8 +218,4 @@ function findAccount(contact: Contact): Account | undefined {
 
 function readCodes(): Record<string, PendingCode> {
   return readJson<Record<string, PendingCode>>(CODES_KEY) ?? {}
-}
-
-function readSession(): AuthSession | null {
-  return readJson<AuthSession>(SESSION_KEY) ?? null
 }

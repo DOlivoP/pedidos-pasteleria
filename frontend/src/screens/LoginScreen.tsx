@@ -4,6 +4,7 @@ import { LogoFull } from '../components/Logo'
 import { Field, PrimaryButton, TextInput } from '../components/ui'
 import { CODE_LENGTH } from '../services/authService'
 import { errorMessage } from '../services/errors'
+import { isApiEnabled } from '../services/http'
 import { useSession } from '../store/context'
 import type { CodeChallenge } from '../types/user'
 
@@ -11,13 +12,15 @@ type Mode = 'login' | 'signup'
 
 /*
   Entrar o crear una cuenta, en dos pasos:
-  1. La persona escribe su correo o teléfono (y su nombre si la cuenta es nueva).
+  1. La persona escribe su correo o teléfono (y, si la cuenta es nueva, su
+     nombre y el de su pastelería).
   2. Escribe el código de 6 números que le llegó.
 */
 export function LoginScreen() {
   const { signedOutReason, requestLoginCode, requestSignupCode } = useSession()
   const [mode, setMode] = useState<Mode>('login')
   const [name, setName] = useState('')
+  const [shopName, setShopName] = useState('')
   const [contact, setContact] = useState('')
   const [challenge, setChallenge] = useState<CodeChallenge>()
 
@@ -40,15 +43,17 @@ export function LoginScreen() {
           contact={contact}
           challenge={challenge}
           onResent={setChallenge}
-          resend={() => (mode === 'signup' ? requestSignupCode(name, contact) : requestLoginCode(contact))}
+          resend={() => (mode === 'signup' ? requestSignupCode(name, shopName, contact) : requestLoginCode(contact))}
           onBack={() => setChallenge(undefined)}
         />
       ) : (
         <ContactStep
           mode={mode}
           name={name}
+          shopName={shopName}
           contact={contact}
           onName={setName}
+          onShopName={setShopName}
           onContact={setContact}
           onMode={setMode}
           onSent={setChallenge}
@@ -61,16 +66,20 @@ export function LoginScreen() {
 function ContactStep({
   mode,
   name,
+  shopName,
   contact,
   onName,
+  onShopName,
   onContact,
   onMode,
   onSent,
 }: {
   mode: Mode
   name: string
+  shopName: string
   contact: string
   onName: (value: string) => void
+  onShopName: (value: string) => void
   onContact: (value: string) => void
   onMode: (mode: Mode) => void
   onSent: (challenge: CodeChallenge) => void
@@ -83,10 +92,11 @@ function ContactStep({
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (isSignup && !name.trim()) return setError('Escribe tu nombre.')
+    if (isSignup && !shopName.trim()) return setError('Escribe el nombre de tu pastelería.')
     if (!contact.trim()) return setError('Escribe tu correo o tu teléfono.')
     setSending(true)
     try {
-      onSent(isSignup ? await requestSignupCode(name, contact) : await requestLoginCode(contact))
+      onSent(isSignup ? await requestSignupCode(name, shopName, contact) : await requestLoginCode(contact))
     } catch (err) {
       setError(errorMessage(err, 'No pudimos mandar el código. Intenta otra vez.'))
       setSending(false)
@@ -103,6 +113,17 @@ function ContactStep({
       {isSignup && (
         <Field label="Tu nombre" htmlFor="nombre">
           <TextInput id="nombre" autoComplete="name" value={name} onChange={(e) => (onName(e.target.value), setError(''))} />
+        </Field>
+      )}
+
+      {isSignup && (
+        <Field label="Nombre de la pastelería" htmlFor="pasteleria" hint="Así se llamará el link para tus clientes.">
+          <TextInput
+            id="pasteleria"
+            autoComplete="organization"
+            value={shopName}
+            onChange={(e) => (onShopName(e.target.value), setError(''))}
+          />
         </Field>
       )}
 
@@ -137,10 +158,12 @@ function ContactStep({
         </button>
       </p>
 
-      {/* TODO backend: quitar este aviso cuando el inicio de sesión sea real. */}
-      <p className="rounded-md bg-muted px-4 py-3 text-center text-caption text-ink-muted">
-        Modo muestra: entra con <strong className="text-ink">ana@ejemplo.com</strong> o <strong className="text-ink">55 1234 5678</strong>. Los pedidos son de ejemplo.
-      </p>
+      {/* Las cuentas de ejemplo existen en modo muestra y en la API con el perfil dev. */}
+      {(!isApiEnabled() || import.meta.env.DEV) && (
+        <p className="rounded-md bg-muted px-4 py-3 text-center text-caption text-ink-muted">
+          Prueba con <strong className="text-ink">ana@ejemplo.com</strong> o <strong className="text-ink">55 1234 5678</strong>. Los pedidos son de ejemplo.
+        </p>
+      )}
     </form>
   )
 }
@@ -213,10 +236,10 @@ function CodeStep({
         </p>
       </div>
 
-      {/* TODO backend: el código llega por correo o SMS y este aviso desaparece. */}
+      {/* Solo llega en modo muestra o con la API en el perfil dev. TODO backend: mandar el código por correo. */}
       {challenge.demoCode && (
         <p role="status" className="rounded-md bg-primary-soft px-4 py-3 text-center text-label font-normal text-primary-ink">
-          Modo muestra: no se manda nada de verdad. Tu código es{' '}
+          Modo de prueba: no se manda nada de verdad. Tu código es{' '}
           <strong className="font-bold tracking-widest">{challenge.demoCode}</strong>
         </p>
       )}

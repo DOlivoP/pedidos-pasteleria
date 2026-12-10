@@ -60,7 +60,7 @@ export type Session = {
     listo para mostrarse.
   */
   requestLoginCode: (contact: string) => Promise<CodeChallenge>
-  requestSignupCode: (name: string, contact: string) => Promise<CodeChallenge>
+  requestSignupCode: (name: string, shopName: string, contact: string) => Promise<CodeChallenge>
   /** Confirma el código; si es correcto, la app pasa a las pantallas de adentro. */
   verifyCode: (contact: string, code: string) => Promise<void>
   logout: () => void

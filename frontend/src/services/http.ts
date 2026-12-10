@@ -1,4 +1,5 @@
 import { ServiceError, type ServiceErrorCode } from './errors'
+import { readSession } from './session'
 
 /*
   Cliente HTTP para la API. Convierte las respuestas de error (ProblemDetail, con un
@@ -13,11 +14,17 @@ export function isApiEnabled(): boolean {
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 export async function apiRequest<T>(method: Method, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = {}
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  // El JWT de quien entró. La API lo revisa en cada petición; si venció, responde 401.
+  const token = readSession()?.token
+  if (token) headers.Authorization = `Bearer ${token}`
+
   let response: Response
   try {
     response = await fetch(`${import.meta.env.VITE_API_URL}${path}`, {
       method,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      headers: Object.keys(headers).length > 0 ? headers : undefined,
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
@@ -33,6 +40,7 @@ const CODES: Record<number, ServiceErrorCode> = {
   401: 'unauthorized',
   404: 'not-found',
   409: 'conflict',
+  429: 'invalid',
 }
 
 const FALLBACK_MESSAGES: Record<ServiceErrorCode, string> = {

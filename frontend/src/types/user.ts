@@ -6,7 +6,7 @@ export type User = {
 
 /** Lo que regresa el inicio de sesión. */
 export type AuthSession = {
-  /** Con el backend será un JWT que se manda en cada petición. */
+  /** Con la API es un JWT que se manda en cada petición. En modo muestra es un texto cualquiera. */
   token: string
   user: User
 }
@@ -21,8 +21,8 @@ export type CodeChallenge = {
   /** Desde cuándo se puede pedir otro. */
   resendAt: Date
   /**
-   * El código, solo en modo muestra, para poder probar sin correo ni SMS.
-   * TODO backend: el servidor nunca regresa el código; lo manda por correo o SMS.
+   * El código mismo, para probar sin correo ni SMS. Llega en modo muestra y
+   * cuando la API corre con el perfil dev; en cualquier otro caso no viene.
    */
   demoCode?: string
 }
