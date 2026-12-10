@@ -141,6 +141,36 @@ public class Order {
         return payments.stream().map(Payment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
+    /** Lo que falta por pagar. */
+    public BigDecimal remaining() {
+        return totalPrice.subtract(paidSoFar());
+    }
+
+    /**
+     * Reemplaza los datos del formulario. Los productos y extras de antes se quitan de las
+     * listas; por orphanRemoval, Hibernate borra sus filas al guardar. Los pagos no cambian.
+     */
+    public void update(
+            Customer customer,
+            DecorationLevel decoration,
+            String design,
+            Instant deliveryAt,
+            Delivery delivery,
+            BigDecimal totalPrice,
+            List<OrderItem> newItems,
+            List<String> newExtras) {
+        this.customer = customer;
+        this.decoration = decoration;
+        this.design = design;
+        this.deliveryAt = deliveryAt;
+        this.delivery = delivery;
+        this.totalPrice = totalPrice;
+        items.clear();
+        newItems.forEach(this::addItem);
+        extras.clear();
+        extras.addAll(newExtras);
+    }
+
     public void changeStatus(OrderStatus status) {
         this.status = status;
     }

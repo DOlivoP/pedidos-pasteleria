@@ -55,7 +55,12 @@ Necesitas Java 21 y Docker Desktop. Maven no hace falta: el proyecto trae `mvnw`
    ./mvnw spring-boot:run
    ```
 
-Al arrancar, Flyway crea o actualiza las tablas. La API escucha en http://localhost:8080. Para revisar que esté viva y que alcance la base: http://localhost:8080/api/health.
+Al arrancar, Flyway crea o actualiza las tablas. `spring-boot:run` usa el perfil `dev`, que llena la base con una pastelería, dos personas y pedidos de ejemplo la primera vez. La API escucha en http://localhost:8080:
+
+- http://localhost:8080/api/health revisa que la API esté viva y que alcance la base.
+- http://localhost:8080/swagger-ui.html muestra todos los endpoints y deja probarlos desde el navegador.
+
+Hasta que llegue el inicio de sesión, todas las peticiones son de la persona de ejemplo (Ana).
 
 | Comando (en `backend/`) | Qué hace |
 |---|---|

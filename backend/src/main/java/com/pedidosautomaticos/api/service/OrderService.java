@@ -1,0 +1,180 @@
+package com.pedidosautomaticos.api.service;
+
+import com.pedidosautomaticos.api.dto.order.CreateOrderRequest;
+import com.pedidosautomaticos.api.dto.order.OrderFields;
+import com.pedidosautomaticos.api.dto.order.OrderResponse;
+import com.pedidosautomaticos.api.dto.order.PaymentRequest;
+import com.pedidosautomaticos.api.dto.order.StatusChangeRequest;
+import com.pedidosautomaticos.api.dto.order.UpdateOrderRequest;
+import com.pedidosautomaticos.api.exception.ConflictException;
+import com.pedidosautomaticos.api.exception.InvalidRequestException;
+import com.pedidosautomaticos.api.exception.NotFoundException;
+import com.pedidosautomaticos.api.mapper.ApiEnums;
+import com.pedidosautomaticos.api.mapper.OrderMapper;
+import com.pedidosautomaticos.api.model.DecorationLevel;
+import com.pedidosautomaticos.api.model.Order;
+import com.pedidosautomaticos.api.model.OrderStatus;
+import com.pedidosautomaticos.api.model.Payment;
+import com.pedidosautomaticos.api.model.User;
+import com.pedidosautomaticos.api.repository.OrderRepository;
+import com.pedidosautomaticos.api.repository.ShopRepository;
+import com.pedidosautomaticos.api.repository.UserRepository;
+import com.pedidosautomaticos.api.security.CurrentUser;
+import com.pedidosautomaticos.api.security.CurrentUserProvider;
+import java.math.BigDecimal;
+import java.text.NumberFormat;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Las reglas de los pedidos. Cada método público corre en una transacción (@Transactional en
+ * la clase): si algo falla a la mitad, la base queda como estaba antes de empezar.
+ */
+@Service
+@Transactional
+public class OrderService {
+
+    public static final String STALE_MESSAGE = "Alguien más cambió este pedido. Recárgalo y vuelve a intentarlo.";
+    private static final Duration MAX_RANGE = Duration.ofDays(400);
+
+    private final OrderRepository orders;
+    private final ShopRepository shops;
+    private final UserRepository users;
+    private final CurrentUserProvider currentUser;
+    private final OrderMapper mapper;
+
+    /**
+     * Inyección por constructor: Spring ve que la clase necesita estas cinco piezas, las busca
+     * entre sus beans y las pasa al crearla. Con un solo constructor no hace falta @Autowired.
+     */
+    public OrderService(
+            OrderRepository orders,
+            ShopRepository shops,
+            UserRepository users,
+            CurrentUserProvider currentUser,
+            OrderMapper mapper) {
+        this.orders = orders;
+        this.shops = shops;
+        this.users = users;
+        this.currentUser = currentUser;
+        this.mapper = mapper;
+    }
+
+    /** readOnly: Hibernate no revisa si hubo cambios al terminar, y PostgreSQL puede optimizar la lectura. */
+    @Transactional(readOnly = true)
+    public List<OrderResponse> findBetween(Instant from, Instant to) {
+        if (!from.isBefore(to)) {
+            throw new InvalidRequestException("La fecha inicial debe ser antes que la final.");
+        }
+        if (Duration.between(from, to).compareTo(MAX_RANGE) > 0) {
+            throw new InvalidRequestException("Pide como máximo 400 días de pedidos a la vez.");
+        }
+        return orders.findDeliveriesBetween(currentUser.get().shopId(), from, to).stream()
+                .map(mapper::toResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public OrderResponse find(UUID id) {
+        return mapper.toResponse(load(id));
+    }
+
+    public OrderResponse create(CreateOrderRequest request) {
+        BigDecimal deposit = request.deposit() == null ? BigDecimal.ZERO : request.deposit();
+        if (deposit.compareTo(request.totalPrice()) > 0) {
+            throw new InvalidRequestException(
+                    "El anticipo no puede ser mayor al precio (" + money(request.totalPrice()) + ").");
+        }
+
+        CurrentUser me = currentUser.get();
+        // getReferenceById no consulta la base: crea un proxy con el id, suficiente para la llave foránea.
+        User author = users.getReferenceById(me.userId());
+        Order order = new Order(
+                shops.getReferenceById(me.shopId()),
+                mapper.toCustomer(request.customer()),
+                decoration(request),
+                design(request),
+                request.deliveryAt(),
+                mapper.toDelivery(request.delivery()),
+                request.totalPrice(),
+                author);
+        request.items().stream().map(mapper::toItem).forEach(order::addItem);
+        mapper.cleanExtras(request.extras()).forEach(order::addExtra);
+        if (deposit.signum() > 0) {
+            order.addPayment(new Payment(deposit, Instant.now(), author));
+        }
+        return saveAndMap(order);
+    }
+
+    public OrderResponse update(UUID id, UpdateOrderRequest request) {
+        Order order = load(id);
+        // La app manda la versión que tenía cuando abrió el formulario. Si ya no es la de la
+        // base, alguien guardó cambios mientras tanto y estos los borrarían.
+        if (order.getVersion() != request.version()) {
+            throw new ConflictException(STALE_MESSAGE);
+        }
+        BigDecimal paid = order.paidSoFar();
+        if (request.totalPrice().compareTo(paid) < 0) {
+            throw new InvalidRequestException(
+                    "El precio no puede ser menor a lo que ya pagaron (" + money(paid) + ").");
+        }
+        order.update(
+                mapper.toCustomer(request.customer()),
+                decoration(request),
+                design(request),
+                request.deliveryAt(),
+                mapper.toDelivery(request.delivery()),
+                request.totalPrice(),
+                request.items().stream().map(mapper::toItem).toList(),
+                mapper.cleanExtras(request.extras()));
+        return saveAndMap(order);
+    }
+
+    public OrderResponse changeStatus(UUID id, StatusChangeRequest request) {
+        Order order = load(id);
+        order.changeStatus(ApiEnums.fromApi(OrderStatus.class, request.status(), "el estado"));
+        return saveAndMap(order);
+    }
+
+    public OrderResponse addPayment(UUID id, PaymentRequest request) {
+        Order order = load(id);
+        // Un pago de más casi siempre es un error de dedo.
+        BigDecimal remaining = order.remaining();
+        if (request.amount().compareTo(remaining) > 0) {
+            throw new InvalidRequestException("Es más de lo que falta (" + money(remaining) + ").");
+        }
+        order.addPayment(new Payment(request.amount(), Instant.now(), users.getReferenceById(currentUser.get().userId())));
+        return saveAndMap(order);
+    }
+
+    /** Busca el pedido solo dentro de la pastelería de quien pregunta. */
+    private Order load(UUID id) {
+        return orders.findByIdAndShopId(id, currentUser.get().shopId())
+                .orElseThrow(() -> new NotFoundException("No encontramos ese pedido."));
+    }
+
+    /**
+     * saveAndFlush escribe en la base ahora y no al final de la transacción. Así Hibernate ya
+     * subió la versión y la respuesta lleva la nueva, que la app mandará en su siguiente cambio.
+     */
+    private OrderResponse saveAndMap(Order order) {
+        return mapper.toResponse(orders.saveAndFlush(order));
+    }
+
+    private static DecorationLevel decoration(OrderFields fields) {
+        return ApiEnums.fromApi(DecorationLevel.class, fields.decoration(), "el nivel de decoración");
+    }
+
+    private static String design(OrderFields fields) {
+        return fields.design() == null ? "" : fields.design().trim();
+    }
+
+    private static String money(BigDecimal amount) {
+        return NumberFormat.getCurrencyInstance(Locale.forLanguageTag("es-MX")).format(amount);
+    }
+}
