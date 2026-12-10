@@ -447,3 +447,51 @@ Una tabla `customers`. Permitiría ver el historial de cada cliente; queda como 
 ¿Qué es el bloqueo optimista y cuándo usarías el pesimista?
 
 El optimista asume que los choques son raros. Cada fila tiene una versión; al guardar, la actualización incluye `WHERE version = ?`, y si otra persona guardó antes no se actualiza nada y la app recibe un error para avisar. No bloquea a nadie mientras se edita. El pesimista bloquea la fila al leerla (`SELECT ... FOR UPDATE`) hasta que termina la transacción. Conviene cuando los choques son frecuentes y caros, como descontar inventario o apartar un asiento, y siempre con transacciones cortas.
+
+## 15. API de pedidos: DTOs con records, errores con ProblemDetail y dos modos en el frontend
+
+10 de diciembre de 2026, Fase 9.
+
+### Decisión
+
+La API de pedidos (`/api/orders`) responde con el mismo JSON que ya usaba el frontend en `localStorage`. Los DTOs son records de Java. Los productos y la forma de entrega son `sealed interface`, y Jackson elige el record por el campo `kind` o `method`. Los enums viajan con los nombres de la app (`in-person`, `pending`) y `ApiEnums` los traduce a los de la base (`IN_PERSON`, `PENDING`).
+
+Bean Validation revisa los datos sueltos (que haya nombre, que el precio sea positivo). `OrderService` revisa las reglas que dependen del pedido guardado: el anticipo no pasa del precio, el precio no queda debajo de lo pagado y un pago no pasa de lo que falta. Los errores pasan por un `@RestControllerAdvice` que responde `ProblemDetail` con el mensaje en español.
+
+Al editar, la app manda la `version` que tenía. Si ya no es la de la base, la API responde 409. Si dos peticiones chocan al mismo tiempo, `@Version` lo detecta y también responde 409.
+
+Tres decisiones de esta fase:
+
+1. **Quién hace la petición.** Una interfaz `CurrentUserProvider`. Por ahora la implementa `DemoCurrentUserProvider`, que siempre regresa a Ana. En la Fase 10 se cambia por una que lea el JWT.
+2. **Cómo cambia el frontend.** Con `VITE_API_URL` la app usa la API; sin ella, el modo muestra de siempre. En desarrollo, Vite manda `/api` a `localhost:8080`.
+3. **Datos de ejemplo.** `DevDataSeeder`, una clase que solo existe con el perfil `dev` y crea los datos si la base está vacía, con fechas contadas desde hoy.
+
+### Por qué
+
+Con el mismo JSON, en React solo cambió la capa de servicios. Las pantallas no se tocaron, salvo para mandar la versión al editar.
+
+Las reglas de los DTOs se copiaron del formulario de la app. Al probar en el navegador apareció una diferencia que las pruebas no vieron: la app deja el relleno, el sabor y el teléfono vacíos, y la API los rechazaba. Ahora la API acepta lo mismo que la app.
+
+La interfaz `CurrentUserProvider` deja el cambio de la Fase 10 en un solo lugar. Los servicios piden "el usuario actual" y no saben de dónde sale.
+
+Con los dos modos, la demo pública sigue funcionando sin servidor y las pruebas del frontend no necesitan Java.
+
+Las fechas de los datos de ejemplo se calculan al arrancar. Con fechas fijas en SQL, en un mes todos los pedidos serían viejos y la pantalla de hoy estaría vacía.
+
+### Otras opciones
+
+Mandar el usuario en un encabezado (`X-User-Id`). Es fácil de probar con curl, pero cualquiera podría hacerse pasar por otra persona y habría que quitarlo después.
+
+Reemplazar el modo muestra por la API. Hay menos código, pero la demo dejaría de funcionar sin servidor.
+
+Los datos de ejemplo como migración de Flyway en una carpeta solo para desarrollo. Las fechas quedarían fijas.
+
+MapStruct para los mapeadores. Ahorra código, pero genera clases que no se ven, y en este proyecto conviene ver cada campo.
+
+Responder errores con un formato propio (`{ code, message }`). `ProblemDetail` es un estándar (RFC 9457) que Spring ya trae.
+
+### Pregunta de entrevista
+
+¿Por qué los controladores regresan DTOs y no las entidades?
+
+Por cuatro razones. La entidad tiene datos que no deben salir, como el correo de quien registró el pedido. Las relaciones `LAZY` fallan al convertirse a JSON fuera de la transacción, o disparan consultas de más. El JSON queda atado a las tablas: cambiar una columna rompería la app. Y la entidad tiene reglas propias (constructores, métodos como `addPayment`) que no encajan con lo que manda el cliente. Con DTOs, la API y la base cambian cada una por su lado, y el mapeador es el único lugar que conoce las dos.

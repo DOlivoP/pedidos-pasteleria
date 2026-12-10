@@ -7,15 +7,15 @@ Cada función de `src/services/` corresponde a un endpoint. Cuando la API exista
 ## Convenciones
 
 - Todo vive bajo `/api`. Lo que usan los clientes sin cuenta vive bajo `/api/public`.
-- El JSON usa los DTOs de `src/services/dto.ts`. Las fechas van como texto ISO 8601 (`2026-12-12T15:00:00-06:00`) y el dinero en pesos enteros. En Java el dinero será `BigDecimal`.
-- Los errores regresan `{ code, message }`. El `code` es uno de los que ya entiende `ServiceError`:
+- El JSON usa los DTOs de `src/services/dto.ts`. Las fechas van como texto ISO 8601 (`2026-12-12T15:00:00Z`) y el dinero como número en pesos, con hasta dos decimales. En Java el dinero es `BigDecimal`.
+- Los errores regresan un `ProblemDetail` (`{ status, title, detail }`) y `detail` trae el mensaje en español. `src/services/http.ts` convierte el código HTTP en uno de los que ya entiende `ServiceError`:
 
 | `code` | HTTP | Cuándo |
 |---|---|---|
 | `invalid` | 400 | Falta un dato o no cumple una regla |
 | `unauthorized` | 401 | No hay sesión o el token venció |
 | `not-found` | 404 | El pedido, modelo o pastelería no existe |
-| `conflict` | 409 | La solicitud ya se revisó, o la cuenta ya existe |
+| `conflict` | 409 | Alguien más cambió el pedido, la solicitud ya se revisó o la cuenta ya existe |
 | `unknown` | 500 | Cualquier otra cosa |
 
 - Con sesión quiere decir que la petición lleva `Authorization: Bearer <JWT>`.
@@ -35,18 +35,18 @@ El servidor guarda solo el hash del código, lo vence a los 10 minutos, limita l
 
 ### Pedidos (`ordersService.ts`)
 
-| Método y ruta | Qué hace |
-|---|---|
-| `GET /api/orders?from=&to=` | Los pedidos de un rango de fechas, para no traer todo el historial |
-| `GET /api/orders/{id}` | Un pedido |
-| `POST /api/orders` | Crea un pedido. Con `requestId`, también acepta la solicitud |
-| `PUT /api/orders/{id}` | Cambia los datos del pedido |
-| `PATCH /api/orders/{id}/status` `{ status }` | Entregado, cancelado o pendiente |
-| `POST /api/orders/{id}/payments` `{ amount }` | Registra un pago. 400 si es más de lo que falta |
-| `POST /api/orders/{id}/photos` | Sube una foto (multipart, con `kind`) |
-| `DELETE /api/orders/{id}/photos/{photoId}` | Quita la foto y borra el archivo |
+| Método y ruta | Estado | Qué hace |
+|---|---|---|
+| `GET /api/orders?from=&to=` | Hecho (Fase 9) | Los pedidos de un rango de fechas, de hasta dos años |
+| `GET /api/orders/{id}` | Hecho (Fase 9) | Un pedido |
+| `POST /api/orders` | Hecho (Fase 9) | Crea un pedido, con anticipo opcional |
+| `PUT /api/orders/{id}` | Hecho (Fase 9) | Cambia los datos del pedido. Lleva `version`; si ya no es la del pedido, responde 409 |
+| `PATCH /api/orders/{id}/status` `{ status }` | Hecho (Fase 9) | Entregado, cancelado o pendiente |
+| `POST /api/orders/{id}/payments` `{ amount }` | Hecho (Fase 9) | Registra un pago. 400 si es más de lo que falta |
+| `POST /api/orders/{id}/photos` | Fase 12 | Sube una foto (multipart, con `kind`) |
+| `DELETE /api/orders/{id}/photos/{photoId}` | Fase 12 | Quita la foto y borra el archivo |
 
-Todos piden sesión. `POST /api/orders` con `requestId` es un solo método `@Transactional`: crea el pedido, copia las fotos y marca la solicitud como aceptada. Si la solicitud ya se revisó, responde 409.
+Todos pedirán sesión desde la Fase 10. Hasta entonces, la API trata cada petición como si fuera de Ana (`DemoCurrentUserProvider`). Falta que `POST /api/orders` reciba `requestId` y, en un solo método `@Transactional`, cree el pedido, copie las fotos y marque la solicitud como aceptada, respondiendo 409 si ya se revisó. Eso llega con las solicitudes, en la Fase 11. Hoy el frontend hace esos pasos por separado.
 
 ### Lista de precios (`pricesService.ts`)
 
