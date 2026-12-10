@@ -91,6 +91,11 @@ export type Order = {
   status: OrderStatus
   createdBy: User
   createdAt: Date
+  /**
+   * Sube cada vez que el pedido cambia. Al editar se manda la que se tenía: si ya no es la
+   * del servidor, alguien más lo cambió mientras tanto y la edición se rechaza.
+   */
+  version: number
 }
 
 /**

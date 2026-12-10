@@ -127,6 +127,7 @@ export function createSampleOrders(now: Date = new Date()): Order[] {
       status,
       createdBy,
       createdAt,
+      version: 0,
     }
   }
 

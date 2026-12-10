@@ -55,7 +55,7 @@ describe('ordersService', () => {
 
   it('edita un pedido sin tocar pagos ni estado', async () => {
     const created = await createOrder(sampleInput({ deposit: 200 }))
-    const updated = await updateOrder(created.id, { ...sampleInput(), totalPrice: 1200, design: 'Sin decoración' })
+    const updated = await updateOrder(created.id, { ...sampleInput(), totalPrice: 1200, design: 'Sin decoración' }, created.version)
     expect(updated.totalPrice).toBe(1200)
     expect(updated.design).toBe('Sin decoración')
     expect(updated.payments).toEqual(created.payments)
@@ -96,9 +96,16 @@ describe('ordersService', () => {
 
   it('no deja bajar el precio por debajo de lo ya pagado', async () => {
     const created = await createOrder(sampleInput({ totalPrice: 900, deposit: 500 }))
-    await expect(updateOrder(created.id, sampleInput({ totalPrice: 400 }))).rejects.toMatchObject({ code: 'invalid' })
-    const updated = await updateOrder(created.id, sampleInput({ totalPrice: 500 }))
+    await expect(updateOrder(created.id, sampleInput({ totalPrice: 400 }), created.version)).rejects.toMatchObject({ code: 'invalid' })
+    const updated = await updateOrder(created.id, sampleInput({ totalPrice: 500 }), created.version)
     expect(updated.totalPrice).toBe(500)
+  })
+
+  it('rechaza editar con una versión vieja, como la API', async () => {
+    const created = await createOrder(sampleInput())
+    const updated = await updateOrder(created.id, sampleInput({ design: 'Primer cambio' }), created.version)
+    expect(updated.version).toBe(created.version + 1)
+    await expect(updateOrder(created.id, sampleInput({ design: 'Segundo cambio' }), created.version)).rejects.toMatchObject({ code: 'conflict' })
   })
 
   it('avisa si el pedido no existe', async () => {

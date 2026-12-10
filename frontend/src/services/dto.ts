@@ -34,6 +34,8 @@ export function orderFromDto(dto: OrderDto): Order {
     extras: dto.extras ?? [],
     // Ni los de antes de la Fase 5 traen fotos.
     photos: dto.photos ?? [],
+    // Ni los de antes de la Fase 9 traen versión.
+    version: dto.version ?? 0,
     deliveryAt: new Date(dto.deliveryAt),
     createdAt: new Date(dto.createdAt),
     payments: dto.payments.map(paymentFromDto),

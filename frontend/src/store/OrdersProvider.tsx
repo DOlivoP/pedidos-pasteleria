@@ -117,7 +117,7 @@ export function OrdersProvider({ children, onUnauthorized }: { children: ReactNo
       showError,
       getOrder: (id) => orders.find((o) => o.id === id),
       createOrder: (input) => run(undefined, 'Pedido guardado', () => ordersService.createOrder(input)),
-      updateOrder: (id, input) => run(id, 'Cambios guardados', () => ordersService.updateOrder(id, input)),
+      updateOrder: (id, input, version) => run(id, 'Cambios guardados', () => ordersService.updateOrder(id, input, version)),
       addPayment: (id, amount) => run(id, 'Pago registrado', () => ordersService.addPayment(id, amount)),
       setStatus: (id, newStatus) => run(id, STATUS_MESSAGES[newStatus], () => ordersService.updateOrderStatus(id, newStatus)),
       addPhoto: (id, blob, kind) => run(id, 'Foto agregada', () => ordersService.addOrderPhoto(id, blob, kind)),

@@ -10,11 +10,14 @@ import { assertReviewable, markAccepted } from './requestsService'
 import { readModel } from './catalogService'
 import { copyPhoto, deletePhoto, uploadPhoto } from './photosService'
 import type { OrderPhoto } from '../types/order'
+import * as api from './api/ordersApi'
+import { isApiEnabled } from './http'
 
 /*
-  Pedidos. Cada función regresa una promesa, igual que una llamada a la API.
-  Por ahora los pedidos viven en localStorage, guardados como DTOs (JSON).
-  Cuando llegue el backend, solo cambia el cuerpo de estas funciones.
+  Pedidos. Cada función regresa una promesa y funciona de dos formas:
+  - Con VITE_API_URL, habla con la API de Spring Boot (ver api/ordersApi.ts).
+  - Sin ella, en modo muestra: los pedidos viven en localStorage, guardados como DTOs (JSON).
+  Las pantallas no saben cuál de las dos se usa.
 */
 
 const ORDERS_KEY = 'orders.v1'
@@ -45,16 +48,17 @@ function findIndex(orders: OrderDto[], id: string): number {
   return index
 }
 
-/** Cambia un pedido guardado y regresa cómo quedó. */
 /** Lo que ya se pagó de un pedido guardado. */
 function paidSoFar(order: OrderDto): number {
   return order.payments.reduce((sum, p) => sum + p.amount, 0)
 }
 
+/** Cambia un pedido guardado, le sube la versión, como haría la base, y regresa cómo quedó. */
 function change(id: string, apply: (order: OrderDto) => OrderDto): Order {
   const orders = loadAll()
   const index = findIndex(orders, id)
-  orders[index] = apply(orders[index])
+  const changed = apply(orders[index])
+  orders[index] = { ...changed, version: (changed.version ?? 0) + 1 }
   saveAll(orders)
   return orderFromDto(orders[index])
 }
@@ -69,29 +73,44 @@ function validate(input: OrderInput): void {
   if (input.delivery.method === 'delivery' && !input.delivery.address.trim()) throw new ServiceError('invalid', 'Falta la dirección de entrega.')
 }
 
-// TODO backend: GET /api/orders (con un rango de fechas para no traer todo el historial).
 export async function getOrders(): Promise<Order[]> {
+  if (isApiEnabled()) return api.getOrders()
   await simulateNetwork()
   requireCurrentUser()
   return loadAll().map(orderFromDto)
 }
 
-// TODO backend: GET /api/orders/{id}
 export async function getOrder(id: string): Promise<Order> {
+  if (isApiEnabled()) return api.getOrder(id)
   await simulateNetwork()
   requireCurrentUser()
   const orders = loadAll()
   return orderFromDto(orders[findIndex(orders, id)])
 }
 
-// TODO backend: POST /api/orders. Con requestId, el pedido y la solicitud se guardan en una sola transacción.
+/**
+ * Con requestId, el pedido sale de una solicitud del link público: se queda con sus fotos y la
+ * solicitud se marca como aceptada.
+ * TODO backend (Fase 11): con las solicitudes en la API, el pedido y la solicitud se guardan
+ * en una sola transacción. Hoy, si la app se cierra entre los dos pasos, la solicitud queda
+ * sin marcar aunque el pedido ya exista.
+ */
 export async function createOrder(input: CreateOrderInput): Promise<Order> {
-  await simulateNetwork()
   validate(input)
   if (input.deposit < 0) throw new ServiceError('invalid', 'El anticipo no puede ser negativo.')
   if (input.deposit > input.totalPrice) throw new ServiceError('invalid', `El anticipo no puede ser mayor al precio (${formatPrice(input.totalPrice)}).`)
-  const user = requireCurrentUser()
   const request = input.requestId ? assertReviewable(input.requestId) : undefined
+  if (isApiEnabled()) {
+    const created = await api.createOrder(input)
+    if (!request) return created
+    const photos = await photosFromRequest(request.referencePhotoId, request.modelId)
+    api.writeOrderPhotos(created.id, photos)
+    markAccepted(request.id, created.id)
+    return { ...created, photos }
+  }
+
+  await simulateNetwork()
+  const user = requireCurrentUser()
   const photos = request ? await photosFromRequest(request.referencePhotoId, request.modelId) : []
   const now = new Date().toISOString()
   const id = newId()
@@ -103,37 +122,40 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
     status: 'pending',
     createdBy: user,
     createdAt: now,
+    version: 0,
   }
   const orders = loadAll()
   orders.push(order)
   saveAll(orders)
-  if (input.requestId) markAccepted(input.requestId, id)
+  if (request) markAccepted(request.id, id)
   return orderFromDto(order)
 }
 
-// TODO backend: PUT /api/orders/{id}
-export async function updateOrder(id: string, input: OrderInput): Promise<Order> {
-  await simulateNetwork()
+/** version: la que tenía el pedido cuando se abrió el formulario. */
+export async function updateOrder(id: string, input: OrderInput, version: number): Promise<Order> {
   validate(input)
+  if (isApiEnabled()) return api.updateOrder(id, input, version)
+  await simulateNetwork()
   requireCurrentUser()
   return change(id, (order) => {
+    if ((order.version ?? 0) !== version) throw new ServiceError('conflict', 'Alguien más cambió este pedido. Recárgalo y vuelve a intentarlo.')
     const paid = paidSoFar(order)
     if (input.totalPrice < paid) throw new ServiceError('invalid', `El precio no puede ser menor a lo que ya pagaron (${formatPrice(paid)}).`)
     return { ...order, ...orderInputToDto(input) }
   })
 }
 
-// TODO backend: PATCH /api/orders/{id}/status
 export async function updateOrderStatus(id: string, status: OrderStatus): Promise<Order> {
+  if (isApiEnabled()) return api.updateOrderStatus(id, status)
   await simulateNetwork()
   requireCurrentUser()
   return change(id, (order) => ({ ...order, status }))
 }
 
-// TODO backend: POST /api/orders/{id}/payments
 export async function addPayment(id: string, amount: number): Promise<Order> {
-  await simulateNetwork()
   if (!(amount > 0)) throw new ServiceError('invalid', 'Escribe cuánto pagaron.')
+  if (isApiEnabled()) return api.addPayment(id, amount)
+  await simulateNetwork()
   const user = requireCurrentUser()
   return change(id, (order) => {
     // Un pago de más casi siempre es un error de dedo; si dejan propina, se anota en el diseño.
@@ -163,18 +185,31 @@ async function photosFromRequest(referencePhotoId: string | undefined, modelId: 
   return photos
 }
 
-// TODO backend: POST /api/orders/{id}/photos (multipart, con el tipo de foto)
+// TODO backend (Fase 12): POST /api/orders/{id}/photos (multipart, con el tipo de foto)
 export async function addOrderPhoto(id: string, blob: Blob, kind: OrderPhoto['kind']): Promise<Order> {
+  if (isApiEnabled()) {
+    // Primero se revisa que el pedido exista, para no subir una foto que nadie va a usar.
+    const order = await api.getOrder(id)
+    const photos = [...order.photos, { id: await uploadPhoto(blob), kind }]
+    api.writeOrderPhotos(id, photos)
+    return { ...order, photos }
+  }
   await simulateNetwork()
   requireCurrentUser()
-  // Primero se revisa que el pedido exista, para no subir una foto que nadie va a usar.
   findIndex(loadAll(), id)
   const photoId = await uploadPhoto(blob)
   return change(id, (order) => ({ ...order, photos: [...(order.photos ?? []), { id: photoId, kind }] }))
 }
 
-// TODO backend: DELETE /api/orders/{id}/photos/{photoId}
+// TODO backend (Fase 12): DELETE /api/orders/{id}/photos/{photoId}
 export async function removeOrderPhoto(id: string, photoId: string): Promise<Order> {
+  if (isApiEnabled()) {
+    const order = await api.getOrder(id)
+    const photos = order.photos.filter((p) => p.id !== photoId)
+    api.writeOrderPhotos(id, photos)
+    await deletePhoto(photoId)
+    return { ...order, photos }
+  }
   await simulateNetwork()
   requireCurrentUser()
   const order = change(id, (o) => ({ ...o, photos: (o.photos ?? []).filter((p) => p.id !== photoId) }))

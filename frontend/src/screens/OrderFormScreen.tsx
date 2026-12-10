@@ -175,7 +175,7 @@ function OrderForm({ existing, day, request }: { existing: Order | undefined; da
 
     // Si falla, el aviso de error aparece arriba y el formulario se queda como estaba.
     setSaving(true)
-    const saved = existing ? await updateOrder(existing.id, input) : await createOrder({ ...input, deposit: toNumber(draft.deposit), requestId: request?.id })
+    const saved = existing ? await updateOrder(existing.id, input, existing.version) : await createOrder({ ...input, deposit: toNumber(draft.deposit), requestId: request?.id })
     if (!saved) {
       setSaving(false)
       return

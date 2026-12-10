@@ -23,6 +23,11 @@ function brandHtml(): Plugin {
 }
 
 export default defineConfig({
+  // En desarrollo, las peticiones a /api van a Spring Boot. Así la app y la API parecen del
+  // mismo origen y el navegador no pide permisos de CORS.
+  server: {
+    proxy: { '/api': 'http://localhost:8080' },
+  },
   plugins: [
     react(),
     tailwindcss(),
@@ -59,5 +64,7 @@ export default defineConfig({
     // jsdom simula el navegador (window, localStorage) para probar los servicios.
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // Las pruebas usan siempre los datos de ejemplo, aunque tu .env.local apunte a la API.
+    env: { VITE_API_URL: '' },
   },
 })

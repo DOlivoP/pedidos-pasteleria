@@ -34,7 +34,8 @@ export type OrdersStore = {
     (en ese caso el aviso de error ya se muestra; quien llama no tiene que hacer nada).
   */
   createOrder: (input: CreateOrderInput) => Promise<Order | undefined>
-  updateOrder: (orderId: string, input: OrderInput) => Promise<Order | undefined>
+  /** version: la que tenía el pedido cuando se abrió el formulario. */
+  updateOrder: (orderId: string, input: OrderInput, version: number) => Promise<Order | undefined>
   addPayment: (orderId: string, amount: number) => Promise<Order | undefined>
   setStatus: (orderId: string, status: OrderStatus) => Promise<Order | undefined>
   addPhoto: (orderId: string, blob: Blob, kind: OrderPhoto['kind']) => Promise<Order | undefined>
