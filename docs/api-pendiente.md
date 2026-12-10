@@ -1,6 +1,6 @@
 # La API que falta construir
 
-Este documento junta los 29 comentarios `// TODO backend` del frontend. Sirve como punto de partida para la etapa de Spring Boot: dice qué endpoints necesita la app, quién puede llamarlos y qué hace hoy el modo muestra en su lugar.
+Este documento junta los comentarios `// TODO backend` del frontend (quedan 21). Sirve como punto de partida para la etapa de Spring Boot: dice qué endpoints necesita la app, quién puede llamarlos y qué hace hoy el modo muestra en su lugar.
 
 Cada función de `src/services/` corresponde a un endpoint. Cuando la API exista, esas funciones cambian `localStorage` por `fetch` y las pantallas no se tocan.
 
@@ -16,6 +16,7 @@ Cada función de `src/services/` corresponde a un endpoint. Cuando la API exista
 | `unauthorized` | 401 | No hay sesión o el token venció |
 | `not-found` | 404 | El pedido, modelo o pastelería no existe |
 | `conflict` | 409 | Alguien más cambió el pedido, la solicitud ya se revisó o la cuenta ya existe |
+| `invalid` | 429 | Se pidió otro código demasiado pronto |
 | `unknown` | 500 | Cualquier otra cosa |
 
 - Con sesión quiere decir que la petición lleva `Authorization: Bearer <JWT>`.
@@ -24,14 +25,14 @@ Cada función de `src/services/` corresponde a un endpoint. Cuando la API exista
 
 ### Inicio de sesión (`authService.ts`)
 
-| Método y ruta | Sesión | Qué hace |
-|---|---|---|
-| `POST /api/auth/signup` `{ name, contact }` | No | Crea la cuenta y manda el código. 409 si ya existe |
-| `POST /api/auth/code` `{ contact }` | No | Manda un código para entrar. 404 si no hay cuenta |
-| `POST /api/auth/verify` `{ contact, code }` | No | Regresa `{ token, user }` |
-| `GET /api/auth/me` | Sí | Regresa el usuario, o 401 si el token venció |
+| Método y ruta | Sesión | Estado | Qué hace |
+|---|---|---|---|
+| `POST /api/auth/signup` `{ name, shopName, contact }` | No | Hecho (Fase 10) | Manda el código. La cuenta y su pastelería se crean al confirmarlo. 409 si ya existe |
+| `POST /api/auth/code` `{ contact }` | No | Hecho (Fase 10) | Manda un código para entrar. 404 si no hay cuenta, 429 si pasaron menos de 30 segundos desde el anterior |
+| `POST /api/auth/verify` `{ contact, code }` | No | Hecho (Fase 10) | Regresa `{ token, user }` |
+| `GET /api/auth/me` | Sí | Hecho (Fase 10) | Regresa el usuario, o 401 si el token venció |
 
-El servidor guarda solo el hash del código, lo vence a los 10 minutos, limita los intentos y nunca lo regresa en la respuesta. Hoy `demoCode` lo muestra en pantalla y `LoginScreen` tiene dos avisos de "modo muestra" que se quitan.
+El servidor guarda solo el hash del código, lo vence a los 10 minutos y lo borra al quinto intento fallido. Falta mandarlo de verdad: hoy `LogCodeSender` lo escribe en el log, y con el perfil `dev` la respuesta trae `demoCode` para que la app lo muestre. Antes de publicar la app hay que cambiar `LogCodeSender` por uno que mande correos.
 
 ### Pedidos (`ordersService.ts`)
 
@@ -46,7 +47,7 @@ El servidor guarda solo el hash del código, lo vence a los 10 minutos, limita l
 | `POST /api/orders/{id}/photos` | Fase 12 | Sube una foto (multipart, con `kind`) |
 | `DELETE /api/orders/{id}/photos/{photoId}` | Fase 12 | Quita la foto y borra el archivo |
 
-Todos pedirán sesión desde la Fase 10. Hasta entonces, la API trata cada petición como si fuera de Ana (`DemoCurrentUserProvider`). Falta que `POST /api/orders` reciba `requestId` y, en un solo método `@Transactional`, cree el pedido, copie las fotos y marque la solicitud como aceptada, respondiendo 409 si ya se revisó. Eso llega con las solicitudes, en la Fase 11. Hoy el frontend hace esos pasos por separado.
+Todos piden sesión desde la Fase 10, y cada uno ve solo los pedidos de la pastelería del token. Falta que `POST /api/orders` reciba `requestId` y, en un solo método `@Transactional`, cree el pedido, copie las fotos y marque la solicitud como aceptada, respondiendo 409 si ya se revisó. Eso llega con las solicitudes, en la Fase 11. Hoy el frontend hace esos pasos por separado.
 
 ### Lista de precios (`pricesService.ts`)
 
@@ -95,7 +96,7 @@ Los endpoints públicos necesitan un límite por IP y por teléfono (por ejemplo
 
 ## Lo que el servidor hace y el modo muestra no
 
-**Varias pastelerías.** Hoy hay una sola, en `brand.ts`. En la API cada tabla lleva `shop_id`, cada consulta filtra por la pastelería del token y el `slug` es único. El logo, el color y el nombre se guardan por pastelería; al elegir el color hay que validar el contraste AA (`brand.ts`).
+**Varias pastelerías.** En la API ya hay varias: cada tabla lleva `shop_id`, cada consulta filtra por la pastelería del token y el `slug` es único. La app todavía muestra el nombre y el link de `brand.ts`. El logo, el color y el nombre se guardan por pastelería; al elegir el color hay que validar el contraste AA (`brand.ts`).
 
 **Roles.** Por ahora todos los usuarios pueden todo. La primera regla es que solo la dueña cambia precios.
 
@@ -111,19 +112,18 @@ Los endpoints públicos necesitan un límite por IP y por teléfono (por ejemplo
 
 | Archivo | Comentarios | Tema |
 |---|---|---|
-| `services/ordersService.ts` | 8 | Endpoints de pedidos y fotos del pedido |
-| `services/authService.ts` | 3 | Código por correo o SMS, JWT, sesión vencida |
+| `services/ordersService.ts` | 3 | Fotos del pedido y aceptar una solicitud en un solo paso |
 | `config/brand.ts` | 3 | Logo, contraste del color, slug único |
+| `services/api/ordersApi.ts` | 2 | Fotos del pedido en el navegador, historial por rango |
 | `services/photosService.ts` | 2 | Endpoints de fotos, límite por IP |
 | `services/pricesService.ts` | 2 | Endpoints de precios, permiso para cambiarlos |
 | `services/requestsService.ts` | 2 | Endpoints públicos y bandeja |
-| `screens/LoginScreen.tsx` | 2 | Avisos de modo muestra |
+| `screens/LoginScreen.tsx` | 1 | Mandar el código por correo |
 | `services/catalogService.ts` | 1 | Endpoints del catálogo |
 | `screens/PricesScreen.tsx` | 1 | Solo la dueña guarda |
 | `screens/PublicOrderScreen.tsx` | 1 | Foto huérfana si falla la solicitud |
 | `screens/SettingsScreen.tsx` | 1 | Dominio propio |
 | `store/RequestsProvider.tsx` | 1 | Solicitudes nuevas en vivo |
-| `types/user.ts` | 1 | El servidor nunca regresa el código |
 | `utils/requestMessages.ts` | 1 | WhatsApp automático (con costo) |
 
 Para volver a contarlos:

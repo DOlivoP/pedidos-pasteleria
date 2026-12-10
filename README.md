@@ -43,7 +43,7 @@ Las fotos se reducen en el navegador y se guardan en IndexedDB, en la base `pedi
 
 Necesitas Java 21 y Docker Desktop. Maven no hace falta: el proyecto trae `mvnw`, que lo descarga la primera vez.
 
-1. Copia `.env.example` como `.env` en la raíz y cambia la contraseña.
+1. Copia `.env.example` como `.env` en la raíz. Cambia la contraseña y pon en `JWT_SECRET` una llave tuya; el mismo archivo trae el comando para generarla.
 2. Levanta PostgreSQL:
 
    ```bash
@@ -62,7 +62,7 @@ Al arrancar, Flyway crea o actualiza las tablas. `spring-boot:run` usa el perfil
 - http://localhost:8080/api/health revisa que la API esté viva y que alcance la base.
 - http://localhost:8080/swagger-ui.html muestra todos los endpoints y deja probarlos desde el navegador.
 
-Hasta que llegue el inicio de sesión, todas las peticiones son de la persona de ejemplo (Ana).
+Casi todos los endpoints piden sesión. Para entrar desde la app, usa `ana@ejemplo.com` o `55 1234 5678`, o crea una cuenta. Todavía no se manda ningún correo: el código sale en el log de la API, y con el perfil `dev` la app también lo muestra en pantalla. Para probar en Swagger, pide el código en `POST /api/auth/code`, confírmalo en `POST /api/auth/verify` y pega el `token` en el botón Authorize.
 
 | Comando (en `backend/`) | Qué hace |
 |---|---|
@@ -82,4 +82,4 @@ En Windows con PowerShell, usa `.\mvnw` en lugar de `./mvnw`.
 
 Frontend: React 19, TypeScript, Vite, Tailwind CSS y PWA, con pruebas en Vitest.
 
-Backend: Java 21, Spring Boot 4.2, Spring Data JPA, Flyway y PostgreSQL 18, con pruebas en JUnit 5, Mockito, MockMvc y Testcontainers.
+Backend: Java 21, Spring Boot 4.2, Spring Data JPA, Spring Security con JWT, Flyway y PostgreSQL 18, con pruebas en JUnit 5, Mockito, MockMvc y Testcontainers.

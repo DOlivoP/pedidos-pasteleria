@@ -495,3 +495,50 @@ Responder errores con un formato propio (`{ code, message }`). `ProblemDetail` e
 ¿Por qué los controladores regresan DTOs y no las entidades?
 
 Por cuatro razones. La entidad tiene datos que no deben salir, como el correo de quien registró el pedido. Las relaciones `LAZY` fallan al convertirse a JSON fuera de la transacción, o disparan consultas de más. El JSON queda atado a las tablas: cambiar una columna rompería la app. Y la entidad tiene reglas propias (constructores, métodos como `addPayment`) que no encajan con lo que manda el cliente. Con DTOs, la API y la base cambian cada una por su lado, y el mapeador es el único lugar que conoce las dos.
+
+## 16. Inicio de sesión: código de un solo uso, JWT y Spring Security
+
+10 de diciembre de 2026, Fase 10.
+
+### Decisión
+
+Se entra sin contraseña. La persona pide un código de 6 dígitos para su correo o su teléfono y lo escribe en la app. La tabla `login_codes` guarda el hash del código con BCrypt, cuándo vence (10 minutos), cuándo se puede pedir otro (30 segundos) y cuántos intentos fallidos van. Al quinto intento fallido, el código se borra.
+
+Si el código es correcto, la API regresa un JWT firmado con HS256. Lleva el id de la persona en `sub` y el de su pastelería en el claim `shop`, y dura 30 días. La llave sale de `JWT_SECRET` en el `.env`. Spring Security revisa el token en cada petición, y `JwtCurrentUserProvider` reemplaza a `DemoCurrentUserProvider` sin que `OrderService` cambie.
+
+Cuatro decisiones de esta fase:
+
+1. **El JWT con lo que trae Spring.** `spring-boot-starter-security-oauth2-resource-server`, que usa la librería Nimbus. Firmamos con `NimbusJwtEncoder` y Spring valida firma y vencimiento sin que escribamos el filtro.
+2. **Cómo llega el código.** Una interfaz `CodeSender`. Por ahora `LogCodeSender` lo escribe en el log, y con el perfil `dev` la respuesta trae `demoCode`. Para mandar correos de verdad se escribe otra clase.
+3. **Crear cuenta crea la pastelería.** El registro pide el nombre de la pastelería y genera el `slug` a partir de él (`pasteleria-dona-lupe`, y si ya existe, `-2`). La cuenta y la pastelería se crean hasta que se confirma el código.
+4. **Avisar si la cuenta no existe.** `POST /api/auth/code` responde 404 con "No hay una cuenta con ese correo". Deja saber a un extraño qué correos están registrados. Se aceptó porque al equipo de una pastelería le ayuda saber que se equivocó al escribir, y el límite de peticiones de la Fase 11 lo hace más lento de explotar.
+
+### Por qué
+
+Para una pastelería, la contraseña es un problema: se comparte en el grupo de WhatsApp o se olvida. El código llega al correo o al teléfono de cada persona, y nadie tiene que recordar nada.
+
+El intento fallido tenía una trampa. `verify` es `@Transactional`, y cuando lanza una excepción Spring deshace la transacción completa, incluido el intento que se acababa de sumar. Así se podían probar el millón de códigos posibles sin límite. Se arregló con `@Transactional(noRollbackFor = InvalidRequestException.class)`, y hay una prueba de integración que lo revisa contra PostgreSQL. Al quitar `noRollbackFor`, esa prueba falla.
+
+El JWT evita guardar sesiones en el servidor. Cada petición trae su token y la API lo revisa con la llave, sin consultar la base. Por eso se desactivó CSRF: ese ataque usa las cookies que el navegador manda solo, y el token va en un header que la app agrega a mano.
+
+El 401 de Spring Security pasa en los filtros, antes del controlador, así que `@RestControllerAdvice` no lo ve. `ProblemAuthenticationEntryPoint` arma el mismo `ProblemDetail` en español para que la app lo lea igual que los demás errores.
+
+### Otras opciones
+
+La librería jjwt con un filtro propio. Es lo que muestran muchos tutoriales, pero es más código de seguridad escrito a mano.
+
+Contraseña con BCrypt. Es el camino clásico, pero para este equipo es más difícil de usar, y suma "olvidé mi contraseña", que de todos modos necesita mandar un código.
+
+Sesión en el servidor con una cookie `HttpOnly`. JavaScript no puede leer la cookie, y eso protege mejor si alguien mete código en la página (XSS). A cambio pide protección CSRF y guardar sesiones. Hoy el token vive en `localStorage`; si la app crece, es lo primero que conviene revisar.
+
+Un token corto (15 minutos) con un refresh token. Es más seguro si roban el token, pero agrega otra tabla y otro endpoint. Con 30 días, un token robado sirve un mes y no hay forma de apagarlo antes, salvo cambiar `JWT_SECRET`, que cierra la sesión de todos.
+
+Mandar correos desde ahora con un SMTP gratuito. Implica otra cuenta externa y otra credencial, y cada prueba manual dependería de revisar el correo.
+
+Responder siempre "si hay una cuenta, te mandamos el código". Es más seguro y menos claro para quien escribió mal su correo.
+
+### Pregunta de entrevista
+
+¿Qué pasa si alguien cambia el `shop` dentro de su JWT para ver los pedidos de otra pastelería?
+
+Puede cambiarlo, porque los datos de un JWT van en Base64 y no están cifrados. Pero la firma se calculó sobre los datos originales con una llave que solo tiene el servidor. Al cambiar un solo carácter, la firma ya no coincide, y Spring rechaza el token con un 401 antes de llegar al controlador. Por eso el JWT puede llevar el id de la pastelería sin consultar la base, y por eso la llave nunca debe subirse al repositorio.
