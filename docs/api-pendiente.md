@@ -1,6 +1,6 @@
 # La API que falta construir
 
-Este documento junta los comentarios `// TODO backend` del frontend (quedan 18). Sirve como punto de partida para la etapa de Spring Boot: dice qué endpoints necesita la app, quién puede llamarlos y qué hace hoy el modo muestra en su lugar.
+Este documento junta los comentarios `// TODO backend` del frontend (quedan 10). Sirve como punto de partida para la etapa de Spring Boot: dice qué endpoints necesita la app, quién puede llamarlos y qué hace hoy el modo muestra en su lugar.
 
 Cada función de `src/services/` corresponde a un endpoint. Cuando la API exista, esas funciones cambian `localStorage` por `fetch` y las pantallas no se tocan.
 
@@ -14,8 +14,9 @@ Cada función de `src/services/` corresponde a un endpoint. Cuando la API exista
 |---|---|---|
 | `invalid` | 400 | Falta un dato o no cumple una regla |
 | `unauthorized` | 401 | No hay sesión o el token venció |
-| `not-found` | 404 | El pedido, modelo o pastelería no existe |
+| `not-found` | 404 | El pedido, modelo, foto o pastelería no existe |
 | `conflict` | 409 | Alguien más cambió el pedido, la solicitud ya se revisó o la cuenta ya existe |
+| `invalid` | 413 | La foto pesa más de 2 MB |
 | `invalid` | 429 | Se pidió otro código demasiado pronto, o se pasó el límite de peticiones por hora |
 | `unknown` | 500 | Cualquier otra cosa |
 
@@ -44,10 +45,10 @@ El servidor guarda solo el hash del código, lo vence a los 10 minutos y lo borr
 | `PUT /api/orders/{id}` | Hecho (Fase 9) | Cambia los datos del pedido. Lleva `version`; si ya no es la del pedido, responde 409 |
 | `PATCH /api/orders/{id}/status` `{ status }` | Hecho (Fase 9) | Entregado, cancelado o pendiente |
 | `POST /api/orders/{id}/payments` `{ amount }` | Hecho (Fase 9) | Registra un pago. 400 si es más de lo que falta |
-| `POST /api/orders/{id}/photos` | Fase 12 | Sube una foto (multipart, con `kind`) |
-| `DELETE /api/orders/{id}/photos/{photoId}` | Fase 12 | Quita la foto y borra el archivo |
+| `POST /api/orders/{id}/photos` | Hecho (Fase 12) | Sube una foto (multipart, con `kind`) y regresa el pedido |
+| `DELETE /api/orders/{id}/photos/{photoId}` | Hecho (Fase 12) | Quita la foto y borra el archivo |
 
-Todos piden sesión desde la Fase 10, y cada uno ve solo los pedidos de la pastelería del token. Desde la Fase 11, `POST /api/orders` recibe `requestId`: crea el pedido y marca la solicitud como aceptada en la misma transacción, y responde 409 si ya se revisó. Copiar las fotos de la solicitud al pedido llega con las fotos, en la Fase 12.
+Todos piden sesión desde la Fase 10, y cada uno ve solo los pedidos de la pastelería del token. Desde la Fase 11, `POST /api/orders` recibe `requestId`: crea el pedido y marca la solicitud como aceptada en la misma transacción, y responde 409 si ya se revisó. Desde la Fase 12, el pedido se queda con copias de la foto del cliente y de la foto del modelo.
 
 ### Lista de precios (`pricesService.ts`)
 
@@ -60,35 +61,36 @@ Cuando haya roles, solo la dueña puede usar el `PUT`. La pantalla `PricesScreen
 
 ### Catálogo (`catalogService.ts`)
 
-| Método y ruta | Qué hace |
-|---|---|
-| `GET /api/catalog` | Todos los modelos, visibles y ocultos |
-| `POST /api/catalog` | Crea un modelo |
-| `PUT /api/catalog/{id}` | Lo cambia. Si cambió la foto, borra la anterior |
-| `DELETE /api/catalog/{id}` | Lo borra con su foto |
-| `POST /api/catalog/{id}/move` `{ direction }` | Lo sube o baja un lugar |
+| Método y ruta | Estado | Qué hace |
+|---|---|---|
+| `GET /api/catalog` | Hecho (Fase 12) | Todos los modelos, visibles y ocultos |
+| `POST /api/catalog` | Hecho (Fase 12) | Crea un modelo al final |
+| `PUT /api/catalog/{id}` | Hecho (Fase 12) | Lo cambia. Si cambió la foto, borra la anterior |
+| `DELETE /api/catalog/{id}` | Hecho (Fase 12) | Lo borra con su foto |
+| `POST /api/catalog/{id}/move` `{ direction }` | Hecho (Fase 12) | Lo sube (-1) o baja (1) un lugar y regresa el catálogo |
 
-Todos piden sesión. La tabla necesita una columna `position` para el orden.
+Todos piden sesión. La columna `position` guarda el orden; al mover, dos modelos intercambian su número.
 
 ### Fotos (`photosService.ts`)
 
-| Método y ruta | Sesión | Qué hace |
-|---|---|---|
-| `POST /api/photos` | Sí | Sube una foto y regresa su id |
-| `GET /api/photos/{id}` | Depende | Regresa la imagen o una URL firmada |
-| `DELETE /api/photos/{id}` | Sí | Borra el archivo |
+| Método y ruta | Sesión | Estado | Qué hace |
+|---|---|---|---|
+| `POST /api/photos` | Sí | Hecho (Fase 12) | Sube una foto sin usar y regresa su id |
+| `GET /api/photos/{id}` | Depende | Hecho (Fase 12) | Regresa la imagen |
+| `POST /api/photos/{id}/copy` | Sí | Hecho (Fase 12) | Copia una foto de la pastelería, por ejemplo la de un pedido para el catálogo |
+| `DELETE /api/photos/{id}` | Sí | Hecho (Fase 12) | Borra una foto sin usar. 409 si un modelo, pedido o solicitud la usa |
 
-Los archivos van a un almacenamiento de objetos (MinIO en desarrollo, R2 o S3 después) y la tabla guarda la ruta. El servidor revisa el tipo y el tamaño aunque el navegador ya haya reducido la foto.
+Los archivos van a un almacenamiento compatible con S3 (SeaweedFS en desarrollo) y la tabla `photos` guarda la ruta, el tipo y el tamaño (decisión 18). El servidor reconoce JPEG, PNG y WebP por sus primeros bytes y acepta hasta 2 MB, aunque el navegador ya haya reducido la foto.
 
-`GET /api/photos/{id}` necesita una regla: las fotos de modelos visibles son públicas porque las ve el cliente en el link. Las de pedidos y solicitudes piden sesión. Hoy `getPhotoUrl` no revisa nada.
+Las fotos de modelos visibles las ve cualquiera, porque salen en el link. Las demás solo las ve su pastelería: sin sesión responde 401 y a otra pastelería, 404. La app pide las fotos con `fetch` y no con `<img src>`, porque un `<img>` no puede mandar el token.
 
 ### Link para clientes (`requestsService.ts`, `photosService.ts`)
 
 | Método y ruta | Sesión | Estado | Qué hace |
 |---|---|---|---|
-| `GET /api/public/shops/{slug}` | No | Hecho (Fase 11) | Nombre y lista de precios. `catalog` llega vacío hasta la Fase 12 |
+| `GET /api/public/shops/{slug}` | No | Hecho (Fase 11) | Nombre, lista de precios y modelos visibles |
 | `POST /api/public/shops/{slug}/requests` | No | Hecho (Fase 11) | Crea la solicitud y recalcula el precio. 429 si se pasa del límite |
-| `POST /api/public/shops/{slug}/photos` | No | Fase 12 | La foto de referencia del cliente |
+| `POST /api/public/shops/{slug}/photos` | No | Hecho (Fase 12) | La foto de referencia del cliente. 5 por hora por IP |
 | `GET /api/requests` | Sí | Hecho (Fase 11) | La bandeja, con las nuevas primero |
 | `POST /api/requests/{id}/reject` | Sí | Hecho (Fase 11) | Rechaza la solicitud. 409 si ya se revisó |
 | `GET /api/shop` | Sí | Hecho (Fase 11) | La pastelería de quien entró, con el slug de su link |
@@ -101,7 +103,7 @@ Los endpoints públicos y los de pedir código tienen un límite por hora: 5 sol
 
 **Roles.** Por ahora todos los usuarios pueden todo. La primera regla es que solo la dueña cambia precios.
 
-**Fotos huérfanas.** Quedan fotos sin dueño en tres casos: el cliente sube su foto y la solicitud falla, se rechaza una solicitud con foto, o se sube una foto a un pedido que ya no existe. Un proceso con `@Scheduled` puede borrar cada noche las que nadie usa desde hace un día.
+**Fotos sin usar.** Una foto recién subida queda sin usar hasta que un modelo, pedido o solicitud la toma. Si el cliente sube su foto y la solicitud falla, o un modelo no se guarda, nadie la toma. `PhotoCleanupJob` (con `@Scheduled`) borra cada noche las que siguen sin usar un día después. Las de una solicitud rechazada se quedan, porque la bandeja todavía la muestra.
 
 **Solicitudes nuevas en vivo.** `RequestsProvider` vuelve a pedir la bandeja cuando la app regresa al frente. Con el servidor se puede preguntar cada minuto o usar Server-Sent Events.
 
@@ -114,13 +116,9 @@ Los endpoints públicos y los de pedir código tienen un límite por hora: 5 sol
 | Archivo | Comentarios | Tema |
 |---|---|---|
 | `config/brand.ts` | 3 | Logo, contraste del color, slug único |
-| `services/ordersService.ts` | 2 | Fotos del pedido |
-| `services/api/ordersApi.ts` | 2 | Fotos del pedido en el navegador, historial por rango |
-| `services/photosService.ts` | 2 | Endpoints de fotos, límite por IP |
-| `screens/PublicOrderScreen.tsx` | 2 | Foto de referencia con la API, foto huérfana si falla la solicitud |
+| `services/api/ordersApi.ts` | 1 | Historial por rango |
 | `services/pricesService.ts` | 1 | Solo la dueña guarda |
 | `screens/LoginScreen.tsx` | 1 | Mandar el código por correo |
-| `services/catalogService.ts` | 1 | Endpoints del catálogo |
 | `screens/PricesScreen.tsx` | 1 | Solo la dueña guarda |
 | `screens/SettingsScreen.tsx` | 1 | Dominio propio |
 | `store/RequestsProvider.tsx` | 1 | Solicitudes nuevas en vivo |

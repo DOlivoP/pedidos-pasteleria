@@ -98,6 +98,8 @@ class OrderPhotoApiIntegrationTest {
     void agregaYQuitaFotosDelPedido() throws Exception {
         String order = createOrder();
         String first = addPhoto(order, "reference");
+        // La foto es parte del pedido: agregarla sube su versión, como cualquier otro cambio.
+        mockMvc.perform(as(anaToken, get("/api/orders/" + order))).andExpect(jsonPath("$.version").value(1));
         String second = addPhoto(order, "finished");
         String third = addPhoto(order, "finished");
 

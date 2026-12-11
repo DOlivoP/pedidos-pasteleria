@@ -2,7 +2,7 @@
 
 App web para que una pastelería lleve sus pedidos desde el celular: qué lleva cada pastel, cuándo se entrega y cuánto falta por cobrar.
 
-La app de React vive en `frontend/` y la API en Java con Spring Boot y PostgreSQL en `backend/`. Con la API ya funcionan el inicio de sesión, los pedidos, la lista de precios, el link para clientes y la bandeja de solicitudes. El catálogo y las fotos todavía usan datos de ejemplo guardados en el navegador.
+La app de React vive en `frontend/` y la API en Java con Spring Boot y PostgreSQL en `backend/`. Con la API ya funcionan el inicio de sesión, los pedidos, la lista de precios, el link para clientes, la bandeja de solicitudes, el catálogo y las fotos.
 
 ## Estructura
 
@@ -11,7 +11,7 @@ La app de React vive en `frontend/` y la API en Java con Spring Boot y PostgreSQ
 | `frontend/` | La app de React |
 | `backend/` | La API en Spring Boot |
 | `docs/` | Decisiones, guías de aprendizaje, exámenes y el mapa de la API pendiente |
-| `docker-compose.yml` | PostgreSQL para desarrollo |
+| `docker-compose.yml` | PostgreSQL y SeaweedFS (las fotos) para desarrollo |
 
 ## Frontend
 
@@ -43,8 +43,8 @@ Las fotos se reducen en el navegador y se guardan en IndexedDB, en la base `pedi
 
 Necesitas Java 21 y Docker Desktop. Maven no hace falta: el proyecto trae `mvnw`, que lo descarga la primera vez.
 
-1. Copia `.env.example` como `.env` en la raíz. Cambia la contraseña y pon en `JWT_SECRET` una llave tuya; el mismo archivo trae el comando para generarla.
-2. Levanta PostgreSQL:
+1. Copia `.env.example` como `.env` en la raíz. Cambia la contraseña, pon en `JWT_SECRET` una llave tuya (el mismo archivo trae el comando para generarla) e inventa `S3_ACCESS_KEY` y `S3_SECRET_KEY`.
+2. Levanta PostgreSQL y SeaweedFS, donde se guardan las fotos:
 
    ```bash
    docker compose up -d
@@ -57,17 +57,17 @@ Necesitas Java 21 y Docker Desktop. Maven no hace falta: el proyecto trae `mvnw`
    ./mvnw spring-boot:run
    ```
 
-Al arrancar, Flyway crea o actualiza las tablas. `spring-boot:run` usa el perfil `dev`, que llena la base con una pastelería, dos personas, pedidos y solicitudes de ejemplo la primera vez. La API escucha en http://localhost:8080:
+Al arrancar, Flyway crea o actualiza las tablas y la API crea el bucket de las fotos si no existe. `spring-boot:run` usa el perfil `dev`, que llena la base con una pastelería, dos personas, pedidos y solicitudes de ejemplo la primera vez. La API escucha en http://localhost:8080:
 
 - http://localhost:8080/api/health revisa que la API esté viva y que alcance la base.
 - http://localhost:8080/swagger-ui.html muestra todos los endpoints y deja probarlos desde el navegador.
 
-Casi todos los endpoints piden sesión; los de `/api/public` no, porque son los del link para clientes. Para entrar desde la app, usa `ana@ejemplo.com` o `55 1234 5678`, o crea una cuenta. Todavía no se manda ningún correo: el código sale en el log de la API, y con el perfil `dev` la app también lo muestra en pantalla. Para probar en Swagger, pide el código en `POST /api/auth/code`, confírmalo en `POST /api/auth/verify` y pega el `token` en el botón Authorize.
+Casi todos los endpoints piden sesión; los de `/api/public` no, porque son los del link para clientes. Ver una foto tampoco la pide si es de un modelo visible del catálogo. Para entrar desde la app, usa `ana@ejemplo.com` o `55 1234 5678`, o crea una cuenta. Todavía no se manda ningún correo: el código sale en el log de la API, y con el perfil `dev` la app también lo muestra en pantalla. Para probar en Swagger, pide el código en `POST /api/auth/code`, confírmalo en `POST /api/auth/verify` y pega el `token` en el botón Authorize.
 
 | Comando (en `backend/`) | Qué hace |
 |---|---|
 | `./mvnw spring-boot:run` | Arranca la API |
-| `./mvnw test` | Corre las pruebas. Necesita Docker abierto: las pruebas levantan su propio PostgreSQL con Testcontainers |
+| `./mvnw test` | Corre las pruebas. Necesita Docker abierto: las pruebas levantan su propio PostgreSQL y SeaweedFS con Testcontainers |
 | `./mvnw package` | Genera el jar en `target/` |
 
 En Windows con PowerShell, usa `.\mvnw` en lugar de `./mvnw`.

@@ -592,3 +592,45 @@ Un endpoint `POST /api/requests/{id}/accept` que reciba el pedido. Funciona igua
 La API corre detrás de un proxy, como en casi cualquier hosting. ¿Qué pasa con el límite por IP?
 
 `getRemoteAddr()` regresa la IP de quien abrió la conexión, y detrás de un proxy esa es la del proxy. Todos los clientes parecerían la misma IP y el quinto cliente de la hora quedaría bloqueado. Hay que configurar `server.forward-headers-strategy` para que Spring lea la IP real del header `X-Forwarded-For`, y solo confiar en ese header cuando viene del proxy. Si la API lo leyera de cualquiera, un atacante mandaría una IP distinta en cada petición y nunca llegaría al límite.
+
+## 18. Fotos en un almacenamiento S3 (SeaweedFS) y servidas por la API
+
+10 de diciembre de 2026, Fase 12.
+
+### Decisión
+
+Los archivos de las fotos viven en un almacenamiento compatible con S3. En desarrollo es SeaweedFS, en Docker Compose junto a PostgreSQL. La API habla con él a través del SDK oficial de AWS para Java, detrás de la interfaz `PhotoStorage`. La tabla `photos` guarda solo la ruta del archivo, su tipo, su tamaño y si alguien la usa.
+
+Las fotos se ven a través de la API, con `GET /api/photos/{id}`. Ese endpoint decide quién ve cada foto: las de modelos visibles del catálogo son públicas y las demás solo las ve su pastelería.
+
+Para que la base y el almacenamiento no se desacomoden, los archivos se borran hasta que se sabe cómo terminó la transacción, con `@TransactionalEventListener`. Las fotos que nadie usa en un día se borran cada noche con `@Scheduled`.
+
+### Por qué
+
+El plan original era MinIO. Su versión gratuita dejó de recibir mantenimiento en 2026: el repositorio se archivó en abril y las imágenes oficiales salieron de Docker Hub en septiembre. Usar una pieza sin parches de seguridad en el proyecto principal del portafolio no tenía sentido. SeaweedFS es gratis (licencia Apache 2.0), sigue activo y su comando `mini` arranca todo en un solo contenedor. Con las variables `AWS_ACCESS_KEY_ID` y `AWS_SECRET_ACCESS_KEY` rechaza cualquier petición sin firmar.
+
+El código no sabe que es SeaweedFS: usa el protocolo S3, que hablan casi todos los proveedores. Al publicar, cambiar a otro servicio compatible es cambiar `S3_ENDPOINT` y las llaves del `.env`. Si un día hay que irse de S3, solo cambia `S3PhotoStorage`.
+
+Servir las fotos desde la API deja la regla de permisos en un solo lugar, junto a las demás reglas de seguridad. La app pide cada foto con `fetch` y el token, porque un `<img src>` no puede mandar headers. La foto llega como `Blob` y se muestra con `URL.createObjectURL`. Como una foto nunca cambia (una foto nueva siempre tiene otro id), la respuesta lleva `Cache-Control: max-age=86400, private` y el navegador no la vuelve a pedir en un día.
+
+La parte delicada es que PostgreSQL y SeaweedFS son dos sistemas. Una transacción de la base no puede deshacer un archivo ya subido. Si la API sube un archivo y luego la transacción falla, queda un archivo que nadie puede ver. Si borra un archivo y luego la transacción falla, la fila regresa apuntando a un archivo que ya no existe. Por eso `PhotoService` no borra archivos directamente: publica un evento, y `PhotoFileListener` lo atiende en la fase correcta. Un archivo recién subido se borra solo si la transacción se deshace (`AFTER_ROLLBACK`); el archivo de una foto descartada se borra solo cuando la transacción se confirma (`AFTER_COMMIT`). Hay una prueba para cada caso, y la del rollback falla si el listener escucha la fase equivocada.
+
+El tipo de archivo lo decide el servidor leyendo los primeros bytes (JPEG empieza con `FF D8 FF`, PNG con `89 50 4E 47`). El `Content-Type` del navegador lo escribe quien manda la petición. Si la API confiara en él, alguien podría subir un HTML diciendo que es una foto, y la API lo regresaría como página.
+
+Dos reglas `UNIQUE` son `DEFERRABLE`, como la de la lista de precios (decisión 17). Al mover un modelo, dos filas intercambian su posición. Al quitar una foto de en medio de un pedido, Hibernate recorre las siguientes con `UPDATE` y a la mitad una foto aparece dos veces. Hay una prueba que quita la primera de tres fotos; sin `DEFERRABLE` falla con "duplicate key".
+
+### Otras opciones
+
+Guardar las fotos en PostgreSQL, en una columna `bytea`. Es lo más simple: un solo servicio, y los respaldos de la base incluyen las fotos. Con fotos de 300 KB alcanzaría para una pastelería, pero la base crece rápido, cada respaldo se vuelve pesado, y no es lo que se espera ver en una entrevista.
+
+Guardar los archivos en el disco del servidor. Sencillo en desarrollo, pero los hostings gratuitos suelen borrar el disco en cada despliegue, y con dos copias de la API cada una tendría fotos distintas.
+
+URLs firmadas que apunten directo al almacenamiento. Le quitan trabajo a la API, porque los bytes no pasan por ella, pero la URL sirve para cualquiera que la tenga hasta que vence, y el almacenamiento tendría que estar expuesto a internet. Para el volumen de una pastelería no vale la complejidad.
+
+Garage o RustFS en lugar de SeaweedFS. Garage usa licencia AGPL; RustFS es más nuevo. Las dos hablan S3, así que cambiar sería solo de configuración.
+
+### Pregunta de entrevista
+
+Subes la foto a S3 y luego guardas la fila en la base dentro de una transacción. ¿Qué pasa si la transacción falla al hacer commit?
+
+El archivo ya está en S3 y la fila no existe: nadie puede llegar a él, pero ocupa espacio para siempre. La solución aquí es registrar un evento al subir el archivo y borrarlo en la fase `AFTER_ROLLBACK`. Aun así puede quedar alguno si el proceso se cae justo en medio, porque el listener nunca llega a correr. Para eso sirve una limpieza periódica que compare el bucket con la tabla; este proyecto todavía no la tiene. Es el mismo problema de cualquier operación que toca dos sistemas, y la respuesta corta es que no hay transacción que los cubra a los dos: se diseña para que el error deje basura inofensiva y algo la limpie después.
