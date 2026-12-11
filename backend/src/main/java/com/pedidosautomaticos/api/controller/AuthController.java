@@ -5,7 +5,7 @@ import com.pedidosautomaticos.api.dto.auth.CodeChallengeResponse;
 import com.pedidosautomaticos.api.dto.auth.CodeRequest;
 import com.pedidosautomaticos.api.dto.auth.SignupRequest;
 import com.pedidosautomaticos.api.dto.auth.VerifyRequest;
-import com.pedidosautomaticos.api.dto.order.UserSummary;
+import com.pedidosautomaticos.api.dto.auth.SessionUser;
 import com.pedidosautomaticos.api.security.RateLimitProperties;
 import com.pedidosautomaticos.api.security.RateLimiter;
 import com.pedidosautomaticos.api.service.AuthService;
@@ -64,7 +64,7 @@ public class AuthController {
     @GetMapping("/me")
     @SecurityRequirement(name = "bearer")
     @Operation(summary = "La persona dueña del token")
-    public UserSummary me() {
+    public SessionUser me() {
         return authService.me();
     }
 }

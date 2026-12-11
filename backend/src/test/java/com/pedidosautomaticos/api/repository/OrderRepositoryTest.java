@@ -16,6 +16,7 @@ import com.pedidosautomaticos.api.model.Customer;
 import com.pedidosautomaticos.api.model.Order;
 import com.pedidosautomaticos.api.model.Payment;
 import com.pedidosautomaticos.api.model.Shop;
+import com.pedidosautomaticos.api.model.Role;
 import com.pedidosautomaticos.api.model.User;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -64,7 +65,7 @@ class OrderRepositoryTest {
     @BeforeEach
     void createShopAndUser() {
         shop = shops.save(new Shop("Pastelería de prueba", "prueba", ZoneId.of("America/Mexico_City")));
-        ana = users.save(new User(shop, "Ana", "ana@ejemplo.com", null));
+        ana = users.save(new User(shop, "Ana", "ana@ejemplo.com", null, Role.OWNER));
     }
 
     private Order newOrder(Shop shop, User user, Instant deliveryAt, Delivery delivery) {
@@ -120,7 +121,7 @@ class OrderRepositoryTest {
     @Test
     void buscaPorRangoDeFechasSoloEnSuPasteleria() {
         Shop other = shops.save(new Shop("Otra pastelería", "otra", ZoneId.of("America/Mexico_City")));
-        User bruno = users.save(new User(other, "Bruno", null, "5511112222"));
+        User bruno = users.save(new User(other, "Bruno", null, "5511112222", Role.OWNER));
 
         Instant day = TOMORROW.truncatedTo(ChronoUnit.DAYS);
         Order late = orders.save(newOrder(shop, ana, day.plus(18, ChronoUnit.HOURS), Delivery.pickup()));

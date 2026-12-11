@@ -4,6 +4,7 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.pedidosautomaticos.api.security.AuthProperties;
 import com.pedidosautomaticos.api.security.ProblemAuthenticationEntryPoint;
 import com.pedidosautomaticos.api.security.RateLimitProperties;
+import com.pedidosautomaticos.api.security.UserAuthenticationConverter;
 import java.time.Clock;
 import java.util.Base64;
 import javax.crypto.SecretKey;
@@ -12,7 +13,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -33,6 +34,8 @@ import org.springframework.security.web.SecurityFilterChain;
  * en el header Authorization, y qué responder cuando falta.
  */
 @Configuration
+// Activa @PreAuthorize: las reglas de rol se escriben junto al endpoint que protegen.
+@EnableMethodSecurity
 @EnableConfigurationProperties({AuthProperties.class, RateLimitProperties.class})
 public class SecurityConfig {
 
@@ -48,7 +51,8 @@ public class SecurityConfig {
     };
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, ProblemAuthenticationEntryPoint entryPoint) throws Exception {
+    SecurityFilterChain securityFilterChain(
+            HttpSecurity http, ProblemAuthenticationEntryPoint entryPoint, UserAuthenticationConverter userConverter) throws Exception {
         http
                 // CSRF protege a las apps que se autentican con cookies, que el navegador manda
                 // solo. Esta API recibe el token en un header que la app pone a mano, y otra
@@ -66,7 +70,8 @@ public class SecurityConfig {
                 // lee el header "Authorization: Bearer <token>", revisa la firma y que no haya
                 // vencido, y deja los datos del token en el SecurityContext.
                 .oauth2ResourceServer(oauth -> oauth
-                        .jwt(Customizer.withDefaults())
+                        // Después de revisar la firma, busca a la persona en la base para saber su rol.
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(userConverter))
                         .authenticationEntryPoint(entryPoint))
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(entryPoint));
         return http.build();

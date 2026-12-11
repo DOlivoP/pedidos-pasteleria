@@ -7,6 +7,8 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.pedidosautomaticos.api.dto.shop.BrandInput;
 import jakarta.validation.Valid;
+import com.pedidosautomaticos.api.security.Roles;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -31,8 +33,9 @@ public class ShopController {
         return shops.mine();
     }
 
+    @PreAuthorize(Roles.OWNER_ONLY)
     @PutMapping("/brand")
-    @Operation(summary = "Cambia el nombre, el link, el color y el logo. 409 si otra pastelería ya usa el link")
+    @Operation(summary = "Cambia el nombre, el link, el color y el logo. Solo la dueña (403 si no); 409 si otra pastelería ya usa el link")
     public ShopResponse updateBrand(@Valid @RequestBody BrandInput input) {
         return shops.updateBrand(input);
     }

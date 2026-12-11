@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import com.pedidosautomaticos.api.TestcontainersConfiguration;
 import com.pedidosautomaticos.api.model.Shop;
+import com.pedidosautomaticos.api.model.Role;
 import com.pedidosautomaticos.api.model.User;
 import com.pedidosautomaticos.api.repository.ShopRepository;
 import com.pedidosautomaticos.api.repository.UserRepository;
@@ -62,9 +63,9 @@ class CatalogApiIntegrationTest {
         database.clean();
         ZoneId zone = ZoneId.of("America/Mexico_City");
         Shop mine = shops.save(new Shop("Pastelería Doña Lupe", "dona-lupe", zone));
-        anaToken = tokens.issue(users.save(new User(mine, "Ana", "ana@ejemplo.com", null)));
+        anaToken = tokens.issue(users.save(new User(mine, "Ana", "ana@ejemplo.com", null, Role.OWNER)));
         Shop other = shops.save(new Shop("Otra pastelería", "otra", zone));
-        brunoToken = tokens.issue(users.save(new User(other, "Bruno", null, "5511112222")));
+        brunoToken = tokens.issue(users.save(new User(other, "Bruno", null, "5511112222", Role.OWNER)));
     }
 
     /** Agrega el JWT. Es genérico para que sirva igual con peticiones normales y con archivos (multipart). */

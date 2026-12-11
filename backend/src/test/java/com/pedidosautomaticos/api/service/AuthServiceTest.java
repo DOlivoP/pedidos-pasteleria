@@ -21,6 +21,7 @@ import com.pedidosautomaticos.api.exception.TooManyRequestsException;
 import com.pedidosautomaticos.api.model.Contact;
 import com.pedidosautomaticos.api.model.LoginCode;
 import com.pedidosautomaticos.api.model.Shop;
+import com.pedidosautomaticos.api.model.Role;
 import com.pedidosautomaticos.api.model.User;
 import com.pedidosautomaticos.api.repository.LoginCodeRepository;
 import com.pedidosautomaticos.api.repository.ShopRepository;
@@ -92,7 +93,7 @@ class AuthServiceTest {
 
     private User ana() {
         Shop shop = new Shop("Mi pastelería", "mia", ZoneId.of("America/Mexico_City"));
-        return new User(shop, "Ana", EMAIL, null);
+        return new User(shop, "Ana", EMAIL, null, Role.OWNER);
     }
 
     @Test

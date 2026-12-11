@@ -5,7 +5,7 @@ import com.pedidosautomaticos.api.dto.auth.CodeChallengeResponse;
 import com.pedidosautomaticos.api.dto.auth.CodeRequest;
 import com.pedidosautomaticos.api.dto.auth.SignupRequest;
 import com.pedidosautomaticos.api.dto.auth.VerifyRequest;
-import com.pedidosautomaticos.api.dto.order.UserSummary;
+import com.pedidosautomaticos.api.dto.auth.SessionUser;
 import com.pedidosautomaticos.api.exception.ConflictException;
 import com.pedidosautomaticos.api.exception.InvalidRequestException;
 import com.pedidosautomaticos.api.exception.NotFoundException;
@@ -14,6 +14,7 @@ import com.pedidosautomaticos.api.exception.UnauthorizedException;
 import com.pedidosautomaticos.api.model.Contact;
 import com.pedidosautomaticos.api.model.LoginCode;
 import com.pedidosautomaticos.api.model.Shop;
+import com.pedidosautomaticos.api.model.Role;
 import com.pedidosautomaticos.api.model.User;
 import com.pedidosautomaticos.api.repository.LoginCodeRepository;
 import com.pedidosautomaticos.api.repository.ShopRepository;
@@ -50,6 +51,7 @@ public class AuthService {
     static final String EXPIRED = "El código ya venció. Pide uno nuevo.";
     static final String WRONG_CODE = "Ese código no es. Revisa los 6 números.";
     static final String TOO_MANY_ATTEMPTS = "Fallaron demasiados intentos. Pide un código nuevo.";
+    static final String REMOVED = "Ya no formas parte del equipo de esta pastelería. Pídele a la dueña que te agregue otra vez.";
 
     // SecureRandom usa la fuente de azar del sistema operativo. Random sería predecible.
     private final SecureRandom random = new SecureRandom();
@@ -97,7 +99,7 @@ public class AuthService {
     /** Manda un código para entrar con una cuenta que ya existe. */
     public CodeChallengeResponse requestLoginCode(CodeRequest request) {
         Contact contact = parseContact(request.contact());
-        if (findUser(contact).isEmpty()) {
+        if (findUser(contact).filter(user -> !user.isRemoved()).isEmpty()) {
             throw new NotFoundException(
                     "No hay una cuenta con " + contact.describe() + ". Revisa cómo lo escribiste o crea una cuenta.");
         }
@@ -138,15 +140,19 @@ public class AuthService {
         codes.delete(pending);
 
         User user = findUser(contact).orElseGet(() -> createAccount(contact, pending));
-        return new AuthResponse(tokens.issue(user), new UserSummary(user.getId(), user.getName()));
+        // El código se pudo pedir antes de que la dueña la quitara del equipo.
+        if (user.isRemoved()) {
+            throw new NotFoundException(REMOVED);
+        }
+        return new AuthResponse(tokens.issue(user), SessionUser.of(user));
     }
 
     /** Quién es la persona del token. La app lo usa al abrir, para saber si su sesión sigue viva. */
     @Transactional(readOnly = true)
-    public UserSummary me() {
+    public SessionUser me() {
         User user = users.findById(currentUser.get().userId())
                 .orElseThrow(() -> new UnauthorizedException("Ya no existe esta cuenta. Entra de nuevo."));
-        return new UserSummary(user.getId(), user.getName());
+        return SessionUser.of(user);
     }
 
     private CodeChallengeResponse sendCode(Contact contact, String signupName, String signupShopName) {
@@ -185,7 +191,8 @@ public class AuthService {
         Shop shop = shops.save(new Shop(pending.getSignupShopName(), uniqueSlug(pending.getSignupShopName()), DEFAULT_ZONE));
         String email = contact.isEmail() ? contact.value() : null;
         String phone = contact.isEmail() ? null : contact.value();
-        return users.save(new User(shop, pending.getSignupName(), email, phone));
+        // Quien registra la pastelería es su dueña.
+        return users.save(new User(shop, pending.getSignupName(), email, phone, Role.OWNER));
     }
 
     /** "dona-lupe", y si ya existe, "dona-lupe-2", "dona-lupe-3"... */

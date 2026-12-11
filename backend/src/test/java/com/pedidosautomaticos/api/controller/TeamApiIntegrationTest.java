@@ -1,0 +1,210 @@
+package com.pedidosautomaticos.api.controller;
+
+import static com.pedidosautomaticos.api.controller.CatalogApiIntegrationTest.as;
+import static org.hamcrest.Matchers.contains;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import com.pedidosautomaticos.api.TestcontainersConfiguration;
+import com.pedidosautomaticos.api.model.Role;
+import com.pedidosautomaticos.api.model.Shop;
+import com.pedidosautomaticos.api.model.User;
+import com.pedidosautomaticos.api.repository.ShopRepository;
+import com.pedidosautomaticos.api.repository.UserRepository;
+import com.pedidosautomaticos.api.security.TokenService;
+import java.time.ZoneId;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+/** Roles y equipo: qué puede hacer cada quien, y las reglas para agregar, cambiar y quitar. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+class TeamApiIntegrationTest {
+
+    private static final String ORDER = """
+            {
+              "customer": {"name": "Lucía Prueba", "phone": "55 1234 5678", "channel": "whatsapp"},
+              "items": [{"kind": "cupcake", "quantity": 12, "flavor": "Chocolate", "filling": ""}],
+              "decoration": "simple",
+              "deliveryAt": "2026-12-20T18:00:00Z",
+              "delivery": {"method": "pickup"},
+              "totalPrice": 400
+            }
+            """;
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private TokenService tokens;
+
+    @Autowired
+    private UserRepository users;
+
+    @Autowired
+    private ShopRepository shops;
+
+    @Autowired
+    private TestcontainersConfiguration.DatabaseCleaner database;
+
+    private User ana;
+    private User luis;
+    private String anaToken;
+    private String luisToken;
+
+    @BeforeEach
+    void resetDatabase() {
+        database.clean();
+        ZoneId zone = ZoneId.of("America/Mexico_City");
+        Shop shop = shops.save(new Shop("Pastelería Doña Lupe", "dona-lupe", zone));
+        ana = users.save(new User(shop, "Ana", "ana@ejemplo.com", null, Role.OWNER));
+        luis = users.save(new User(shop, "Luis", null, "5512345678", Role.STAFF));
+        anaToken = tokens.issue(ana);
+        luisToken = tokens.issue(luis);
+        Shop other = shops.save(new Shop("Otra pastelería", "otra", zone));
+        users.save(new User(other, "Bruno", null, "5511112222", Role.OWNER));
+    }
+
+    /** token null: sin sesión, como el link para clientes o pedir un código. */
+    private ResultActions json(String token, MockHttpServletRequestBuilder request, String body) throws Exception {
+        MockHttpServletRequestBuilder withBody = request.contentType(MediaType.APPLICATION_JSON).content(body);
+        return mockMvc.perform(token == null ? withBody : as(token, withBody));
+    }
+
+    private String priceList() throws Exception {
+        return mockMvc.perform(as(anaToken, get("/api/price-list"))).andReturn().getResponse().getContentAsString();
+    }
+
+    @Test
+    void laSesionDiceElRol() throws Exception {
+        mockMvc.perform(as(anaToken, get("/api/auth/me"))).andExpect(jsonPath("$.role").value("owner"));
+        mockMvc.perform(as(luisToken, get("/api/auth/me"))).andExpect(jsonPath("$.role").value("staff"));
+    }
+
+    @Test
+    void soloLaDuenaCambiaPreciosMarcaYEquipo() throws Exception {
+        String prices = priceList();
+        json(luisToken, put("/api/price-list"), prices)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value("Solo la dueña de la pastelería puede hacer esto."));
+        json(anaToken, put("/api/price-list"), prices).andExpect(status().isOk());
+
+        json(luisToken, put("/api/shop/brand"), """
+                {"name": "Luis", "slug": "luis", "primaryColor": "#0f766e", "logoPhotoId": null}
+                """).andExpect(status().isForbidden());
+        json(luisToken, post("/api/team"), """
+                {"name": "Marta", "contact": "marta@ejemplo.com", "role": "staff"}
+                """).andExpect(status().isForbidden());
+
+        // Lo del día a día sí lo puede hacer todo el equipo.
+        json(luisToken, post("/api/orders"), ORDER)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.createdBy.name").value("Luis"));
+    }
+
+    @Test
+    void laDuenaAgregaAAlguienYEsaPersonaPuedeEntrar() throws Exception {
+        json(anaToken, post("/api/team"), """
+                {"name": " Marta ", "contact": "55 9999 8888", "role": "staff"}
+                """)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Marta"))
+                .andExpect(jsonPath("$.contact").value("55 9999 8888"))
+                .andExpect(jsonPath("$.role").value("staff"));
+
+        mockMvc.perform(as(anaToken, get("/api/team")))
+                .andExpect(jsonPath("$[*].name").value(contains("Ana", "Luis", "Marta")))
+                .andExpect(jsonPath("$[0].you").value(true));
+        // El resto del equipo ve quién está, pero no los contactos.
+        mockMvc.perform(as(luisToken, get("/api/team")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[2].contact").doesNotExist());
+
+        // Entra con el código de siempre.
+        json(null, post("/api/auth/code"), "{\"contact\": \"5599998888\"}").andExpect(status().isAccepted());
+    }
+
+    @Test
+    void noSeRepiteNiSeRobaUnContacto() throws Exception {
+        json(anaToken, post("/api/team"), """
+                {"name": "Luis", "contact": "5512345678", "role": "staff"}
+                """).andExpect(status().isConflict()).andExpect(jsonPath("$.detail").value("Esa persona ya está en tu equipo."));
+        json(anaToken, post("/api/team"), """
+                {"name": "Bruno", "contact": "5511112222", "role": "staff"}
+                """).andExpect(status().isConflict());
+        json(anaToken, post("/api/team"), """
+                {"name": "Nadie", "contact": "hola", "role": "staff"}
+                """).andExpect(status().isBadRequest());
+        json(anaToken, post("/api/team"), """
+                {"name": "Nadie", "contact": "nadie@ejemplo.com", "role": "jefa"}
+                """).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void nuncaFaltaUnaDuena() throws Exception {
+        json(anaToken, put("/api/team/" + ana.getId() + "/role"), "{\"role\": \"staff\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("La pastelería necesita al menos una dueña. Antes nombra dueña a otra persona."));
+
+        // Con otra dueña, Ana ya puede dejar de serlo.
+        json(anaToken, put("/api/team/" + luis.getId() + "/role"), "{\"role\": \"owner\"}").andExpect(status().isOk());
+        json(anaToken, put("/api/team/" + ana.getId() + "/role"), "{\"role\": \"staff\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("staff"));
+    }
+
+    @Test
+    void elRolNuevoCuentaDesdeLaSiguientePeticion() throws Exception {
+        String prices = priceList();
+        json(luisToken, put("/api/price-list"), prices).andExpect(status().isForbidden());
+
+        json(anaToken, put("/api/team/" + luis.getId() + "/role"), "{\"role\": \"owner\"}").andExpect(status().isOk());
+
+        // El mismo token de Luis, sin volver a entrar: el rol se lee de la base en cada petición.
+        json(luisToken, put("/api/price-list"), prices).andExpect(status().isOk());
+    }
+
+    @Test
+    void quitarAAlguienLeCierraLaSesionPeroSuNombreSigueEnSusPedidos() throws Exception {
+        String body = json(luisToken, post("/api/orders"), ORDER).andReturn().getResponse().getContentAsString();
+        String orderId = JsonPath.read(body, "$.id");
+
+        mockMvc.perform(as(anaToken, delete("/api/team/" + ana.getId()))).andExpect(status().isConflict());
+        mockMvc.perform(as(anaToken, delete("/api/team/" + luis.getId()))).andExpect(status().isNoContent());
+
+        // Su token todavía no vence, pero ya no sirve.
+        mockMvc.perform(as(luisToken, get("/api/orders/" + orderId))).andExpect(status().isUnauthorized());
+        json(null, post("/api/auth/code"), "{\"contact\": \"5512345678\"}").andExpect(status().isNotFound());
+        mockMvc.perform(as(anaToken, get("/api/team"))).andExpect(jsonPath("$.length()").value(1));
+        mockMvc.perform(as(anaToken, get("/api/orders/" + orderId))).andExpect(jsonPath("$.createdBy.name").value("Luis"));
+
+        // Si la dueña lo vuelve a agregar, regresa con su misma cuenta.
+        json(anaToken, post("/api/team"), """
+                {"name": "Luis Pérez", "contact": "5512345678", "role": "staff"}
+                """)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(luis.getId().toString()))
+                .andExpect(jsonPath("$.name").value("Luis Pérez"));
+        mockMvc.perform(as(luisToken, get("/api/orders/" + orderId))).andExpect(status().isOk());
+    }
+
+    @Test
+    void noSeTocaElEquipoDeOtraPasteleria() throws Exception {
+        User bruno = users.findByPhone("5511112222").orElseThrow();
+        mockMvc.perform(as(anaToken, delete("/api/team/" + bruno.getId()))).andExpect(status().isNotFound());
+    }
+}

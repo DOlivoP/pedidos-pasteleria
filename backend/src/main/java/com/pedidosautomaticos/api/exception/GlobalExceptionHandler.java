@@ -12,6 +12,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -43,6 +44,8 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
+    public static final String FORBIDDEN_MESSAGE = "Solo la dueña de la pastelería puede hacer esto.";
+
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(NotFoundException.class)
@@ -73,6 +76,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail staleData(ObjectOptimisticLockingFailureException e) {
         boolean request = OrderRequest.class.getName().equals(e.getPersistentClassName());
         return problem(HttpStatus.CONFLICT, "Conflicto", request ? "Esta solicitud ya se revisó." : OrderService.STALE_MESSAGE);
+    }
+
+    /**
+     * @PreAuthorize negó el permiso: la persona tiene sesión, pero no el rol. 403 y no 401, porque
+     * volver a entrar no lo arregla.
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    ProblemDetail forbidden(AccessDeniedException e) {
+        return problem(HttpStatus.FORBIDDEN, "Sin permiso", FORBIDDEN_MESSAGE);
     }
 
     @ExceptionHandler(UnauthorizedException.class)

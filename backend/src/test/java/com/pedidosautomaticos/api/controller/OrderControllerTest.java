@@ -21,6 +21,7 @@ import com.pedidosautomaticos.api.exception.ConflictException;
 import com.pedidosautomaticos.api.exception.NotFoundException;
 import com.pedidosautomaticos.api.config.SecurityConfig;
 import com.pedidosautomaticos.api.security.ProblemAuthenticationEntryPoint;
+import com.pedidosautomaticos.api.security.UserAuthenticationConverter;
 import com.pedidosautomaticos.api.service.OrderService;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -69,6 +70,11 @@ class OrderControllerTest {
 
     @MockitoBean
     private OrderService orderService;
+
+    // SecurityConfig lo pide para leer el rol de la base. Aquí no se usa: @WithMockUser ya pone a
+    // alguien con sesión sin pasar por un JWT.
+    @MockitoBean
+    private UserAuthenticationConverter userConverter;
 
     private OrderResponse sampleResponse(UUID id) {
         return new OrderResponse(

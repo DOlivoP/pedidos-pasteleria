@@ -27,6 +27,7 @@ import com.pedidosautomaticos.api.model.Delivery;
 import com.pedidosautomaticos.api.model.Order;
 import com.pedidosautomaticos.api.model.Payment;
 import com.pedidosautomaticos.api.model.Shop;
+import com.pedidosautomaticos.api.model.Role;
 import com.pedidosautomaticos.api.model.User;
 import com.pedidosautomaticos.api.repository.OrderRepository;
 import com.pedidosautomaticos.api.repository.ShopRepository;
@@ -78,9 +79,9 @@ class OrderServiceTest {
     private CatalogService catalog;
 
     private OrderService service;
-    private final CurrentUser me = new CurrentUser(UUID.randomUUID(), UUID.randomUUID());
+    private final CurrentUser me = new CurrentUser(UUID.randomUUID(), UUID.randomUUID(), Role.OWNER);
     private final Shop shop = new Shop("Pastelería de prueba", "prueba", ZoneId.of("America/Mexico_City"));
-    private final User ana = new User(shop, "Ana", "ana@ejemplo.com", null);
+    private final User ana = new User(shop, "Ana", "ana@ejemplo.com", null, Role.OWNER);
 
     @BeforeEach
     void setUp() {
