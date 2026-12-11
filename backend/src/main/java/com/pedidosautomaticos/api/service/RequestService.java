@@ -50,6 +50,8 @@ public class RequestService {
     private final UserRepository users;
     private final OrderRequestRepository requests;
     private final PriceListService priceLists;
+    private final CatalogService catalog;
+    private final PhotoService photos;
     private final PriceListMapper priceListMapper;
     private final RequestMapper mapper;
     private final CurrentUserProvider currentUser;
@@ -63,6 +65,8 @@ public class RequestService {
             UserRepository users,
             OrderRequestRepository requests,
             PriceListService priceLists,
+            CatalogService catalog,
+            PhotoService photos,
             PriceListMapper priceListMapper,
             RequestMapper mapper,
             CurrentUserProvider currentUser,
@@ -73,6 +77,8 @@ public class RequestService {
         this.users = users;
         this.requests = requests;
         this.priceLists = priceLists;
+        this.catalog = catalog;
+        this.photos = photos;
         this.priceListMapper = priceListMapper;
         this.mapper = mapper;
         this.currentUser = currentUser;
@@ -82,11 +88,11 @@ public class RequestService {
         this.clock = clock;
     }
 
-    /** Lo que ve el cliente al abrir el link: el nombre de la pastelería y sus precios. */
+    /** Lo que ve el cliente al abrir el link: el nombre de la pastelería, sus precios y sus modelos visibles. */
     @Transactional(readOnly = true)
     public PublicShopResponse publicShop(String slug) {
         Shop shop = loadShop(slug);
-        return new PublicShopResponse(shop.getSlug(), shop.getName(), priceListMapper.toDto(priceLists.forShop(shop.getId())), List.of());
+        return new PublicShopResponse(shop.getSlug(), shop.getName(), priceListMapper.toDto(priceLists.forShop(shop.getId())), catalog.visible(shop.getId()));
     }
 
     /**
@@ -113,9 +119,13 @@ public class RequestService {
         if (input.items().isEmpty()) {
             throw new InvalidRequestException("Escoge al menos un producto.");
         }
+        // Si partió de un modelo, debe seguir visible: la pastelería pudo ocultarlo mientras el
+        // cliente llenaba el formulario.
+        String modelName = null;
         if (input.modelId() != null) {
-            // El catálogo llega a la API en la Fase 12. Hasta entonces no hay modelos que escoger.
-            throw new InvalidRequestException("Ese modelo ya no está disponible. Escoge otro.");
+            modelName = catalog.findVisible(input.modelId(), shop.getId())
+                    .orElseThrow(() -> new InvalidRequestException("Ese modelo ya no está disponible. Escoge otro."))
+                    .getName();
         }
         // La pastelería necesita al menos un día para preparar el pedido. "Mañana" se cuenta en
         // la zona horaria de la pastelería, no en la del servidor.
@@ -132,9 +142,14 @@ public class RequestService {
                 input.items(), decoration, extras, input.delivery() instanceof HomeDeliveryDto, priceLists.forShop(shop.getId())).total();
 
         RequestContent content = new RequestContent(input.items(), input.decoration(), extras, design, input.delivery());
-        OrderRequest request = requests.save(new OrderRequest(
-                shop, name, formatPhone(digits), input.deliveryAt(), estimate, mapper.writeContent(content), clock.instant()));
-        return new CreatedResponse(request.getId());
+        OrderRequest request = new OrderRequest(
+                shop, name, formatPhone(digits), input.deliveryAt(), estimate, mapper.writeContent(content), clock.instant());
+        if (input.referencePhotoId() != null) {
+            // La foto se subió antes, sin sesión. Aquí la solicitud la toma y deja de estar "sin usar".
+            photos.attach(input.referencePhotoId(), shop.getId());
+        }
+        request.setOrigin(input.referencePhotoId(), input.modelId(), modelName);
+        return new CreatedResponse(requests.save(request).getId());
     }
 
     /** La bandeja: primero las nuevas, y dentro de cada grupo, de la más reciente a la más vieja. */

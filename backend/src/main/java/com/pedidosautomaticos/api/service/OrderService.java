@@ -16,6 +16,7 @@ import com.pedidosautomaticos.api.model.Order;
 import com.pedidosautomaticos.api.model.OrderRequest;
 import com.pedidosautomaticos.api.model.OrderStatus;
 import com.pedidosautomaticos.api.model.Payment;
+import com.pedidosautomaticos.api.model.PhotoKind;
 import com.pedidosautomaticos.api.model.User;
 import com.pedidosautomaticos.api.repository.OrderRepository;
 import com.pedidosautomaticos.api.repository.ShopRepository;
@@ -42,6 +43,7 @@ public class OrderService {
 
     public static final String STALE_MESSAGE = "Alguien más cambió este pedido. Recárgalo y vuelve a intentarlo.";
     private static final Duration MAX_RANGE = Duration.ofDays(731);
+    private static final int MAX_PHOTOS = 10;
 
     private final OrderRepository orders;
     private final ShopRepository shops;
@@ -49,9 +51,11 @@ public class OrderService {
     private final CurrentUserProvider currentUser;
     private final OrderMapper mapper;
     private final RequestService requests;
+    private final PhotoService photos;
+    private final CatalogService catalog;
 
     /**
-     * Inyección por constructor: Spring ve que la clase necesita estas seis piezas, las busca
+     * Inyección por constructor: Spring ve que la clase necesita estas piezas, las busca
      * entre sus beans y las pasa al crearla. Con un solo constructor no hace falta @Autowired.
      */
     public OrderService(
@@ -60,13 +64,17 @@ public class OrderService {
             UserRepository users,
             CurrentUserProvider currentUser,
             OrderMapper mapper,
-            RequestService requests) {
+            RequestService requests,
+            PhotoService photos,
+            CatalogService catalog) {
         this.orders = orders;
         this.shops = shops;
         this.users = users;
         this.currentUser = currentUser;
         this.mapper = mapper;
         this.requests = requests;
+        this.photos = photos;
+        this.catalog = catalog;
     }
 
     /** readOnly: Hibernate no revisa si hubo cambios al terminar, y PostgreSQL puede optimizar la lectura. */
@@ -121,6 +129,7 @@ public class OrderService {
         }
         if (fromRequest != null) {
             // save le pone su id al pedido; la solicitud necesita ese id para apuntar a él.
+            copyRequestPhotos(fromRequest, order, me.shopId());
             fromRequest.accept(orders.save(order), author, Instant.now());
         }
         // El flush escribe el pedido y la solicitud. Si otra persona aceptó la misma solicitud
@@ -167,6 +176,42 @@ public class OrderService {
         }
         order.addPayment(new Payment(request.amount(), Instant.now(), users.getReferenceById(currentUser.get().userId())));
         return saveAndMap(order);
+    }
+
+    /** Sube una foto al pedido: de referencia o del pastel terminado. */
+    public OrderResponse addPhoto(UUID id, byte[] content, String kind) {
+        Order order = load(id);
+        PhotoKind photoKind = ApiEnums.fromApi(PhotoKind.class, kind, "el tipo de foto");
+        if (order.getPhotos().size() >= MAX_PHOTOS) {
+            throw new InvalidRequestException("El pedido ya tiene " + MAX_PHOTOS + " fotos. Quita una para agregar otra.");
+        }
+        order.addPhoto(photos.storeAttached(order.getShop().getId(), content).getId(), photoKind);
+        return saveAndMap(order);
+    }
+
+    /** Quita la foto del pedido y la borra. */
+    public OrderResponse removePhoto(UUID id, UUID photoId) {
+        Order order = load(id);
+        if (!order.removePhoto(photoId)) {
+            throw new NotFoundException("Esta foto no es de este pedido.");
+        }
+        photos.discard(photoId);
+        return saveAndMap(order);
+    }
+
+    /**
+     * El pedido se queda con copias de la foto del cliente y de la foto del modelo. Si después se
+     * borra el modelo, el pedido no pierde su foto. Si alguna ya no existe, se crea sin ella.
+     */
+    private void copyRequestPhotos(OrderRequest request, Order order, UUID shopId) {
+        if (request.getReferencePhotoId() != null) {
+            photos.copyAttached(request.getReferencePhotoId(), shopId).ifPresent(copy -> order.addPhoto(copy, PhotoKind.REFERENCE));
+        }
+        if (request.getModelId() != null) {
+            catalog.photoOf(request.getModelId(), shopId)
+                    .flatMap(photo -> photos.copyAttached(photo, shopId))
+                    .ifPresent(copy -> order.addPhoto(copy, PhotoKind.REFERENCE));
+        }
     }
 
     /** Busca el pedido solo dentro de la pastelería de quien pregunta. */

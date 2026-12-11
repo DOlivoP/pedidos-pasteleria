@@ -50,6 +50,9 @@ public class RequestMapper {
                 request.getCreatedAt(),
                 reviewer == null ? null : new UserSummary(reviewer.getId(), reviewer.getName()),
                 request.getReviewedAt(),
-                request.getOrder() == null ? null : request.getOrder().getId());
+                request.getOrder() == null ? null : request.getOrder().getId(),
+                request.getModelId(),
+                request.getModelName(),
+                request.getReferencePhotoId());
     }
 }

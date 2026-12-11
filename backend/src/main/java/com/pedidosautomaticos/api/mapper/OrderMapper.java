@@ -7,6 +7,7 @@ import com.pedidosautomaticos.api.dto.order.DeliveryDto;
 import com.pedidosautomaticos.api.dto.order.HomeDeliveryDto;
 import com.pedidosautomaticos.api.dto.order.IndividualDto;
 import com.pedidosautomaticos.api.dto.order.OrderItemDto;
+import com.pedidosautomaticos.api.dto.order.OrderPhotoDto;
 import com.pedidosautomaticos.api.dto.order.OrderResponse;
 import com.pedidosautomaticos.api.dto.order.PaymentResponse;
 import com.pedidosautomaticos.api.dto.order.PickupDto;
@@ -46,6 +47,7 @@ public class OrderMapper {
                 toDto(order.getDelivery()),
                 order.getTotalPrice(),
                 order.getPayments().stream().map(this::toDto).toList(),
+                order.getPhotos().stream().map(photo -> new OrderPhotoDto(photo.photoId(), ApiEnums.toApi(photo.kind()))).toList(),
                 ApiEnums.toApi(order.getStatus()),
                 toSummary(order.getCreatedBy()),
                 order.getCreatedAt(),

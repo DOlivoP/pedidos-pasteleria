@@ -7,7 +7,6 @@ import java.util.UUID;
 
 /**
  * Un pedido como lo recibe la app. Tiene la forma del tipo OrderDto del frontend.
- * Las fotos no vienen todavía: siguen guardándose en el navegador hasta la Fase 12.
  */
 public record OrderResponse(
         UUID id,
@@ -20,6 +19,7 @@ public record OrderResponse(
         DeliveryDto delivery,
         BigDecimal totalPrice,
         List<PaymentResponse> payments,
+        List<OrderPhotoDto> photos,
         String status,
         UserSummary createdBy,
         Instant createdAt,

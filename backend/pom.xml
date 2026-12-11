@@ -19,6 +19,7 @@
 		<argLine></argLine>
 		<springdoc.version>3.2.1</springdoc.version>
 		<bucket4j.version>8.14.0</bucket4j.version>
+		<awssdk.version>2.60.3</awssdk.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -51,6 +52,18 @@
 		<dependency>
 			<groupId>com.github.ben-manes.caffeine</groupId>
 			<artifactId>caffeine</artifactId>
+		</dependency>
+		<!-- Cliente S3 de AWS para guardar las fotos. Sirve con cualquier almacenamiento compatible
+		     con S3, como SeaweedFS en desarrollo. Netty es para el cliente asíncrono, que no se usa. -->
+		<dependency>
+			<groupId>software.amazon.awssdk</groupId>
+			<artifactId>s3</artifactId>
+			<exclusions>
+				<exclusion>
+					<groupId>software.amazon.awssdk</groupId>
+					<artifactId>netty-nio-client</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
 		<!-- Swagger UI: documentación de la API generada a partir de los controladores. -->
 		<dependency>
@@ -110,6 +123,19 @@
 			<scope>test</scope>
 		</dependency>
 	</dependencies>
+
+	<dependencyManagement>
+		<dependencies>
+			<!-- Fija la misma versión para todos los módulos del SDK de AWS. -->
+			<dependency>
+				<groupId>software.amazon.awssdk</groupId>
+				<artifactId>bom</artifactId>
+				<version>${awssdk.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
 
 	<build>
 		<plugins>

@@ -6,10 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.pedidosautomaticos.api.TestcontainersConfiguration;
 import com.pedidosautomaticos.api.model.Shop;
-import com.pedidosautomaticos.api.repository.OrderRepository;
-import com.pedidosautomaticos.api.repository.OrderRequestRepository;
 import com.pedidosautomaticos.api.repository.ShopRepository;
-import com.pedidosautomaticos.api.repository.UserRepository;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
@@ -36,23 +33,14 @@ class RateLimitIntegrationTest {
     private MockMvc mockMvc;
 
     @Autowired
-    private OrderRequestRepository requests;
-
-    @Autowired
-    private OrderRepository orders;
-
-    @Autowired
-    private UserRepository users;
-
-    @Autowired
     private ShopRepository shops;
+
+    @Autowired
+    private TestcontainersConfiguration.DatabaseCleaner database;
 
     @BeforeEach
     void resetDatabase() {
-        requests.deleteAll();
-        orders.deleteAll();
-        users.deleteAll();
-        shops.deleteAll();
+        database.clean();
         shops.save(new Shop("Pastelería Doña Lupe", "dona-lupe", ZoneId.of("America/Mexico_City")));
     }
 

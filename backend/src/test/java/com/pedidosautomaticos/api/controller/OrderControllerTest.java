@@ -82,6 +82,7 @@ class OrderControllerTest {
                 new HomeDeliveryDto("Calle Ejemplo 123"),
                 new BigDecimal("1200.00"),
                 List.of(),
+                List.of(),
                 "pending",
                 new UserSummary(UUID.randomUUID(), "Ana"),
                 Instant.parse("2026-12-10T18:00:00Z"),

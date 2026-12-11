@@ -14,7 +14,6 @@ import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.model.User;
 import com.pedidosautomaticos.api.repository.OrderRepository;
 import com.pedidosautomaticos.api.repository.OrderRequestRepository;
-import com.pedidosautomaticos.api.repository.PriceListRepository;
 import com.pedidosautomaticos.api.repository.ShopRepository;
 import com.pedidosautomaticos.api.repository.UserRepository;
 import com.pedidosautomaticos.api.security.TokenService;
@@ -55,9 +54,6 @@ class RequestApiIntegrationTest {
     private OrderRepository orders;
 
     @Autowired
-    private PriceListRepository priceLists;
-
-    @Autowired
     private UserRepository users;
 
     @Autowired
@@ -66,13 +62,12 @@ class RequestApiIntegrationTest {
     private String anaToken;
     private String brunoToken;
 
+    @Autowired
+    private TestcontainersConfiguration.DatabaseCleaner database;
+
     @BeforeEach
     void resetDatabase() {
-        requests.deleteAll();
-        orders.deleteAll();
-        priceLists.deleteAll();
-        users.deleteAll();
-        shops.deleteAll();
+        database.clean();
 
         ZoneId zone = ZoneId.of("America/Mexico_City");
         Shop mine = shops.save(new Shop("Pastelería Doña Lupe", "dona-lupe", zone));

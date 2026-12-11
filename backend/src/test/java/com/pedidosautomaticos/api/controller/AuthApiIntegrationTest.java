@@ -13,8 +13,6 @@ import com.jayway.jsonpath.JsonPath;
 import com.pedidosautomaticos.api.TestcontainersConfiguration;
 import com.pedidosautomaticos.api.model.Contact;
 import com.pedidosautomaticos.api.repository.LoginCodeRepository;
-import com.pedidosautomaticos.api.repository.OrderRepository;
-import com.pedidosautomaticos.api.repository.OrderRequestRepository;
 import com.pedidosautomaticos.api.repository.ShopRepository;
 import com.pedidosautomaticos.api.repository.UserRepository;
 import com.pedidosautomaticos.api.security.CodeSender;
@@ -50,12 +48,6 @@ class AuthApiIntegrationTest {
     private LoginCodeRepository codes;
 
     @Autowired
-    private OrderRepository orders;
-
-    @Autowired
-    private OrderRequestRepository requests;
-
-    @Autowired
     private UserRepository users;
 
     @Autowired
@@ -64,13 +56,13 @@ class AuthApiIntegrationTest {
     @MockitoBean
     private CodeSender codeSender;
 
+    @Autowired
+    private TestcontainersConfiguration.DatabaseCleaner database;
+
     @BeforeEach
     void resetDatabase() {
         codes.deleteAll();
-        requests.deleteAll();
-        orders.deleteAll();
-        users.deleteAll();
-        shops.deleteAll();
+        database.clean();
     }
 
     /** El último código que la API "mandó". */

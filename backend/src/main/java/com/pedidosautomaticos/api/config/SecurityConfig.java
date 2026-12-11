@@ -11,6 +11,7 @@ import javax.crypto.spec.SecretKeySpec;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -57,6 +58,9 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_PATHS).permitAll()
+                        // Ver una foto: las del catálogo visible son públicas. PhotoService revisa
+                        // la sesión para las demás.
+                        .requestMatchers(HttpMethod.GET, "/api/photos/*").permitAll()
                         .anyRequest().authenticated())
                 // "Resource server" es el nombre de OAuth2 para una API que recibe tokens. Spring
                 // lee el header "Authorization: Bearer <token>", revisa la firma y que no haya

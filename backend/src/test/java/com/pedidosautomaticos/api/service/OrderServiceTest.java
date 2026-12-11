@@ -71,6 +71,12 @@ class OrderServiceTest {
     @Mock
     private RequestService requests;
 
+    @Mock
+    private PhotoService photos;
+
+    @Mock
+    private CatalogService catalog;
+
     private OrderService service;
     private final CurrentUser me = new CurrentUser(UUID.randomUUID(), UUID.randomUUID());
     private final Shop shop = new Shop("Pastelería de prueba", "prueba", ZoneId.of("America/Mexico_City"));
@@ -79,7 +85,7 @@ class OrderServiceTest {
     @BeforeEach
     void setUp() {
         // El mapeador no tiene dependencias: se usa el de verdad.
-        service = new OrderService(orders, shops, users, currentUser, new OrderMapper(), requests);
+        service = new OrderService(orders, shops, users, currentUser, new OrderMapper(), requests, photos, catalog);
         // Mockito avisa si una prueba prepara una respuesta que nunca se usa. Aquí es normal:
         // algunas reglas rechazan los datos antes de preguntar quién es el usuario.
         lenient().when(currentUser.get()).thenReturn(me);

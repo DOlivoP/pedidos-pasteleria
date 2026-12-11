@@ -1,6 +1,7 @@
 package com.pedidosautomaticos.api.security;
 
 import com.pedidosautomaticos.api.exception.UnauthorizedException;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -20,16 +21,21 @@ public class JwtCurrentUserProvider implements CurrentUserProvider {
 
     @Override
     public CurrentUser get() {
+        return find().orElseThrow(() -> new UnauthorizedException(ProblemAuthenticationEntryPoint.MESSAGE));
+    }
+
+    @Override
+    public Optional<CurrentUser> find() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication instanceof JwtAuthenticationToken token) {
             Jwt jwt = token.getToken();
             try {
-                return new CurrentUser(UUID.fromString(jwt.getSubject()), UUID.fromString(jwt.getClaimAsString(TokenService.SHOP_CLAIM)));
+                return Optional.of(new CurrentUser(UUID.fromString(jwt.getSubject()), UUID.fromString(jwt.getClaimAsString(TokenService.SHOP_CLAIM))));
             } catch (IllegalArgumentException | NullPointerException e) {
                 // Un token firmado por nosotros siempre trae los dos ids. Si no, no se confía en él.
                 throw new UnauthorizedException(ProblemAuthenticationEntryPoint.MESSAGE);
             }
         }
-        throw new UnauthorizedException(ProblemAuthenticationEntryPoint.MESSAGE);
+        return Optional.empty();
     }
 }

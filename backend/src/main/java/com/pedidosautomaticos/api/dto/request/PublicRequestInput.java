@@ -9,12 +9,13 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Lo que manda el formulario del link público. No trae precio: lo calcula el servidor.
  *
- * @param modelId el modelo del catálogo del que partió el cliente. El catálogo llega a la API
- *     en la Fase 12; mientras tanto, si viene uno, la solicitud se rechaza.
+ * @param modelId el modelo del catálogo del que partió el cliente. Debe estar visible.
+ * @param referencePhotoId la foto que subió el cliente con POST /api/public/shops/{slug}/photos
  */
 public record PublicRequestInput(
         @Valid @NotNull(message = "Faltan tus datos.") PublicCustomerDto customer,
@@ -37,5 +38,7 @@ public record PublicRequestInput(
 
         @Valid @NotNull(message = "Escoge cómo quieres recibirlo.") DeliveryDto delivery,
 
-        String modelId) {
+        UUID modelId,
+
+        UUID referencePhotoId) {
 }

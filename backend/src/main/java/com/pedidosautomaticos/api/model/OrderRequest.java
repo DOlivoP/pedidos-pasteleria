@@ -70,6 +70,20 @@ public class OrderRequest {
     @JoinColumn(name = "order_id")
     private Order order;
 
+    /** La foto que subió el cliente, si mandó una. */
+    @Column(name = "reference_photo_id")
+    private UUID referencePhotoId;
+
+    /**
+     * El modelo del catálogo del que partió el cliente. Se guarda también su nombre, porque la
+     * pastelería puede borrar el modelo después y la solicitud debe seguir diciendo cuál era.
+     */
+    @Column(name = "model_id")
+    private UUID modelId;
+
+    @Column(name = "model_name", length = 120)
+    private String modelName;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -90,6 +104,13 @@ public class OrderRequest {
         this.content = content;
         this.status = RequestStatus.NEW;
         this.createdAt = createdAt;
+    }
+
+    /** El cliente mandó una foto o partió de un modelo. Se llama antes de guardarla. */
+    public void setOrigin(UUID referencePhotoId, UUID modelId, String modelName) {
+        this.referencePhotoId = referencePhotoId;
+        this.modelId = modelId;
+        this.modelName = modelName;
     }
 
     public boolean isNew() {
@@ -156,6 +177,18 @@ public class OrderRequest {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public UUID getReferencePhotoId() {
+        return referencePhotoId;
+    }
+
+    public UUID getModelId() {
+        return modelId;
+    }
+
+    public String getModelName() {
+        return modelName;
     }
 
     public long getVersion() {

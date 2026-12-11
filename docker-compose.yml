@@ -19,5 +19,21 @@ services:
       timeout: 3s
       retries: 10
 
+  # Almacenamiento de las fotos, compatible con S3. "mini" arranca todas las piezas de
+  # SeaweedFS en un solo proceso, pensado para desarrollo. La API crea el bucket si no existe.
+  storage:
+    image: chrislusf/seaweedfs:4.57
+    command: mini -dir=/data
+    # Con estas dos variables, SeaweedFS rechaza cualquier petición que no venga firmada con ellas.
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+    # Solo se publica el puerto de S3, y solo para esta computadora.
+    ports:
+      - "127.0.0.1:${S3_PORT:-8333}:8333"
+    volumes:
+      - pedidos-fotos:/data
+
 volumes:
   pedidos-db:
+  pedidos-fotos:

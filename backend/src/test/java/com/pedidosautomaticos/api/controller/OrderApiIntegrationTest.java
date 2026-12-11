@@ -16,7 +16,6 @@ import com.pedidosautomaticos.api.model.Order;
 import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.model.User;
 import com.pedidosautomaticos.api.repository.OrderRepository;
-import com.pedidosautomaticos.api.repository.OrderRequestRepository;
 import com.pedidosautomaticos.api.repository.ShopRepository;
 import com.pedidosautomaticos.api.repository.UserRepository;
 import com.pedidosautomaticos.api.security.TokenService;
@@ -74,21 +73,18 @@ class OrderApiIntegrationTest {
     @Autowired
     private OrderRepository orders;
 
-    @Autowired
-    private OrderRequestRepository requests;
-
     private Order otherShopsOrder;
 
     /**
      * Aquí no hay una transacción que se deshaga al final: cada petición hace commit, igual que
      * en la app. Por eso se borra todo antes de cada prueba.
      */
+    @Autowired
+    private TestcontainersConfiguration.DatabaseCleaner database;
+
     @BeforeEach
     void resetDatabase() {
-        requests.deleteAll();
-        orders.deleteAll();
-        users.deleteAll();
-        shops.deleteAll();
+        database.clean();
 
         Shop mine = shops.save(new Shop("Mi pastelería", "mia", ZoneId.of("America/Mexico_City")));
         User ana = users.save(new User(mine, "Ana", "ana@ejemplo.com", null));

@@ -10,11 +10,14 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.io.IOException;
 import java.net.URI;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,7 +26,9 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Los endpoints de pedidos. El controlador solo traduce HTTP: lee la petición, llama al
@@ -75,6 +80,18 @@ public class OrderController {
     @Operation(summary = "Cambia el estado: pendiente, entregado o cancelado")
     public OrderResponse changeStatus(@PathVariable UUID id, @Valid @RequestBody StatusChangeRequest request) {
         return orders.changeStatus(id, request);
+    }
+
+    @PostMapping(value = "/{id}/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Sube una foto al pedido", description = "kind es reference (la idea del cliente) o finished (el pastel terminado).")
+    public OrderResponse addPhoto(@PathVariable UUID id, @RequestPart("file") MultipartFile file, @RequestParam String kind) throws IOException {
+        return orders.addPhoto(id, file.getBytes(), kind);
+    }
+
+    @DeleteMapping("/{id}/photos/{photoId}")
+    @Operation(summary = "Quita una foto del pedido y la borra")
+    public OrderResponse removePhoto(@PathVariable UUID id, @PathVariable UUID photoId) {
+        return orders.removePhoto(id, photoId);
     }
 
     @PostMapping("/{id}/payments")

@@ -98,6 +98,12 @@ public class Order {
     @OrderBy("paidAt")
     private List<Payment> payments = new ArrayList<>();
 
+    /** Las fotos, en el orden en que se agregaron. Agregar o quitar una sube la versión del pedido. */
+    @ElementCollection
+    @CollectionTable(name = "order_photos", joinColumns = @JoinColumn(name = "order_id"))
+    @OrderColumn(name = "position")
+    private List<OrderPhoto> photos = new ArrayList<>();
+
     protected Order() {
     }
 
@@ -237,5 +243,18 @@ public class Order {
 
     public List<Payment> getPayments() {
         return List.copyOf(payments);
+    }
+
+    public void addPhoto(UUID photoId, PhotoKind kind) {
+        photos.add(new OrderPhoto(photoId, kind));
+    }
+
+    /** Quita la foto. Regresa false si el pedido no la tenía. */
+    public boolean removePhoto(UUID photoId) {
+        return photos.removeIf(photo -> photo.photoId().equals(photoId));
+    }
+
+    public List<OrderPhoto> getPhotos() {
+        return List.copyOf(photos);
     }
 }

@@ -28,5 +28,8 @@ public record OrderRequestResponse(
         Instant createdAt,
         UserSummary reviewedBy,
         Instant reviewedAt,
-        UUID orderId) {
+        UUID orderId,
+        UUID modelId,
+        String modelName,
+        UUID referencePhotoId) {
 }
