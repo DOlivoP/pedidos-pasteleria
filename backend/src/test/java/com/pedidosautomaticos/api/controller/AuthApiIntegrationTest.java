@@ -2,6 +2,7 @@ package com.pedidosautomaticos.api.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -68,7 +69,7 @@ class AuthApiIntegrationTest {
     /** El último código que la API "mandó". */
     private String lastSentCode() {
         ArgumentCaptor<String> code = ArgumentCaptor.forClass(String.class);
-        verify(codeSender, atLeastOnce()).send(any(EmailAddress.class), code.capture());
+        verify(codeSender, atLeastOnce()).send(any(EmailAddress.class), code.capture(), anyString(), any());
         return code.getValue();
     }
 

@@ -234,14 +234,14 @@ function CodeStep({
       <div className="text-center">
         <h1 className="font-heading text-title">Escribe el código</h1>
         <p className="mt-1 text-ink-muted">
-          Lo mandamos a <strong className="text-ink">{challenge.sentTo}</strong>. Vence en 10 minutos.
+          Lo mandamos a <strong className="text-ink">{challenge.sentTo}</strong>. Vence en 10 minutos. Si no lo ves, revisa la carpeta de spam.
         </p>
       </div>
 
-      {/* Solo llega en modo muestra o con la API en el perfil dev. TODO backend: mandar el código por correo. */}
+      {/* Solo llega en modo muestra o con la API en el perfil dev. En producción el código viaja únicamente en el correo. */}
       {challenge.demoCode && (
         <p role="status" className="rounded-md bg-primary-soft px-4 py-3 text-center text-label font-normal text-primary-ink">
-          Modo de prueba: no se manda nada de verdad. Tu código es{' '}
+          Modo de prueba. Tu código es{' '}
           <strong className="font-bold tracking-widest">{challenge.demoCode}</strong>
         </p>
       )}

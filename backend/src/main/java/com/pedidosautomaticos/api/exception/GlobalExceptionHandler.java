@@ -97,6 +97,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(HttpStatus.TOO_MANY_REQUESTS, "Demasiadas peticiones", e.getMessage());
     }
 
+    /** El correo no salió. 503: el problema es del servidor de correo y se puede intentar otra vez. */
+    @ExceptionHandler(EmailNotSentException.class)
+    ProblemDetail emailNotSent(EmailNotSentException e) {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Correo no enviado", e.getMessage());
+    }
+
     /**
      * Cualquier otro error es un error del servidor. Se guarda completo en el log para
      * investigarlo, pero a la app solo le llega un mensaje general: los detalles internos

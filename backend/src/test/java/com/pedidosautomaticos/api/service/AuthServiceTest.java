@@ -104,7 +104,7 @@ class AuthServiceTest {
         CodeChallengeResponse response = service().requestLoginCode(new CodeRequest("Ana@Ejemplo.com"));
 
         ArgumentCaptor<String> sent = ArgumentCaptor.forClass(String.class);
-        verify(codeSender).send(eq(new EmailAddress(EMAIL)), sent.capture());
+        verify(codeSender).send(eq(new EmailAddress(EMAIL)), sent.capture(), eq(ana().getShop().getName()), eq(AuthService.CODE_TTL));
         ArgumentCaptor<LoginCode> saved = ArgumentCaptor.forClass(LoginCode.class);
         verify(codes).save(saved.capture());
 
@@ -134,7 +134,7 @@ class AuthServiceTest {
         assertThatThrownBy(() -> service().requestLoginCode(new CodeRequest(EMAIL)))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessage("No hay una cuenta con ese correo. Revisa cómo lo escribiste o crea una cuenta.");
-        verify(codeSender, never()).send(any(), anyString());
+        verify(codeSender, never()).send(any(), anyString(), anyString(), any());
     }
 
     @Test

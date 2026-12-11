@@ -93,17 +93,17 @@ public class AuthService {
         if (users.findByEmail(email.value()).isPresent()) {
             throw new ConflictException("Ya hay una cuenta con ese correo. Entra con él.");
         }
-        return sendCode(email, request.name().trim(), request.shopName().trim());
+        String shopName = request.shopName().trim();
+        return sendCode(email, shopName, request.name().trim(), shopName);
     }
 
     /** Manda un código para entrar con una cuenta que ya existe. */
     public CodeChallengeResponse requestLoginCode(CodeRequest request) {
         EmailAddress email = parseEmail(request.email());
-        if (users.findByEmail(email.value()).filter(user -> !user.isRemoved()).isEmpty()) {
-            throw new NotFoundException(
-                    "No hay una cuenta con ese correo. Revisa cómo lo escribiste o crea una cuenta.");
-        }
-        return sendCode(email, null, null);
+        User user = users.findByEmail(email.value())
+                .filter(found -> !found.isRemoved())
+                .orElseThrow(() -> new NotFoundException("No hay una cuenta con ese correo. Revisa cómo lo escribiste o crea una cuenta."));
+        return sendCode(email, user.getShop().getName(), null, null);
     }
 
     /**
@@ -155,7 +155,7 @@ public class AuthService {
         return SessionUser.of(user);
     }
 
-    private CodeChallengeResponse sendCode(EmailAddress email, String signupName, String signupShopName) {
+    private CodeChallengeResponse sendCode(EmailAddress email, String shopName, String signupName, String signupShopName) {
         Instant now = clock.instant();
         LoginCode pending = codes.findByEmail(email.value()).orElse(null);
         if (pending != null && !pending.isExpired(now) && !pending.canResend(now)) {
@@ -172,9 +172,10 @@ public class AuthService {
         pending.renew(passwordEncoder.encode(code), expiresAt, resendAt, signupName, signupShopName);
         codes.save(pending);
 
-        // Si mandar el código falla, la excepción deshace la transacción y no queda un código
-        // guardado que nadie recibió.
-        codeSender.send(email, code);
+        // Se manda dentro de la transacción y al final, a propósito: si el correo falla, la
+        // excepción deshace el guardado y no queda un código que nadie recibió. La persona ve
+        // "No pudimos mandar el correo" y puede pedirlo otra vez sin esperar los 30 segundos.
+        codeSender.send(email, code, shopName, CODE_TTL);
 
         return new CodeChallengeResponse(
                 email.value(),
