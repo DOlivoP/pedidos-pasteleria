@@ -1,5 +1,7 @@
 # Pedidos Automáticos
 
+[![CI](https://github.com/DOlivoP/Pedidos-Automaticos/actions/workflows/ci.yml/badge.svg)](https://github.com/DOlivoP/Pedidos-Automaticos/actions/workflows/ci.yml)
+
 App web para que una pastelería lleve sus pedidos desde el celular: qué lleva cada pastel, cuándo se entrega y cuánto falta por cobrar.
 
 La app de React vive en `frontend/` y la API en Java con Spring Boot y PostgreSQL en `backend/`. Con la API ya funcionan el inicio de sesión, los pedidos, la lista de precios, el link para clientes, la bandeja de solicitudes, el catálogo, las fotos y la marca de cada pastelería: en Ajustes > Personalizar se cambian el nombre, el link, el color y el logo.
@@ -72,6 +74,10 @@ Casi todos los endpoints piden sesión; los de `/api/public` no, porque son los 
 | `./mvnw package` | Genera el jar en `target/` |
 
 En Windows con PowerShell, usa `.\mvnw` en lugar de `./mvnw`.
+
+## Integración continua
+
+Cada push a `main` y cada pull request corren en GitHub Actions (`.github/workflows/ci.yml`). Hay dos trabajos en paralelo: el del backend corre `./mvnw -B verify`, con las pruebas de Testcontainers, y el del frontend corre `npm ci`, ESLint, Vitest y el build. Los resultados se ven en la pestaña Actions del repositorio. Si algo falla, la insignia de arriba se pone roja.
 
 ## Documentación
 

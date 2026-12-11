@@ -757,3 +757,43 @@ Guardar el teléfono solo como dato de contacto. Nadie lo usaba para otra cosa, 
 ¿Qué pasa si el correo falla después de que la transacción ya hizo commit? ¿Cómo lo evitaste?
 
 Si se mandara después del commit, el código quedaría guardado aunque el correo no saliera: la persona tendría que esperar 30 segundos para pedir otro y no sabría por qué no le llegó. Por eso `codeSender.send` es lo último dentro del método `@Transactional`. Si lanza `EmailNotSentException`, que es una `RuntimeException`, Spring deshace la transacción y `GlobalExceptionHandler` responde 503. Lo contrario, que el correo salga y la transacción falle después, no puede pasar porque ya no queda nada que hacer después de mandarlo. La prueba `siElCorreoNoSaleRespondeQueNoSePudoYNoGuardaElCodigo` apaga GreenMail, revisa el 503 y que no quedó código, y luego pide otro sin esperar.
+
+## 22. CI con GitHub Actions: un workflow con dos trabajos
+
+11 de diciembre de 2026, Fase 16.
+
+### Decisión
+
+`.github/workflows/ci.yml` corre en cada push a `main` y en cada pull request. Tiene dos trabajos que corren al mismo tiempo en máquinas Ubuntu de GitHub:
+
+- **Backend:** instala Java 21 (Temurin) y corre `./mvnw -B verify`, que compila y corre todas las pruebas. Las de integración arrancan PostgreSQL y SeaweedFS con Testcontainers, en el Docker que ya trae la máquina.
+- **Frontend:** instala Node con la versión de `frontend/.nvmrc` y corre `npm ci`, `npm run lint`, `npm test` y `npm run build`.
+
+Otras cuatro decisiones pequeñas:
+
+1. Las acciones se fijan por versión mayor (`actions/checkout@v7`) y solo se usan las oficiales de GitHub.
+2. El workflow tiene permiso de solo lectura (`permissions: contents: read`).
+3. Las dependencias de Maven y npm se guardan en caché.
+4. Un push nuevo a la misma rama cancela la revisión anterior (`concurrency`).
+
+### Por qué
+
+Hasta ahora, revisar que nada se rompió dependía de acordarse de correr las pruebas y el build en la computadora. El CI lo hace en cada cambio, en una máquina limpia, sin el `.env` ni lo que haya quedado en `target/` o `node_modules`. Al preparar esta fase salió un ejemplo: la suma de pruebas daba 112 porque un reporte viejo de `ContactTest`, una clase que ya no existe, seguía en `target/`. En una máquina limpia eso no pasa.
+
+Un solo workflow con dos trabajos es lo más simple de leer, y los dos corren en paralelo, así que el tiempo total es el del más lento. El repositorio es privado, así que cada corrida gasta de los $12 USD de cómputo que el plan Free incluye al mes. En Linux eso equivale a unos 2,000 minutos, y una corrida de este CI debería tardar de 3 a 5 (en la computadora, el backend tarda 1:17 con las dependencias ya descargadas), así que alcanzan para al menos 400 al mes. Si el repositorio se vuelve público para el portafolio, los minutos dejan de contar.
+
+Fijar las acciones por versión mayor recibe los arreglos sin cambiar el archivo. Al usar solo acciones de la organización `actions`, que mantiene GitHub, el riesgo de que alguien cambie lo que corre es bajo.
+
+### Otras opciones
+
+Dos workflows con `paths:`, uno para `backend/` y otro para `frontend/`. Ahorran minutos, pero un cambio que toca las dos carpetas a la vez, como el de quitar el teléfono, necesita las dos revisiones de todos modos. Además, si una revisión se marca como obligatoria y en un PR no corre porque no tocó su carpeta, GitHub deja el PR esperándola.
+
+Fijar cada acción por el SHA de su commit. Es lo que recomienda la guía de seguridad de GitHub, porque un tag se puede mover y un SHA no. Lo malo es que actualizarlas a mano es tedioso. Se vuelve buena idea si algún día se usan acciones de terceros, junto con Dependabot para que proponga las actualizaciones.
+
+Jenkins o GitLab CI. Hacen lo mismo, pero el código ya vive en GitHub, y Actions no pide instalar ni pagar nada.
+
+### Pregunta de entrevista
+
+¿Por qué `npm ci` y no `npm install` en el CI?
+
+`npm ci` instala exactamente las versiones de `package-lock.json`, borra `node_modules` antes de empezar y falla si el lock no coincide con `package.json`. `npm install` puede resolver versiones nuevas dentro de los rangos (`^5.3.1`) y reescribir el lock. En el CI se quiere probar exactamente lo que está en el repositorio, y que dos corridas del mismo commit den el mismo resultado.

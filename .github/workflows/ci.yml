@@ -1,5 +1,6 @@
 # Revisa cada cambio antes de que llegue a main: compila, corre las pruebas y el build.
-# Corre en las máquinas de GitHub, gratis porque el repositorio es público.
+# Corre en las máquinas de GitHub. En un repositorio privado gasta de los minutos gratis del plan
+# Free (unos 2,000 al mes en Linux); en uno público no cuenta.
 name: CI
 
 on:
