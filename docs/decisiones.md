@@ -681,3 +681,44 @@ Dejar el slug fijo. Evita links rotos, pero obliga a pedir soporte para algo que
 ¿Por qué validar el contraste en el servidor si la app ya no deja guardar un color claro?
 
 Porque la app no es el único cliente de la API. Cualquiera con un token puede mandar el `PUT` con curl, y una versión vieja de la app que alguien tenga abierta en su celular no conoce la regla. El servidor es el único lugar por el que pasan todas las escrituras. La validación de la app sirve para que la persona vea el problema antes de presionar Guardar; la del servidor es la que garantiza la regla. Es el mismo motivo por el que el precio de una solicitud se recalcula en la API.
+
+## 20. Roles de dueña y equipo, leídos de la base en cada petición
+
+10 de diciembre de 2026, Fase 14.
+
+### Decisión
+
+Cada persona de una pastelería tiene un rol: `OWNER` (la dueña) o `STAFF` (el resto del equipo). Cuatro decisiones:
+
+1. **Una columna `role` en `users`.** La migración V7 la agrega con un `CHECK` que solo acepta esos dos valores, y en Java es el enum `Role`, guardado como texto con `@Enumerated(EnumType.STRING)`. La misma migración nombra dueña a la persona más antigua de cada pastelería, porque quien crea la cuenta llega primero.
+2. **El rol se lee de la base, no del token.** `UserAuthenticationConverter` corre en cada petición con token: busca al usuario por el `sub` del JWT y le da la autoridad `ROLE_OWNER` o `ROLE_STAFF`. Si la persona ya no está en el equipo, responde 401.
+3. **Solo la dueña cambia precios, marca y equipo.** Esos endpoints llevan `@PreAuthorize("hasRole('OWNER')")` y responden 403 al resto. Pedidos, pagos, solicitudes, fotos y catálogo siguen abiertos a todo el equipo.
+4. **La dueña agrega a alguien con nombre y correo o teléfono.** Esa persona entra con el código de siempre. Si el contacto ya tiene cuenta, 409. Quitar a alguien es una baja suave (`removed_at`), y la pastelería nunca se queda sin dueña: quitarle el rol o dar de baja a la última responde 409.
+
+La app esconde lo que no le toca a cada quien: el equipo ve la lista de precios en solo lectura y no ve Personalizar. La pantalla Equipo la ven todos, pero los contactos solo le llegan a la dueña. Los pedidos y los pagos ya decían quién los registró, y lo siguen diciendo aunque esa persona ya no esté.
+
+### Por qué
+
+El JWT dura 30 días. Si el rol viajara dentro del token, una dueña que le quita el rol a alguien tendría que esperar hasta un mes para que el cambio contara, y alguien dado de baja seguiría entrando con su token viejo. Leerlo de la base cuesta una consulta por petición, por llave primaria, que PostgreSQL resuelve en menos de un milisegundo. A cambio, un cambio de rol o una baja cuentan desde la siguiente petición. La prueba `elRolNuevoCuentaDesdeLaSiguientePeticion` lo comprueba con el mismo token antes y después del cambio.
+
+`@PreAuthorize` deja la regla escrita junto al endpoint que protege. La otra forma, una lista de rutas en `SecurityConfig`, separa la regla del código y es fácil olvidar agregar una ruta nueva. La regla corre antes de entrar al método, así que con un 403 el código del servicio nunca se ejecuta.
+
+La baja es suave porque los pedidos (`created_by`) y los pagos (`received_by`) apuntan a la persona con una llave foránea. Borrar la fila obligaría a borrar o reasignar esos registros, y el historial perdería quién cobró cada anticipo. Con `removed_at`, la persona desaparece del equipo y de la entrada, y su nombre se queda en lo que hizo. Si la dueña la vuelve a agregar, regresa con su misma cuenta.
+
+Para que nunca falte una dueña, contar las dueñas y luego cambiar el rol no basta: dos dueñas podrían quitarse el rol una a la otra al mismo tiempo, cada una vería que queda otra, y la pastelería se quedaría sin ninguna. Por eso cada cambio al equipo bloquea primero la fila de la pastelería con `SELECT ... FOR UPDATE` (`@Lock(PESSIMISTIC_WRITE)`). La segunda operación espera a que termine la primera y cuenta con el dato ya actualizado.
+
+### Otras opciones
+
+El rol dentro del JWT. Se ahorra la consulta, pero el cambio tarda lo que dure el token. Se arregla con tokens cortos y un token de refresco, que es más código y más casos de error para una app donde una petición de más no se nota.
+
+Una tabla de permisos (`permissions`, `role_permissions`). Sirve cuando cada pastelería define sus propios roles. Con dos roles fijos es una tabla que nadie va a editar.
+
+Borrar a la persona de verdad. Es más simple, pero rompe el historial de pedidos y pagos o obliga a dejar `created_by` en `NULL`.
+
+Invitaciones con un link que la persona acepta. Es lo que hacen las apps grandes, pero necesita mandar correos o mensajes, y el proyecto todavía no manda ninguno. Con el código de siempre, la dueña solo le avisa a la persona que ya puede entrar.
+
+### Pregunta de entrevista
+
+¿Qué diferencia hay entre 401 y 403, y en qué caso de este proyecto sale cada uno?
+
+401 (Unauthorized) quiere decir que el servidor no sabe quién eres: no mandaste token, venció o la firma no es válida. Aquí también sale cuando el token está bien pero la persona ya no está en el equipo, porque para la API esa sesión ya no existe y la app debe mandarla a la pantalla de entrada. 403 (Forbidden) quiere decir que el servidor sí sabe quién eres, pero no te deja hacer eso: Luis, con su sesión válida, intenta cambiar la lista de precios. La app los trata distinto: con 401 cierra la sesión; con 403 muestra "Solo la dueña de la pastelería puede hacer esto" y deja a la persona donde estaba.
