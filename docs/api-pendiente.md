@@ -1,6 +1,6 @@
 # La API que falta construir
 
-Este documento junta los comentarios `// TODO backend` del frontend (quedan 5). Sirve como punto de partida para la etapa de Spring Boot: dice qué endpoints necesita la app, quién puede llamarlos y qué hace hoy el modo muestra en su lugar.
+Este documento junta los comentarios `// TODO backend` del frontend (quedan 4). Sirve como punto de partida para la etapa de Spring Boot: dice qué endpoints necesita la app, quién puede llamarlos y qué hace hoy el modo muestra en su lugar.
 
 Cada función de `src/services/` corresponde a un endpoint. Cuando la API exista, esas funciones cambian `localStorage` por `fetch` y las pantallas no se tocan.
 
@@ -19,6 +19,7 @@ Cada función de `src/services/` corresponde a un endpoint. Cuando la API exista
 | `conflict` | 409 | Alguien más cambió el pedido, la solicitud ya se revisó o la cuenta ya existe |
 | `invalid` | 413 | La foto pesa más de 2 MB |
 | `invalid` | 429 | Se pidió otro código demasiado pronto, o se pasó el límite de peticiones por hora |
+| `unknown` | 503 | El correo con el código no salió. Se puede intentar otra vez de inmediato |
 | `unknown` | 500 | Cualquier otra cosa |
 
 - Con sesión quiere decir que la petición lleva `Authorization: Bearer <JWT>`.
@@ -29,12 +30,12 @@ Cada función de `src/services/` corresponde a un endpoint. Cuando la API exista
 
 | Método y ruta | Sesión | Estado | Qué hace |
 |---|---|---|---|
-| `POST /api/auth/signup` `{ name, shopName, contact }` | No | Hecho (Fase 10) | Manda el código. La cuenta y su pastelería se crean al confirmarlo. 409 si ya existe |
-| `POST /api/auth/code` `{ contact }` | No | Hecho (Fase 10) | Manda un código para entrar. 404 si no hay cuenta, 429 si pasaron menos de 30 segundos desde el anterior |
-| `POST /api/auth/verify` `{ contact, code }` | No | Hecho (Fase 10) | Regresa `{ token, user }` |
+| `POST /api/auth/signup` `{ name, shopName, email }` | No | Hecho (Fase 10) | Manda el código. La cuenta y su pastelería se crean al confirmarlo. 409 si ya existe |
+| `POST /api/auth/code` `{ email }` | No | Hecho (Fase 10) | Manda un código para entrar. 404 si no hay cuenta, 429 si pasaron menos de 30 segundos desde el anterior |
+| `POST /api/auth/verify` `{ email, code }` | No | Hecho (Fase 10) | Regresa `{ token, user }` |
 | `GET /api/auth/me` | Sí | Hecho (Fase 10) | Regresa el usuario con su rol (desde la Fase 14), o 401 si el token venció o la persona ya no está en el equipo |
 
-El servidor guarda solo el hash del código, lo vence a los 10 minutos y lo borra al quinto intento fallido. Falta mandarlo de verdad: hoy `LogCodeSender` lo escribe en el log, y con el perfil `dev` la respuesta trae `demoCode` para que la app lo muestre. Antes de publicar la app hay que cambiar `LogCodeSender` por uno que mande correos.
+El servidor guarda solo el hash del código, lo vence a los 10 minutos y lo borra al quinto intento fallido. Desde la Fase 15 se entra solo con correo, y el código sale por SMTP: a Mailpit en desarrollo y a la cuenta que diga el `.env` en producción (decisión 21). Si el correo no sale, la API responde 503 y no guarda el código. Con el perfil `dev` la respuesta también trae `demoCode` para que la app lo muestre.
 
 ### Pedidos (`ordersService.ts`)
 
@@ -64,8 +65,8 @@ El resto del equipo ve la lista en solo lectura y recibe 403 si manda el `PUT`.
 
 | Método y ruta | Estado | Qué hace |
 |---|---|---|
-| `GET /api/team` | Hecho (Fase 14) | El equipo. Los contactos solo le llegan a la dueña |
-| `POST /api/team` `{ name, contact, role }` | Hecho (Fase 14) | Solo la dueña. Agrega a alguien, que entra con el código de siempre. 409 si el contacto ya tiene cuenta |
+| `GET /api/team` | Hecho (Fase 14) | El equipo. Los correos solo le llegan a la dueña |
+| `POST /api/team` `{ name, email, role }` | Hecho (Fase 14) | Solo la dueña. Agrega a alguien, que entra con el código de siempre. 409 si el correo ya tiene cuenta |
 | `PUT /api/team/{id}/role` `{ role }` | Hecho (Fase 14) | Solo la dueña. Cambia el rol. 409 si la pastelería se quedaría sin dueña |
 | `DELETE /api/team/{id}` | Hecho (Fase 14) | Solo la dueña. Baja suave: sus pedidos y pagos conservan su nombre. 409 si es ella misma o la última dueña |
 
@@ -129,7 +130,6 @@ Los endpoints públicos y los de pedir código tienen un límite por hora: 5 sol
 | Archivo | Comentarios | Tema |
 |---|---|---|
 | `services/api/ordersApi.ts` | 1 | Historial por rango |
-| `screens/LoginScreen.tsx` | 1 | Mandar el código por correo |
 | `screens/SettingsScreen.tsx` | 1 | Dominio propio |
 | `store/RequestsProvider.tsx` | 1 | Solicitudes nuevas en vivo |
 | `utils/requestMessages.ts` | 1 | WhatsApp automático (con costo) |

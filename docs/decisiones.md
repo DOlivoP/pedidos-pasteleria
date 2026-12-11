@@ -722,3 +722,38 @@ Invitaciones con un link que la persona acepta. Es lo que hacen las apps grandes
 ¿Qué diferencia hay entre 401 y 403, y en qué caso de este proyecto sale cada uno?
 
 401 (Unauthorized) quiere decir que el servidor no sabe quién eres: no mandaste token, venció o la firma no es válida. Aquí también sale cuando el token está bien pero la persona ya no está en el equipo, porque para la API esa sesión ya no existe y la app debe mandarla a la pantalla de entrada. 403 (Forbidden) quiere decir que el servidor sí sabe quién eres, pero no te deja hacer eso: Luis, con su sesión válida, intenta cambiar la lista de precios. La app los trata distinto: con 401 cierra la sesión; con 403 muestra "Solo la dueña de la pastelería puede hacer esto" y deja a la persona donde estaba.
+
+## 21. El código para entrar se manda por correo con SMTP, y el teléfono deja de servir para entrar
+
+10 de diciembre de 2026, Fase 15.
+
+### Decisión
+
+1. **Solo correo.** La migración V8 quita la columna `phone` de `users`, deja `email` como `NOT NULL` y cambia `login_codes.contact` por `email`. Antes de tocar nada revisa que nadie se quede sin correo; si alguien no tiene, se detiene con un error que lo dice. En Java, el record `EmailAddress` reemplaza a `Contact`.
+2. **SMTP con Spring Mail, configurado en el `.env`.** `EmailCodeSender` usa `JavaMailSender`, que Spring arma con las líneas `spring.mail.*`. En desarrollo los correos llegan a Mailpit, que corre en Docker Compose y los muestra en http://localhost:8025. En producción, el plan es una cuenta de Gmail solo para la app, con contraseña de aplicación.
+3. **El correo sale dentro de la misma petición.** Si el servidor de correo falla, la API responde 503 con "No pudimos mandar el correo. Intenta otra vez en un momento." y la transacción se deshace, así que el código no se guarda.
+4. **El código va en el asunto** ("123456 es tu código para entrar"). El correo trae texto simple y HTML, dice a qué pastelería se entra y que el código vence en 10 minutos.
+
+`LogCodeSender` se queda, pero solo se usa cuando `pedidos.mail.enabled` es `false`, que es el valor de las pruebas. `@ConditionalOnProperty` decide cuál de los dos crea Spring.
+
+### Por qué
+
+Mandar SMS o WhatsApp cuesta por mensaje, y el proyecto es de gasto cero. Mantener el teléfono sin poder mandarle nada dejaba una forma de entrar que no funcionaba fuera de desarrollo. Con un solo canal, el código, las pantallas y las pruebas tienen la mitad de casos.
+
+SMTP es un estándar: Gmail, Brevo, Mailgun y Mailpit lo hablan. Cambiar de proveedor es cambiar cinco líneas del `.env`. Gmail con contraseña de aplicación es gratis y aguanta unos 500 correos al día, mucho más de lo que necesita una pastelería.
+
+Mandar en la misma petición le da a la persona una respuesta honesta: si ve "Lo mandamos a ana@ejemplo.com", el correo salió. Como el envío es lo último dentro de la transacción, un fallo deshace el guardado y no queda un código pendiente que la haría esperar 30 segundos para pedir otro. El costo es que la petición tarda lo que tarde el servidor de correo (con Gmail, menos de un segundo). Para que un servidor colgado no deje la pantalla cargando, la conexión se corta a los 5 segundos.
+
+### Otras opciones
+
+Mandar el correo después de responder, con `@Async` o un evento `@TransactionalEventListener(AFTER_COMMIT)`. La respuesta sale más rápido, pero si el correo falla la persona nunca se entera: la app dice "Lo mandamos" y el correo no llega. Arreglarlo pide una cola con reintentos.
+
+Un servicio con API HTTP propia (Resend, SendGrid). Tienen planes gratis, pero atan el código a su librería y piden verificar un dominio, y el proyecto todavía no tiene uno.
+
+Guardar el teléfono solo como dato de contacto. Nadie lo usaba para otra cosa, y el WhatsApp de los clientes ya vive en los pedidos.
+
+### Pregunta de entrevista
+
+¿Qué pasa si el correo falla después de que la transacción ya hizo commit? ¿Cómo lo evitaste?
+
+Si se mandara después del commit, el código quedaría guardado aunque el correo no saliera: la persona tendría que esperar 30 segundos para pedir otro y no sabría por qué no le llegó. Por eso `codeSender.send` es lo último dentro del método `@Transactional`. Si lanza `EmailNotSentException`, que es una `RuntimeException`, Spring deshace la transacción y `GlobalExceptionHandler` responde 503. Lo contrario, que el correo salga y la transacción falle después, no puede pasar porque ya no queda nada que hacer después de mandarlo. La prueba `siElCorreoNoSaleRespondeQueNoSePudoYNoGuardaElCodigo` apaga GreenMail, revisa el 503 y que no quedó código, y luego pide otro sin esperar.

@@ -23,7 +23,7 @@ npm install
 npm run dev
 ```
 
-La app abre en http://localhost:5173. Para entrar, escribe `ana@ejemplo.com` (Ana, la dueña) o `luis@ejemplo.com` (Luis, del equipo), o crea una cuenta. Ana puede cambiar precios, marca y equipo; Luis ve los precios sin poder cambiarlos. El inicio de sesión todavía es de ejemplo: no se manda ningún correo y la app muestra el código en pantalla.
+La app abre en http://localhost:5173. Para entrar, escribe `ana@ejemplo.com` (Ana, la dueña) o `luis@ejemplo.com` (Luis, del equipo), o crea una cuenta. Ana puede cambiar precios, marca y equipo; Luis ve los precios sin poder cambiarlos. En modo muestra no se manda ningún correo: la app muestra el código en pantalla.
 
 Sin más configuración, la app funciona sola, en modo muestra, con pedidos de ejemplo guardados en el navegador. Para usar la API, copia `frontend/.env.example` como `frontend/.env.local` (trae `VITE_API_URL=/api`), arranca el backend y reinicia `npm run dev`. Vite manda las peticiones de `/api` a http://localhost:8080. Las pruebas siempre corren en modo muestra.
 
@@ -44,7 +44,7 @@ Las fotos se reducen en el navegador y se guardan en IndexedDB, en la base `pedi
 Necesitas Java 21 y Docker Desktop. Maven no hace falta: el proyecto trae `mvnw`, que lo descarga la primera vez.
 
 1. Copia `.env.example` como `.env` en la raíz. Cambia la contraseña, pon en `JWT_SECRET` una llave tuya (el mismo archivo trae el comando para generarla) e inventa `S3_ACCESS_KEY` y `S3_SECRET_KEY`.
-2. Levanta PostgreSQL y SeaweedFS, donde se guardan las fotos:
+2. Levanta PostgreSQL, SeaweedFS (donde se guardan las fotos) y Mailpit (que atrapa los correos):
 
    ```bash
    docker compose up -d
@@ -61,8 +61,9 @@ Al arrancar, Flyway crea o actualiza las tablas y la API crea el bucket de las f
 
 - http://localhost:8080/api/health revisa que la API esté viva y que alcance la base.
 - http://localhost:8080/swagger-ui.html muestra todos los endpoints y deja probarlos desde el navegador.
+- http://localhost:8025 es la bandeja de Mailpit, donde llegan los correos con el código para entrar. No sale ninguno hacia afuera.
 
-Casi todos los endpoints piden sesión; los de `/api/public` no, porque son los del link para clientes. Ver una foto tampoco la pide si es un logo o una foto de un modelo visible del catálogo. Para entrar desde la app, usa `ana@ejemplo.com` (la dueña) o `luis@ejemplo.com` (del equipo), o crea una cuenta. Solo la dueña puede cambiar la lista de precios, la marca y el equipo; a los demás la API les responde 403. Todavía no se manda ningún correo: el código sale en el log de la API, y con el perfil `dev` la app también lo muestra en pantalla. Para probar en Swagger, pide el código en `POST /api/auth/code`, confírmalo en `POST /api/auth/verify` y pega el `token` en el botón Authorize.
+Casi todos los endpoints piden sesión; los de `/api/public` no, porque son los del link para clientes. Ver una foto tampoco la pide si es un logo o una foto de un modelo visible del catálogo. Para entrar desde la app, usa `ana@ejemplo.com` (la dueña) o `luis@ejemplo.com` (del equipo), o crea una cuenta. Solo la dueña puede cambiar la lista de precios, la marca y el equipo; a los demás la API les responde 403. El código llega por correo a Mailpit, y con el perfil `dev` la app también lo muestra en pantalla. Para mandar correos de verdad, `.env.example` trae las líneas para una cuenta de Gmail con contraseña de aplicación. Para probar en Swagger, pide el código en `POST /api/auth/code`, confírmalo en `POST /api/auth/verify` y pega el `token` en el botón Authorize.
 
 | Comando (en `backend/`) | Qué hace |
 |---|---|
