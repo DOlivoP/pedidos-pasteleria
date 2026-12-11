@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { DemoShowcase } from './components/DemoShowcase'
 import { LogoFull } from './components/Logo'
 import { Toast } from './components/Toast'
@@ -13,9 +14,11 @@ import { PublicOrderScreen } from './screens/PublicOrderScreen'
 import { RequestDetailScreen } from './screens/RequestDetailScreen'
 import { RequestsScreen } from './screens/RequestsScreen'
 import { SearchScreen } from './screens/SearchScreen'
+import { BrandScreen } from './screens/BrandScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
 import { TodayScreen } from './screens/TodayScreen'
-import { useSession } from './store/context'
+import { BrandProvider } from './store/BrandProvider'
+import { useBrand, useSession } from './store/context'
 import { OrdersProvider } from './store/OrdersProvider'
 import { CatalogProvider } from './store/CatalogProvider'
 import { PricesProvider } from './store/PricesProvider'
@@ -41,6 +44,8 @@ function CurrentScreen() {
       return <SettingsScreen />
     case 'prices':
       return <PricesScreen />
+    case 'brand':
+      return <BrandScreen />
     case 'catalog':
       return <CatalogScreen />
     case 'model':
@@ -57,7 +62,13 @@ function CurrentScreen() {
 
 function Shell() {
   const { status, expire } = useSession()
+  const { refresh: refreshBrand } = useBrand()
   const route = useRoute()
+
+  // Al entrar, la marca de la pastelería reemplaza la que estaba guardada en este dispositivo.
+  useEffect(() => {
+    if (status === 'signed-in') refreshBrand()
+  }, [status, refreshBrand])
 
   // El link para clientes no pide sesión.
   if (route.name === 'public') return <PublicOrderScreen key={route.slug} slug={route.slug} />
@@ -115,7 +126,9 @@ function DemoLayout() {
 export default function App() {
   return (
     <SessionProvider>
-      <DemoLayout />
+      <BrandProvider>
+        <DemoLayout />
+      </BrandProvider>
     </SessionProvider>
   )
 }

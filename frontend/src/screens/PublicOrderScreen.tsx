@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AlertIcon, BackIcon, CameraIcon, CheckIcon, TrashIcon } from '../components/icons'
 import { LogoBadge } from '../components/Logo'
+import { applyBrand } from '../config/applyBrand'
 import { BlobPhoto, PhotoPicker, StoredPhoto } from '../components/photos'
 import { DecorationField, ExtrasPicker, FormSection, ProductsFields } from '../components/OrderFields'
 import { ListSkeleton, LoadError, StateMessage } from '../components/states'
@@ -18,6 +19,7 @@ import { emptyProduct, fromDraft, toDraft, type ProductDraft } from '../utils/pr
 import { formatPrice } from '../utils/payments'
 import { formatPhone, phoneDigits } from '../utils/phone'
 import { quoteOrder } from '../utils/quote'
+import { useBrand } from '../store/context'
 
 /*
   El formulario que abre el cliente desde el link de la pastelería (#/p/<slug>).
@@ -85,6 +87,22 @@ export function PublicOrderScreen({ slug }: { slug: string }) {
   )
 }
 
+/**
+ * El link se pinta con el color de su pastelería. Al salir regresa el de la app, por si alguien
+ * del equipo abrió el link desde su propio celular.
+ */
+function usePublicBrand(shop: PublicShop) {
+  const app = useBrand().brand
+  useEffect(() => {
+    applyBrand(shop)
+    document.title = shop.name
+    return () => {
+      applyBrand(app)
+      document.title = `${app.name} · Pedidos`
+    }
+  }, [shop, app])
+}
+
 function emptyDraft(model?: CatalogModel): Draft {
   return {
     name: '', phone: '',
@@ -99,6 +117,7 @@ type View = { name: 'catalog' } | { name: 'model'; model: CatalogModel } | { nam
 
 /** Con catálogo, el link abre en los modelos; sin catálogo, directo en el formulario. */
 function PublicShopView({ shop }: { shop: PublicShop }) {
+  usePublicBrand(shop)
   const start: View = shop.catalog.length > 0 ? { name: 'catalog' } : { name: 'form' }
   const [view, setView] = useState<View>(start)
 
@@ -118,7 +137,7 @@ function PublicShopView({ shop }: { shop: PublicShop }) {
 function ShopHeader({ shop, title }: { shop: PublicShop; title: string }) {
   return (
     <header className="flex shrink-0 items-center gap-3 px-4 pt-5 pb-2">
-      <LogoBadge />
+      <LogoBadge brand={shop} />
       <div className="min-w-0">
         <h1 className="font-heading text-title">{title}</h1>
         <div className="text-label font-normal text-ink-muted">{shop.name}</div>

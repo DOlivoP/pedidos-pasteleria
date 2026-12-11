@@ -1,0 +1,86 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { brand } from '../config/brand'
+import { requestLoginCode, verifyCode } from './authService'
+import { getBlob } from './mock/photoStore'
+import { uploadPhoto } from './photosService'
+import { getPublicShop } from './requestsService'
+import { cacheBrand, getMyShop, readCachedBrand, updateBrand, type BrandInput } from './shopService'
+
+const png = () => new Blob([new Uint8Array(4)], { type: 'image/png' })
+
+const input = (overrides: Partial<BrandInput> = {}): BrandInput => ({
+  name: ' Dulce Lupe ',
+  slug: 'dulce-lupe',
+  primaryColor: '#9D174D',
+  logoPhotoId: null,
+  ...overrides,
+})
+
+beforeEach(async () => {
+  window.localStorage.clear()
+  const { demoCode } = await requestLoginCode('ana@ejemplo.com')
+  await verifyCode('ana@ejemplo.com', demoCode!)
+})
+
+describe('shopService', () => {
+  it('arranca con la marca de brand.ts', async () => {
+    expect(await getMyShop()).toMatchObject({ name: brand.name, slug: brand.slug, primaryColor: brand.primaryColor, logoPhotoId: null })
+  })
+
+  it('guarda la marca y el link público usa el slug nuevo', async () => {
+    const saved = await updateBrand(input())
+    expect(saved).toMatchObject({ name: 'Dulce Lupe', slug: 'dulce-lupe', primaryColor: '#9d174d' })
+    expect(await getMyShop()).toEqual(saved)
+
+    await expect(getPublicShop(brand.slug)).rejects.toMatchObject({ code: 'not-found' })
+    expect(await getPublicShop('dulce-lupe')).toMatchObject({ name: 'Dulce Lupe', primaryColor: '#9d174d' })
+  })
+
+  it('rechaza un color claro y un link con formato inválido', async () => {
+    await expect(updateBrand(input({ primaryColor: '#fbcfe8' }))).rejects.toMatchObject({ code: 'invalid', message: expect.stringContaining('muy claro') })
+    await expect(updateBrand(input({ slug: 'Dulce Lupe' }))).rejects.toMatchObject({ code: 'invalid' })
+    await expect(updateBrand(input({ name: ' ' }))).rejects.toMatchObject({ message: 'Escribe el nombre de la pastelería.' })
+  })
+
+  it('al cambiar el logo borra el anterior', async () => {
+    const first = await uploadPhoto(png())
+    await updateBrand(input({ logoPhotoId: first }))
+    const second = await uploadPhoto(png())
+    await updateBrand(input({ logoPhotoId: second }))
+    await vi.waitFor(async () => expect(await getBlob(first)).toBeUndefined())
+    expect(await getBlob(second)).toBeDefined()
+  })
+
+  it('recuerda la última marca en el dispositivo', () => {
+    expect(readCachedBrand()).toEqual({ name: brand.name, primaryColor: brand.primaryColor, logoPhotoId: null })
+    cacheBrand({ name: 'Dulce Lupe', primaryColor: '#9d174d', logoPhotoId: 'logo-1' })
+    expect(readCachedBrand()).toEqual({ name: 'Dulce Lupe', primaryColor: '#9d174d', logoPhotoId: 'logo-1' })
+  })
+})
+
+describe('shopService con la API', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', '/api')
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  it('manda la marca con PUT y regresa el 409 del link repetido', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 's1', ...input(), primaryColor: '#9d174d' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'Otra pastelería ya usa ese link. Prueba con otro.' }), { status: 409 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    expect(await updateBrand(input())).toMatchObject({ id: 's1', primaryColor: '#9d174d' })
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/shop/brand')
+    expect(init.method).toBe('PUT')
+    expect(JSON.parse(init.body)).toEqual(input())
+
+    await expect(updateBrand(input({ slug: 'otra' }))).rejects.toMatchObject({ code: 'conflict', message: 'Otra pastelería ya usa ese link. Prueba con otro.' })
+  })
+})

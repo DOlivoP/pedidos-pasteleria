@@ -33,7 +33,20 @@ export function BlobPhoto({ blob, alt, className = '' }: { blob: Blob; alt: stri
  * Botón para escoger una foto de la galería o tomarla con la cámara.
  * La reduce en el navegador antes de entregarla; si algo falla, muestra el error.
  */
-export function PhotoPicker({ onPick, children, className = '' }: { onPick: (blob: Blob) => void; children: ReactNode; className?: string }) {
+export function PhotoPicker({
+  onPick,
+  children,
+  className = '',
+  maxSide,
+  type,
+}: {
+  onPick: (blob: Blob) => void
+  children: ReactNode
+  className?: string
+  /** Para el logo: más chico y en PNG, para no perder el fondo transparente. */
+  maxSide?: number
+  type?: 'image/jpeg' | 'image/png'
+}) {
   const inputId = useId()
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -44,7 +57,7 @@ export function PhotoPicker({ onPick, children, className = '' }: { onPick: (blo
     setError('')
     setBusy(true)
     try {
-      onPick(await compressImage(file))
+      onPick(await compressImage(file, maxSide, undefined, type))
     } catch {
       setError('No pudimos abrir esa foto. Prueba con otra.')
     } finally {

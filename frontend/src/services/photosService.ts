@@ -1,4 +1,4 @@
-import { brand } from '../config/brand'
+import { readStoredShop } from './shopService'
 import { requireCurrentUser } from './authService'
 import { ServiceError } from './errors'
 import { apiBlob, apiRequest, isApiEnabled } from './http'
@@ -57,7 +57,7 @@ export async function uploadPublicPhoto(slug: string, blob: Blob): Promise<strin
     return (await apiRequest<{ id: string }>('POST', path, photoForm(blob), { auth: false })).id
   }
   await simulateNetwork()
-  if (slug !== brand.slug) throw new ServiceError('not-found', 'No encontramos esta pastelería. Revisa el link.')
+  if (slug !== readStoredShop().slug) throw new ServiceError('not-found', 'No encontramos esta pastelería. Revisa el link.')
   return store(blob)
 }
 

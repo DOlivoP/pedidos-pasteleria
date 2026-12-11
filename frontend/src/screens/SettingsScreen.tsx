@@ -5,7 +5,7 @@ import { BackHeader, Card } from '../components/ui'
 import { getMyShop, type Shop } from '../services/shopService'
 import { useSession } from '../store/context'
 
-/** Ajustes: la cuenta, el link para clientes, la lista de precios y cerrar sesión. */
+/** Ajustes: la cuenta, el link para clientes, la marca, la lista de precios y cerrar sesión. */
 export function SettingsScreen() {
   const { user, logout } = useSession()
 
@@ -21,7 +21,14 @@ export function SettingsScreen() {
         <ShareLinkCard />
 
         <nav aria-label="Ajustes de la pastelería" className="overflow-hidden rounded-lg border border-line bg-surface">
-          <Link to="/ajustes/precios" className="flex min-h-16 items-center gap-3 px-4 py-3 text-ink no-underline">
+          <Link to="/ajustes/marca" className="flex min-h-16 items-center gap-3 px-4 py-3 text-ink no-underline">
+            <div className="grow">
+              <div className="font-bold">Personalizar</div>
+              <div className="text-caption text-ink-muted">Nombre, logo, color y link de tu pastelería</div>
+            </div>
+            <ForwardIcon size={20} className="text-ink-muted" />
+          </Link>
+          <Link to="/ajustes/precios" className="flex min-h-16 items-center gap-3 border-t border-line px-4 py-3 text-ink no-underline">
             <div className="grow">
               <div className="font-bold">Lista de precios</div>
               <div className="text-caption text-ink-muted">Lo que usa el precio sugerido de cada pedido</div>

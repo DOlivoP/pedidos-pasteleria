@@ -46,6 +46,9 @@ export type OrderRequestInput = Pick<
 export type PublicShop = {
   slug: string
   name: string
+  /** El color y el logo de la pastelería, para pintar el link con su marca. */
+  primaryColor: string
+  logoPhotoId: string | null
   priceList: PriceList
   /** Solo los modelos visibles, en el orden del catálogo. */
   catalog: CatalogModel[]

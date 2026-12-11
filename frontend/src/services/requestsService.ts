@@ -1,4 +1,4 @@
-import { brand } from '../config/brand'
+import { readStoredShop } from './shopService'
 import type { OrderRequest, OrderRequestInput, PublicShop } from '../types/request'
 import { dateKey, startOfDay } from '../utils/dates'
 import { formatPhone, phoneDigits } from '../utils/phone'
@@ -42,14 +42,15 @@ function saveAll(requests: OrderRequestDto[]): void {
 }
 
 function requireShop(slug: string): void {
-  if (slug !== brand.slug) throw new ServiceError('not-found', 'No encontramos esta pastelería. Revisa el link.')
+  if (slug !== readStoredShop().slug) throw new ServiceError('not-found', 'No encontramos esta pastelería. Revisa el link.')
 }
 
 export async function getPublicShop(slug: string): Promise<PublicShop> {
   if (isApiEnabled()) return apiRequest<PublicShop>('GET', `/public/shops/${encodeURIComponent(slug)}`, undefined, { auth: false })
   await simulateNetwork()
   requireShop(slug)
-  return { slug, name: brand.name, priceList: readStoredPriceList(), catalog: readVisibleCatalog() }
+  const shop = readStoredShop()
+  return { slug, name: shop.name, primaryColor: shop.primaryColor, logoPhotoId: shop.logoPhotoId, priceList: readStoredPriceList(), catalog: readVisibleCatalog() }
 }
 
 /**

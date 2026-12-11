@@ -6,7 +6,7 @@ import { PhotoViewer, StoredPhoto } from '../components/photos'
 import { ListSkeleton, LoadError, StateMessage } from '../components/states'
 import { BackHeader, Card, PrimaryButton, SecondaryButton } from '../components/ui'
 import { navigate } from '../router'
-import { useCatalog, useOrders, useRequests } from '../store/context'
+import { useBrand, useCatalog, useOrders, useRequests } from '../store/context'
 import type { OrderRequest } from '../types/request'
 import { capitalize, formatLongDate, timeAgo, whenLabel } from '../utils/dates'
 import { formatPrice, totalPaid } from '../utils/payments'
@@ -48,6 +48,7 @@ function RequestDetail({ request }: { request: OrderRequest }) {
   const [rejecting, setRejecting] = useState(false)
   const [viewing, setViewing] = useState<{ id: string; alt: string }>()
   const { getModel } = useCatalog()
+  const shopName = useBrand().brand.name
   const modelPhotoId = request.modelId ? getModel(request.modelId)?.photoId : undefined
   const photos = [
     request.referencePhotoId && { id: request.referencePhotoId, alt: 'Foto que mandó el cliente', label: 'Su foto' },
@@ -55,7 +56,7 @@ function RequestDetail({ request }: { request: OrderRequest }) {
   ].filter((p): p is { id: string; alt: string; label: string } => !!p)
 
   const order = request.orderId ? getOrder(request.orderId) : undefined
-  const message = request.status === 'accepted' ? acceptedMessage(request, order?.totalPrice ?? request.estimatedPrice, order ? totalPaid(order) : 0) : rejectedMessage(request)
+  const message = request.status === 'accepted' ? acceptedMessage(shopName, request, order?.totalPrice ?? request.estimatedPrice, order ? totalPaid(order) : 0) : rejectedMessage(shopName, request)
   const notifyUrl = request.status === 'new' ? undefined : whatsappUrl(request.customer.phone, message)
 
   async function confirmReject() {

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { brand } from '../config/brand'
 import type { OrderRequest } from '../types/request'
 import { timeAgo } from './dates'
 import { acceptedMessage, rejectedMessage } from './requestMessages'
@@ -20,18 +19,18 @@ const request: OrderRequest = {
 
 describe('mensajes para el cliente', () => {
   it('confirma con el nombre de pila, la fecha, lo que pidió y el total', () => {
-    expect(acceptedMessage(request, 400)).toBe(
-      `Hola Valeria, somos ${brand.name}. Confirmamos tu pedido para el sábado 12 de diciembre a las 5:00 p. m.: ` +
+    expect(acceptedMessage('Dulce Lupe', request, 400)).toBe(
+      `Hola Valeria, somos Dulce Lupe. Confirmamos tu pedido para el sábado 12 de diciembre a las 5:00 p. m.: ` +
         '12 cupcakes · chocolate con cajeta. El total es de $400. Cualquier cambio, escríbenos por aquí.',
     )
   })
 
   it('si ya pagó anticipo, dice cuánto falta', () => {
-    expect(acceptedMessage(request, 400, 150)).toContain('Recibimos tu anticipo de $150 y quedan $250 por pagar.')
+    expect(acceptedMessage('Dulce Lupe', request, 400, 150)).toContain('Recibimos tu anticipo de $150 y quedan $250 por pagar.')
   })
 
   it('rechaza con amabilidad y ofrece otra fecha', () => {
-    expect(rejectedMessage(request)).toContain('Gracias por tu pedido para el sábado 12 de diciembre')
+    expect(rejectedMessage('Dulce Lupe', request)).toContain('Gracias por tu pedido para el sábado 12 de diciembre')
   })
 })
 

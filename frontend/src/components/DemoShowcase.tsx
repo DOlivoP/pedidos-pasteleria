@@ -1,5 +1,5 @@
 import { encode } from 'uqr'
-import { brand } from '../config/brand'
+import { useBrand } from '../store/context'
 import { LogoBadge } from './Logo'
 
 /*
@@ -37,6 +37,7 @@ function QrCode({ text }: { text: string }) {
 }
 
 export function DemoShowcase() {
+  const brandName = useBrand().brand.name
   const url = window.location.origin
   const shortUrl = window.location.host
 
@@ -45,7 +46,7 @@ export function DemoShowcase() {
       <header className="flex items-center gap-4">
         <LogoBadge />
         <div>
-          <h1 className="font-heading text-title">{brand.name}</h1>
+          <h1 className="font-heading text-title">{brandName}</h1>
           <p className="text-label font-normal text-ink-muted">App de pedidos</p>
         </div>
       </header>

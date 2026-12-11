@@ -1,22 +1,90 @@
 import { brand } from '../config/brand'
+import { isValidSlug, normalizeColor, readableWithWhite } from '../utils/brandRules'
 import { requireCurrentUser } from './authService'
+import { ServiceError } from './errors'
 import { apiRequest, isApiEnabled } from './http'
-import { simulateNetwork } from './mock/network'
+import { readJson, simulateNetwork, writeJson } from './mock/network'
+import { deletePhoto } from './photosService'
 
-/** La pastelería de quien entró. El slug arma su link para clientes. */
+/** La pastelería de quien entró, con su marca. El slug arma su link para clientes. */
 export type Shop = {
   id: string
   name: string
   slug: string
+  /** "#rrggbb". Con texto blanco encima pasa el contraste AA. */
+  primaryColor: string
+  /** La foto del logo. Sin logo, la app dibuja la inicial del nombre. */
+  logoPhotoId: string | null
 }
 
+export type BrandInput = Omit<Shop, 'id'>
+
 /*
-  Con la API: GET /api/shop.
-  En modo muestra solo hay una pastelería, la de brand.ts.
+  Con la API:
+    GET /api/shop         -> la pastelería y su marca
+    PUT /api/shop/brand   -> cambia nombre, link, color y logo (409 si otra pastelería ya usa el link)
+  En modo muestra solo hay una pastelería: la de brand.ts, con los cambios guardados en localStorage.
 */
+
+const KEY = 'shop.v1'
+
+/** La pastelería del modo muestra. La usan también el link público y sus fotos. */
+export function readStoredShop(): Shop {
+  const defaults: Shop = { id: brand.slug, name: brand.name, slug: brand.slug, primaryColor: brand.primaryColor, logoPhotoId: null }
+  return { ...defaults, ...readJson<Partial<Shop>>(KEY) }
+}
+
 export async function getMyShop(): Promise<Shop> {
   if (isApiEnabled()) return apiRequest<Shop>('GET', '/shop')
   await simulateNetwork()
   requireCurrentUser()
-  return { id: brand.slug, name: brand.name, slug: brand.slug }
+  return readStoredShop()
+}
+
+/** Las mismas reglas de la API, para el modo muestra. Regresa el mensaje del primer error. */
+export function brandError(input: BrandInput): string | undefined {
+  if (!input.name.trim()) return 'Escribe el nombre de la pastelería.'
+  if (input.name.trim().length > 120) return 'El nombre es demasiado largo.'
+  if (!isValidSlug(input.slug.trim())) return 'El link solo puede llevar minúsculas sin acentos, números y guiones, hasta 50 letras.'
+  const color = normalizeColor(input.primaryColor)
+  if (!color) return 'El color no es válido.'
+  if (!readableWithWhite(color)) return 'Ese color es muy claro: el texto blanco de los botones no se leería. Escoge uno más oscuro.'
+  return undefined
+}
+
+export async function updateBrand(input: BrandInput): Promise<Shop> {
+  if (isApiEnabled()) return apiRequest<Shop>('PUT', '/shop/brand', input)
+  await simulateNetwork()
+  requireCurrentUser()
+  const error = brandError(input)
+  if (error) throw new ServiceError('invalid', error)
+  const previous = readStoredShop()
+  const saved: Shop = {
+    id: previous.id,
+    name: input.name.trim(),
+    slug: input.slug.trim(),
+    primaryColor: normalizeColor(input.primaryColor)!,
+    logoPhotoId: input.logoPhotoId,
+  }
+  writeJson(KEY, saved)
+  // Igual que en la API: el logo anterior se borra cuando el nuevo ya quedó guardado.
+  if (previous.logoPhotoId && previous.logoPhotoId !== saved.logoPhotoId) void deletePhoto(previous.logoPhotoId)
+  return saved
+}
+
+const CACHE_KEY = 'brand.v1'
+
+type CachedBrand = Pick<Shop, 'name' | 'primaryColor' | 'logoPhotoId'>
+
+/**
+ * La última marca que vio este dispositivo, en los dos modos. Sirve para pintar la pantalla de
+ * entrada con la marca de la pastelería antes de saber quién va a entrar.
+ */
+export function readCachedBrand(): CachedBrand {
+  const cached = readJson<CachedBrand>(CACHE_KEY)
+  return cached ?? { name: brand.name, primaryColor: brand.primaryColor, logoPhotoId: null }
+}
+
+export function cacheBrand(value: CachedBrand): void {
+  writeJson(CACHE_KEY, { name: value.name, primaryColor: value.primaryColor, logoPhotoId: value.logoPhotoId })
 }

@@ -138,3 +138,26 @@ export function useCatalog(): CatalogStore {
   if (!store) throw new Error('useCatalog necesita estar dentro de <CatalogProvider>')
   return store
 }
+
+/** La marca que se ve en la app: el nombre, el color de los botones y el logo. */
+export type CurrentBrand = {
+  name: string
+  primaryColor: string
+  logoPhotoId: string | null
+}
+
+export type BrandStore = {
+  brand: CurrentBrand
+  /** Después de guardar la marca en Ajustes, para que se vea en toda la app sin recargar. */
+  setBrand: (brand: CurrentBrand) => void
+  /** Pide la marca a la API. Se llama al entrar a la cuenta. */
+  refresh: () => void
+}
+
+export const BrandContext = createContext<BrandStore | null>(null)
+
+export function useBrand(): BrandStore {
+  const store = useContext(BrandContext)
+  if (!store) throw new Error('useBrand necesita estar dentro de <BrandProvider>')
+  return store
+}

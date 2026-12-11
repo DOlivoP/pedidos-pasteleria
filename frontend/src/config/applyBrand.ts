@@ -1,10 +1,11 @@
 import { brand, type Brand } from './brand'
 
 /**
- * Pone los colores de la marca en las variables CSS de la página.
- * Se llama una vez al arrancar, antes de dibujar la app. Cuando la marca venga
- * del backend, se vuelve a llamar con la marca que regrese la API.
+ * Pone el color de la marca en la variable CSS de la página. Los demás tonos (al pasar el dedo,
+ * fondos suaves) salen de esa variable con color-mix en index.css.
+ * Se llama al arrancar, cuando llega la marca de la API y en el link público con la marca de
+ * esa pastelería.
  */
-export function applyBrand(value: Brand = brand, root: HTMLElement = document.documentElement): void {
+export function applyBrand(value: Pick<Brand, 'primaryColor'> = brand, root: HTMLElement = document.documentElement): void {
   root.style.setProperty('--brand-primary', value.primaryColor)
 }

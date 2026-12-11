@@ -13,7 +13,8 @@ export function fitWithin(width: number, height: number, max = MAX_SIDE): { widt
 }
 
 /** Redibuja la foto más chica en un canvas y la regresa como JPEG. Solo funciona en el navegador. */
-export async function compressImage(file: Blob, max = MAX_SIDE, quality = 0.8): Promise<Blob> {
+/** type: JPEG para fotos; PNG para logos, porque conserva el fondo transparente. */
+export async function compressImage(file: Blob, max = MAX_SIDE, quality = 0.8, type: 'image/jpeg' | 'image/png' = 'image/jpeg'): Promise<Blob> {
   if (!file.type.startsWith('image/')) throw new Error('El archivo no es una imagen.')
   // imageOrientation respeta si la foto se tomó con el celular de lado.
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
@@ -26,6 +27,6 @@ export async function compressImage(file: Blob, max = MAX_SIDE, quality = 0.8): 
   context.drawImage(bitmap, 0, 0, width, height)
   bitmap.close()
   return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('El navegador no pudo procesar la foto.'))), 'image/jpeg', quality)
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('El navegador no pudo procesar la foto.'))), type, quality)
   })
 }

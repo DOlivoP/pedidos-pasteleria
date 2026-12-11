@@ -1,9 +1,10 @@
 /*
-  La marca de la pastelería: nombre, logo, colores y textos.
-  Todo lo que cambia de una pastelería a otra sale de aquí, y la
-  personalización de la última etapa se va a construir a partir de este archivo.
-  Por ahora tiene valores neutrales. Este archivo también lo leen vite.config.ts
-  (para el manifest de la PWA) y index.html, así que no debe importar nada de React.
+  Los valores de la marca con los que arranca una pastelería nueva.
+  Cada pastelería cambia su nombre, link, color y logo en Ajustes > Personalizar; la app usa
+  esos valores en lugar de estos (store/BrandProvider.tsx).
+  Este archivo también lo leen vite.config.ts (para el manifest de la PWA) y index.html, así
+  que no debe importar nada de React. El ícono y el nombre de la app instalada salen de aquí y
+  son iguales para todas las pastelerías.
 */
 
 export type Brand = {
@@ -13,23 +14,11 @@ export type Brand = {
   shortName: string
   /** Para el título de la pestaña y la descripción en buscadores. */
   description: string
-  /**
-   * Logo de la pastelería. Si no hay, se dibuja un círculo con la inicial del nombre.
-   * TODO backend: la pastelería sube su logo en la etapa de personalización.
-   */
-  logoUrl: string | null
-  /**
-   * Color principal: botones, selección y enlaces. Con texto blanco encima debe
-   * tener contraste de 4.5:1 o más (AA).
-   * TODO backend: validar el contraste cuando la pastelería elija su color.
-   */
+  /** Color principal: botones, selección y enlaces. Con texto blanco encima pasa el contraste AA. */
   primaryColor: string
   /** Color de la barra del navegador y del fondo al abrir la app instalada. */
   themeColor: string
-  /**
-   * La parte final del link público para clientes: #/p/<slug>.
-   * TODO backend: cada pastelería tiene el suyo y no se puede repetir.
-   */
+  /** La parte final del link público para clientes en el modo muestra: #/p/<slug>. */
   slug: string
 }
 
@@ -37,7 +26,6 @@ export const brand: Brand = {
   name: 'Mi Pastelería',
   shortName: 'Pedidos',
   description: 'Los pedidos de la pastelería: hoy, calendario y cobros.',
-  logoUrl: null,
   primaryColor: '#0f766e',
   themeColor: '#f6f7f9',
   slug: 'mi-pasteleria',
