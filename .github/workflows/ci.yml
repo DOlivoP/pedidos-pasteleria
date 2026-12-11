@@ -1,0 +1,67 @@
+# Revisa cada cambio antes de que llegue a main: compila, corre las pruebas y el build.
+# Corre en las máquinas de GitHub, gratis porque el repositorio es público.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# El workflow solo lee el código. Si alguna acción quisiera escribir en el repositorio
+# (crear tags, comentar en un PR), GitHub se lo negaría.
+permissions:
+  contents: read
+
+# Si subes dos commits seguidos a la misma rama, cancela la revisión del primero.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (Java)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+
+      # Instala Java 21 y guarda en caché ~/.m2, donde Maven descarga las dependencias.
+      # La caché se invalida sola cuando cambia el pom.xml.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      # verify compila y corre todas las pruebas. Las de integración usan Testcontainers,
+      # que arranca PostgreSQL y SeaweedFS en el Docker que ya trae la máquina de GitHub.
+      # -B (batch) quita los colores y las barras de progreso, que ensucian el log.
+      - run: ./mvnw -B verify
+
+  frontend:
+    name: Frontend (React)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      # La versión de Node sale de .nvmrc, la misma que usas en tu computadora.
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # npm ci instala exactamente lo que dice package-lock.json, y falla si no coincide
+      # con package.json. npm install podría cambiar versiones sin avisar.
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      # build también revisa los tipos (tsc -b) antes de compilar con Vite.
+      - run: npm run build
