@@ -797,3 +797,58 @@ Jenkins o GitLab CI. Hacen lo mismo, pero el código ya vive en GitHub, y Action
 ¿Por qué `npm ci` y no `npm install` en el CI?
 
 `npm ci` instala exactamente las versiones de `package-lock.json`, borra `node_modules` antes de empezar y falla si el lock no coincide con `package.json`. `npm install` puede resolver versiones nuevas dentro de los rangos (`^5.3.1`) y reescribir el lock. En el CI se quiere probar exactamente lo que está en el repositorio, y que dos corridas del mismo commit den el mismo resultado.
+
+## 23. Publicar en servicios gratis separados: Render, Neon, Backblaze B2, Brevo y Cloudflare Pages
+
+11 de diciembre de 2026, Fase 17.
+
+### Decisión
+
+Cada pieza va en un servicio distinto con plan gratis y sin tarjeta:
+
+| Pieza | Servicio | Límite gratis |
+|---|---|---|
+| API | Render, como contenedor Docker | 512 MB de RAM, 750 horas al mes, se duerme tras 15 minutos sin visitas |
+| Base | Neon | 1 GB, 100 horas de cómputo al mes, se duerme tras 5 minutos |
+| Fotos | Backblaze B2, cubeta privada | 10 GB |
+| Correo | Brevo, por SMTP en el puerto 2525 | 300 correos al día |
+| App | Cloudflare Pages | Visitas ilimitadas, 500 builds al mes |
+
+En el código:
+
+1. Un `Dockerfile` en dos etapas: compila con el JDK y corre con el JRE, con la JVM ajustada a 512 MB.
+2. Un perfil `prod` con CORS solo para la app, conexión cifrada y un pool pequeño para Neon, la IP real del cliente detrás del proxy y el código solo por correo.
+3. La limpieza de fotos corre también al arrancar la API.
+4. La app muestra "Despertando el servidor" cuando una petición tarda más de 4 segundos.
+
+No se agrega un servicio que visite la API para que no se duerma.
+
+### Por qué
+
+Ningún servicio gratis da todo junto. Separarlos deja usar el mejor plan gratis de cada uno, y como la API lee todo de variables de entorno, cambiar uno es cambiar variables y no código.
+
+Render corre cualquier imagen Docker, así que la API se publica igual que se prueba en local. Probé la imagen con `--memory=512m --cpus=0.1`, los límites de Render: arrancó en 64 segundos y usó 258 MB.
+
+La base de Render se borra a los 30 días, y Neon no. Neon también se duerme, pero despierta en menos de un segundo.
+
+Render bloquea los puertos 465 y 587 en el plan gratis, que son los de Gmail. Brevo acepta el 2525. El código del correo no cambia, porque SMTP es el mismo protocolo en cualquier puerto.
+
+La API dormida tarda alrededor de un minuto en responder la primera vez. Daniel decidió aceptar esa espera: una visita cada 14 minutos gastaría casi las 750 horas del mes y va contra la idea del plan gratis. A cambio, la app avisa que el servidor está despertando, sobre todo para el cliente que abre el link de pedidos.
+
+`@Scheduled` solo corre si el proceso está vivo. A las 3:30 la API casi siempre está dormida, por eso la limpieza de fotos también escucha `ApplicationReadyEvent`.
+
+### Otras opciones
+
+Una máquina virtual gratis de Oracle Cloud con todo en Docker Compose. Nunca se duerme y Gmail funcionaría, pero pide tarjeta para verificar la cuenta, y mantenerla (actualizaciones, firewall, HTTPS, respaldos) es trabajo de operación, no de Java.
+
+Servir la app desde Spring Boot, dentro del mismo jar. Evita CORS, pero la app también tardaría un minuto en abrir cuando la API duerme. En Cloudflare abre al instante y puede avisar.
+
+Koyeb para la API. Las fuentes no coinciden sobre si sigue dando plan gratis a cuentas nuevas.
+
+Cloudflare R2 para las fotos. No cobra por descargas, pero pide un método de pago para activarse.
+
+### Pregunta de entrevista
+
+¿Qué es CORS y por qué tu API lo necesita en producción pero no en desarrollo?
+
+El navegador no deja que el JavaScript de una página lea respuestas de otro origen (esquema, dominio y puerto) a menos que ese servidor lo permita con headers `Access-Control-Allow-*`. Para peticiones con `Authorization` o JSON, primero manda una petición `OPTIONS` (el preflight) para preguntar. En desarrollo, Vite manda `/api` a la API desde el mismo origen de la app, así que no hay petición entre orígenes. En producción la app vive en `pages.dev` y la API en `onrender.com`. Por eso el perfil `prod` permite solo el dominio de la app. Probé que el preflight desde la app recibe 200 con los headers, y desde otro sitio, 403. CORS no protege a la API de curl ni de otros servidores, porque es una regla del navegador. Lo que evita es que otra página, abierta en el navegador de alguien, lea las respuestas de la API.

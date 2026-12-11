@@ -79,10 +79,17 @@ En Windows con PowerShell, usa `.\mvnw` en lugar de `./mvnw`.
 
 Cada push a `main` y cada pull request corren en GitHub Actions (`.github/workflows/ci.yml`). Hay dos trabajos en paralelo: el del backend corre `./mvnw -B verify`, con las pruebas de Testcontainers, y el del frontend corre `npm ci`, ESLint, Vitest y el build. Los resultados se ven en la pestaña Actions del repositorio. Si algo falla, la insignia de arriba se pone roja.
 
+## Publicación
+
+La app se publica gratis en servicios separados: la API en Render con Docker (`backend/Dockerfile`), la base en Neon, las fotos en Backblaze B2, el correo con Brevo y la app en Cloudflare Pages. La API usa el perfil `prod` (`application-prod.properties`), que lee todo de variables de entorno. Los pasos están en `docs/despliegue.md`.
+
+En el plan gratis la API se duerme tras 15 minutos sin visitas y tarda alrededor de un minuto en despertar; mientras tanto, la app muestra "Despertando el servidor".
+
 ## Documentación
 
 - `docs/decisiones.md`: las decisiones del proyecto, por qué se tomaron y qué otras opciones había.
 - `docs/api-pendiente.md`: los endpoints que necesita la app y lo que falta construir.
+- `docs/despliegue.md`: cómo publicar la app paso a paso.
 - `docs/aprendizaje/`: cómo funciona cada pieza del backend por dentro.
 
 ## Stack
