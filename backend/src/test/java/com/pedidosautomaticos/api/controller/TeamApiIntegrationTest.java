@@ -71,12 +71,12 @@ class TeamApiIntegrationTest {
         database.clean();
         ZoneId zone = ZoneId.of("America/Mexico_City");
         Shop shop = shops.save(new Shop("Pastelería Doña Lupe", "dona-lupe", zone));
-        ana = users.save(new User(shop, "Ana", "ana@ejemplo.com", null, Role.OWNER));
-        luis = users.save(new User(shop, "Luis", null, "5512345678", Role.STAFF));
+        ana = users.save(new User(shop, "Ana", "ana@ejemplo.com", Role.OWNER));
+        luis = users.save(new User(shop, "Luis", "luis@ejemplo.com", Role.STAFF));
         anaToken = tokens.issue(ana);
         luisToken = tokens.issue(luis);
         Shop other = shops.save(new Shop("Otra pastelería", "otra", zone));
-        users.save(new User(other, "Bruno", null, "5511112222", Role.OWNER));
+        users.save(new User(other, "Bruno", "bruno@ejemplo.com", Role.OWNER));
     }
 
     /** token null: sin sesión, como el link para clientes o pedir un código. */
@@ -107,7 +107,7 @@ class TeamApiIntegrationTest {
                 {"name": "Luis", "slug": "luis", "primaryColor": "#0f766e", "logoPhotoId": null}
                 """).andExpect(status().isForbidden());
         json(luisToken, post("/api/team"), """
-                {"name": "Marta", "contact": "marta@ejemplo.com", "role": "staff"}
+                {"name": "Marta", "email": "marta@ejemplo.com", "role": "staff"}
                 """).andExpect(status().isForbidden());
 
         // Lo del día a día sí lo puede hacer todo el equipo.
@@ -119,38 +119,38 @@ class TeamApiIntegrationTest {
     @Test
     void laDuenaAgregaAAlguienYEsaPersonaPuedeEntrar() throws Exception {
         json(anaToken, post("/api/team"), """
-                {"name": " Marta ", "contact": "55 9999 8888", "role": "staff"}
+                {"name": " Marta ", "email": " Marta@Ejemplo.com ", "role": "staff"}
                 """)
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.name").value("Marta"))
-                .andExpect(jsonPath("$.contact").value("55 9999 8888"))
+                .andExpect(jsonPath("$.email").value("marta@ejemplo.com"))
                 .andExpect(jsonPath("$.role").value("staff"));
 
         mockMvc.perform(as(anaToken, get("/api/team")))
                 .andExpect(jsonPath("$[*].name").value(contains("Ana", "Luis", "Marta")))
                 .andExpect(jsonPath("$[0].you").value(true));
-        // El resto del equipo ve quién está, pero no los contactos.
+        // El resto del equipo ve quién está, pero no los correos.
         mockMvc.perform(as(luisToken, get("/api/team")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[2].contact").doesNotExist());
+                .andExpect(jsonPath("$[2].email").doesNotExist());
 
         // Entra con el código de siempre.
-        json(null, post("/api/auth/code"), "{\"contact\": \"5599998888\"}").andExpect(status().isAccepted());
+        json(null, post("/api/auth/code"), "{\"email\": \"marta@ejemplo.com\"}").andExpect(status().isAccepted());
     }
 
     @Test
-    void noSeRepiteNiSeRobaUnContacto() throws Exception {
+    void noSeRepiteNiSeRobaUnCorreo() throws Exception {
         json(anaToken, post("/api/team"), """
-                {"name": "Luis", "contact": "5512345678", "role": "staff"}
+                {"name": "Luis", "email": "luis@ejemplo.com", "role": "staff"}
                 """).andExpect(status().isConflict()).andExpect(jsonPath("$.detail").value("Esa persona ya está en tu equipo."));
         json(anaToken, post("/api/team"), """
-                {"name": "Bruno", "contact": "5511112222", "role": "staff"}
+                {"name": "Bruno", "email": "bruno@ejemplo.com", "role": "staff"}
                 """).andExpect(status().isConflict());
         json(anaToken, post("/api/team"), """
-                {"name": "Nadie", "contact": "hola", "role": "staff"}
+                {"name": "Nadie", "email": "hola", "role": "staff"}
                 """).andExpect(status().isBadRequest());
         json(anaToken, post("/api/team"), """
-                {"name": "Nadie", "contact": "nadie@ejemplo.com", "role": "jefa"}
+                {"name": "Nadie", "email": "nadie@ejemplo.com", "role": "jefa"}
                 """).andExpect(status().isBadRequest());
     }
 
@@ -188,13 +188,13 @@ class TeamApiIntegrationTest {
 
         // Su token todavía no vence, pero ya no sirve.
         mockMvc.perform(as(luisToken, get("/api/orders/" + orderId))).andExpect(status().isUnauthorized());
-        json(null, post("/api/auth/code"), "{\"contact\": \"5512345678\"}").andExpect(status().isNotFound());
+        json(null, post("/api/auth/code"), "{\"email\": \"luis@ejemplo.com\"}").andExpect(status().isNotFound());
         mockMvc.perform(as(anaToken, get("/api/team"))).andExpect(jsonPath("$.length()").value(1));
         mockMvc.perform(as(anaToken, get("/api/orders/" + orderId))).andExpect(jsonPath("$.createdBy.name").value("Luis"));
 
         // Si la dueña lo vuelve a agregar, regresa con su misma cuenta.
         json(anaToken, post("/api/team"), """
-                {"name": "Luis Pérez", "contact": "5512345678", "role": "staff"}
+                {"name": "Luis Pérez", "email": "luis@ejemplo.com", "role": "staff"}
                 """)
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(luis.getId().toString()))
@@ -204,7 +204,7 @@ class TeamApiIntegrationTest {
 
     @Test
     void noSeTocaElEquipoDeOtraPasteleria() throws Exception {
-        User bruno = users.findByPhone("5511112222").orElseThrow();
+        User bruno = users.findByEmail("bruno@ejemplo.com").orElseThrow();
         mockMvc.perform(as(anaToken, delete("/api/team/" + bruno.getId()))).andExpect(status().isNotFound());
     }
 }

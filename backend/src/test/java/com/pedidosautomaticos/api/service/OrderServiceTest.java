@@ -81,7 +81,7 @@ class OrderServiceTest {
     private OrderService service;
     private final CurrentUser me = new CurrentUser(UUID.randomUUID(), UUID.randomUUID(), Role.OWNER);
     private final Shop shop = new Shop("Pastelería de prueba", "prueba", ZoneId.of("America/Mexico_City"));
-    private final User ana = new User(shop, "Ana", "ana@ejemplo.com", null, Role.OWNER);
+    private final User ana = new User(shop, "Ana", "ana@ejemplo.com", Role.OWNER);
 
     @BeforeEach
     void setUp() {

@@ -11,7 +11,7 @@ import com.pedidosautomaticos.api.exception.InvalidRequestException;
 import com.pedidosautomaticos.api.exception.NotFoundException;
 import com.pedidosautomaticos.api.exception.TooManyRequestsException;
 import com.pedidosautomaticos.api.exception.UnauthorizedException;
-import com.pedidosautomaticos.api.model.Contact;
+import com.pedidosautomaticos.api.model.EmailAddress;
 import com.pedidosautomaticos.api.model.LoginCode;
 import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.model.Role;
@@ -28,7 +28,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.util.Optional;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,6 +51,7 @@ public class AuthService {
     static final String WRONG_CODE = "Ese código no es. Revisa los 6 números.";
     static final String TOO_MANY_ATTEMPTS = "Fallaron demasiados intentos. Pide un código nuevo.";
     static final String REMOVED = "Ya no formas parte del equipo de esta pastelería. Pídele a la dueña que te agregue otra vez.";
+    static final String INVALID_EMAIL = "Escribe un correo válido, como ana@ejemplo.com.";
 
     // SecureRandom usa la fuente de azar del sistema operativo. Random sería predecible.
     private final SecureRandom random = new SecureRandom();
@@ -89,21 +89,21 @@ public class AuthService {
 
     /** Manda un código para crear una cuenta. La cuenta todavía no existe. */
     public CodeChallengeResponse requestSignupCode(SignupRequest request) {
-        Contact contact = parseContact(request.contact());
-        if (findUser(contact).isPresent()) {
-            throw new ConflictException("Ya hay una cuenta con " + contact.describe() + ". Entra con él.");
+        EmailAddress email = parseEmail(request.email());
+        if (users.findByEmail(email.value()).isPresent()) {
+            throw new ConflictException("Ya hay una cuenta con ese correo. Entra con él.");
         }
-        return sendCode(contact, request.name().trim(), request.shopName().trim());
+        return sendCode(email, request.name().trim(), request.shopName().trim());
     }
 
     /** Manda un código para entrar con una cuenta que ya existe. */
     public CodeChallengeResponse requestLoginCode(CodeRequest request) {
-        Contact contact = parseContact(request.contact());
-        if (findUser(contact).filter(user -> !user.isRemoved()).isEmpty()) {
+        EmailAddress email = parseEmail(request.email());
+        if (users.findByEmail(email.value()).filter(user -> !user.isRemoved()).isEmpty()) {
             throw new NotFoundException(
-                    "No hay una cuenta con " + contact.describe() + ". Revisa cómo lo escribiste o crea una cuenta.");
+                    "No hay una cuenta con ese correo. Revisa cómo lo escribiste o crea una cuenta.");
         }
-        return sendCode(contact, null, null);
+        return sendCode(email, null, null);
     }
 
     /**
@@ -116,9 +116,9 @@ public class AuthService {
      */
     @Transactional(noRollbackFor = InvalidRequestException.class)
     public AuthResponse verify(VerifyRequest request) {
-        Contact contact = parseContact(request.contact());
+        EmailAddress email = parseEmail(request.email());
         Instant now = clock.instant();
-        LoginCode pending = codes.findByContact(contact.value()).orElse(null);
+        LoginCode pending = codes.findByEmail(email.value()).orElse(null);
 
         if (pending == null || pending.isExpired(now)) {
             if (pending != null) {
@@ -139,7 +139,7 @@ public class AuthService {
         // Un código sirve una sola vez.
         codes.delete(pending);
 
-        User user = findUser(contact).orElseGet(() -> createAccount(contact, pending));
+        User user = users.findByEmail(email.value()).orElseGet(() -> createAccount(email, pending));
         // El código se pudo pedir antes de que la dueña la quitara del equipo.
         if (user.isRemoved()) {
             throw new NotFoundException(REMOVED);
@@ -155,15 +155,15 @@ public class AuthService {
         return SessionUser.of(user);
     }
 
-    private CodeChallengeResponse sendCode(Contact contact, String signupName, String signupShopName) {
+    private CodeChallengeResponse sendCode(EmailAddress email, String signupName, String signupShopName) {
         Instant now = clock.instant();
-        LoginCode pending = codes.findByContact(contact.value()).orElse(null);
+        LoginCode pending = codes.findByEmail(email.value()).orElse(null);
         if (pending != null && !pending.isExpired(now) && !pending.canResend(now)) {
             long seconds = (Duration.between(now, pending.getResendAt()).toMillis() + 999) / 1000;
             throw new TooManyRequestsException("Espera " + seconds + " segundos para pedir otro código.");
         }
         if (pending == null) {
-            pending = new LoginCode(contact.value(), now);
+            pending = new LoginCode(email.value(), now);
         }
 
         String code = randomCode();
@@ -174,25 +174,22 @@ public class AuthService {
 
         // Si mandar el código falla, la excepción deshace la transacción y no queda un código
         // guardado que nadie recibió.
-        codeSender.send(contact, code);
+        codeSender.send(email, code);
 
         return new CodeChallengeResponse(
-                contact.display(),
-                contact.isEmail() ? "email" : "phone",
+                email.value(),
                 expiresAt,
                 resendAt,
                 properties.exposeCode() ? code : null);
     }
 
-    private User createAccount(Contact contact, LoginCode pending) {
+    private User createAccount(EmailAddress email, LoginCode pending) {
         if (!pending.isSignup()) {
             throw new NotFoundException("Ya no existe esta cuenta.");
         }
         Shop shop = shops.save(new Shop(pending.getSignupShopName(), uniqueSlug(pending.getSignupShopName()), DEFAULT_ZONE));
-        String email = contact.isEmail() ? contact.value() : null;
-        String phone = contact.isEmail() ? null : contact.value();
         // Quien registra la pastelería es su dueña.
-        return users.save(new User(shop, pending.getSignupName(), email, phone, Role.OWNER));
+        return users.save(new User(shop, pending.getSignupName(), email.value(), Role.OWNER));
     }
 
     /** "dona-lupe", y si ya existe, "dona-lupe-2", "dona-lupe-3"... */
@@ -210,12 +207,7 @@ public class AuthService {
         return String.format("%0" + CODE_LENGTH + "d", random.nextInt(max));
     }
 
-    private Optional<User> findUser(Contact contact) {
-        return contact.isEmail() ? users.findByEmail(contact.value()) : users.findByPhone(contact.value());
-    }
-
-    private static Contact parseContact(String text) {
-        return Contact.parse(text)
-                .orElseThrow(() -> new InvalidRequestException("Escribe un correo o un teléfono de 10 dígitos."));
+    private static EmailAddress parseEmail(String text) {
+        return EmailAddress.parse(text).orElseThrow(() -> new InvalidRequestException(INVALID_EMAIL));
     }
 }

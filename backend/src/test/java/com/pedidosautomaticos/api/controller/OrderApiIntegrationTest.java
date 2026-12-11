@@ -88,7 +88,7 @@ class OrderApiIntegrationTest {
         database.clean();
 
         Shop mine = shops.save(new Shop("Mi pastelería", "mia", ZoneId.of("America/Mexico_City")));
-        User ana = users.save(new User(mine, "Ana", "ana@ejemplo.com", null, Role.OWNER));
+        User ana = users.save(new User(mine, "Ana", "ana@ejemplo.com", Role.OWNER));
         // Igual que la app: cada petición lleva el JWT de quien entró, aquí el de Ana.
         mockMvc = MockMvcBuilders.webAppContextSetup(context)
                 .apply(SecurityMockMvcConfigurers.springSecurity())
@@ -96,7 +96,7 @@ class OrderApiIntegrationTest {
                 .build();
 
         Shop other = shops.save(new Shop("Otra pastelería", "otra", ZoneId.of("America/Mexico_City")));
-        User bruno = users.save(new User(other, "Bruno", null, "5511112222", Role.OWNER));
+        User bruno = users.save(new User(other, "Bruno", "bruno@ejemplo.com", Role.OWNER));
         otherShopsOrder = orders.save(new Order(other, new Customer("Cliente de otra", "55", Channel.FACEBOOK),
                 DecorationLevel.SIMPLE, "", Instant.parse("2026-12-20T17:00:00Z"), Delivery.pickup(),
                 new BigDecimal("300"), bruno));

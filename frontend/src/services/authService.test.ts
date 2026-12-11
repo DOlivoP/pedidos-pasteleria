@@ -7,9 +7,9 @@ beforeEach(() => {
 })
 
 /** Pide el código y lo confirma, como haría la persona. */
-async function signIn(contact: string) {
-  const challenge = await requestLoginCode(contact)
-  return verifyCode(contact, challenge.demoCode!)
+async function signIn(email: string) {
+  const challenge = await requestLoginCode(email)
+  return verifyCode(email, challenge.demoCode!)
 }
 
 describe('authService', () => {
@@ -24,17 +24,18 @@ describe('authService', () => {
     expect(requireCurrentUser().id).toBe('ana')
   })
 
-  it('entra con el teléfono escrito de otra forma', async () => {
-    const session = await signIn('+52 55-1234-5678')
+  it('entra con el correo escrito de otra forma', async () => {
+    const session = await signIn('  Luis@Ejemplo.COM ')
     expect(session.user.name).toBe('Luis')
   })
 
-  it('no manda código a un contacto sin cuenta', async () => {
+  it('no manda código a un correo sin cuenta', async () => {
     await expect(requestLoginCode('nadie@ejemplo.com')).rejects.toMatchObject({ code: 'not-found' })
   })
 
-  it('rechaza algo que no es correo ni teléfono', async () => {
+  it('rechaza lo que no es correo, también un teléfono', async () => {
     await expect(requestLoginCode('ana')).rejects.toMatchObject({ code: 'invalid' })
+    await expect(requestLoginCode('55 1234 5678')).rejects.toMatchObject({ code: 'invalid' })
   })
 
   it('rechaza un código equivocado sin abrir sesión', async () => {
@@ -71,7 +72,7 @@ describe('authService', () => {
     await expect(requestLoginCode('marta@ejemplo.com')).rejects.toMatchObject({ code: 'not-found' })
   })
 
-  it('no deja crear una cuenta con un contacto que ya existe', async () => {
+  it('no deja crear una cuenta con un correo que ya existe', async () => {
     await expect(requestSignupCode('Otra Ana', 'Otra pastelería', 'ana@ejemplo.com')).rejects.toMatchObject({ code: 'conflict' })
   })
 
@@ -104,20 +105,19 @@ describe('authService con la API', () => {
     vi.unstubAllGlobals()
   })
 
-  it('manda el contacto ya limpio y convierte las fechas', async () => {
+  it('manda el correo ya limpio y convierte las fechas', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       jsonResponse(202, {
-        sentTo: '55 1234 5678',
-        channel: 'phone',
+        sentTo: 'ana@ejemplo.com',
         expiresAt: '2026-12-10T18:10:00Z',
         resendAt: '2026-12-10T18:00:30Z',
       }),
     )
     vi.stubGlobal('fetch', fetchMock)
 
-    const challenge = await requestLoginCode('+52 55-1234-5678')
+    const challenge = await requestLoginCode(' Ana@Ejemplo.com ')
 
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ contact: '5512345678' })
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ email: 'ana@ejemplo.com' })
     expect(challenge.resendAt).toEqual(new Date('2026-12-10T18:00:30Z'))
     expect(challenge.demoCode).toBeUndefined()
   })

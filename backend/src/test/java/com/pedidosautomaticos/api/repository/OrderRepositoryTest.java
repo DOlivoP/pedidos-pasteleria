@@ -65,7 +65,7 @@ class OrderRepositoryTest {
     @BeforeEach
     void createShopAndUser() {
         shop = shops.save(new Shop("Pastelería de prueba", "prueba", ZoneId.of("America/Mexico_City")));
-        ana = users.save(new User(shop, "Ana", "ana@ejemplo.com", null, Role.OWNER));
+        ana = users.save(new User(shop, "Ana", "ana@ejemplo.com", Role.OWNER));
     }
 
     private Order newOrder(Shop shop, User user, Instant deliveryAt, Delivery delivery) {
@@ -121,7 +121,7 @@ class OrderRepositoryTest {
     @Test
     void buscaPorRangoDeFechasSoloEnSuPasteleria() {
         Shop other = shops.save(new Shop("Otra pastelería", "otra", ZoneId.of("America/Mexico_City")));
-        User bruno = users.save(new User(other, "Bruno", null, "5511112222", Role.OWNER));
+        User bruno = users.save(new User(other, "Bruno", "bruno@ejemplo.com", Role.OWNER));
 
         Instant day = TOMORROW.truncatedTo(ChronoUnit.DAYS);
         Order late = orders.save(newOrder(shop, ana, day.plus(18, ChronoUnit.HOURS), Delivery.pickup()));

@@ -1,5 +1,5 @@
 import type { AuthSession, CodeChallenge, SessionUser, User } from '../types/user'
-import { formatContact, parseContact, type Contact } from '../utils/contact'
+import { parseEmail } from '../utils/email'
 import { ServiceError } from './errors'
 import { apiRequest, isApiEnabled } from './http'
 import { newId, readJson, simulateNetwork, writeJson } from './mock/network'
@@ -7,13 +7,14 @@ import { DEMO_ACCOUNTS, type Account } from './mock/users'
 import { clearSession, readSession, writeSession } from './session'
 
 /*
-  Inicio de sesión con código, sin contraseñas. La persona escribe su correo o
-  teléfono, recibe un código de 6 dígitos y lo escribe en la app.
+  Inicio de sesión con código, sin contraseñas. La persona escribe su correo,
+  recibe un código de 6 dígitos y lo escribe en la app. Por ahora no hay teléfono:
+  mandar el código por SMS cuesta, y el proyecto es de gasto cero.
 
   Con la API (VITE_API_URL):
-    POST /api/auth/signup  { name, shopName, contact } -> 202, manda el código (409 si la cuenta ya existe)
-    POST /api/auth/code    { contact }                 -> 202, manda el código (404 si no hay cuenta)
-    POST /api/auth/verify  { contact, code }           -> 200 { token, user } con un JWT
+    POST /api/auth/signup  { name, shopName, email } -> 202, manda el código (409 si la cuenta ya existe)
+    POST /api/auth/code    { email }                 -> 202, manda el código (404 si no hay cuenta)
+    POST /api/auth/verify  { email, code }           -> 200 { token, user } con un JWT
     GET  /api/auth/me                                  -> 200 { id, name, role }, o 401 si el token ya no sirve
   El servidor guarda solo el hash del código, lo vence a los 10 minutos y
   limita los intentos.
@@ -42,56 +43,54 @@ type PendingCode = {
 type CodeChallengeDto = Omit<CodeChallenge, 'expiresAt' | 'resendAt'> & { expiresAt: string; resendAt: string }
 
 /** Pide un código para entrar con una cuenta que ya existe. */
-export async function requestLoginCode(contactText: string): Promise<CodeChallenge> {
-  const contact = requireContact(contactText)
+export async function requestLoginCode(emailText: string): Promise<CodeChallenge> {
+  const email = requireEmail(emailText)
   if (isApiEnabled()) {
-    return toChallenge(await apiRequest<CodeChallengeDto>('POST', '/auth/code', { contact: contact.value }))
+    return toChallenge(await apiRequest<CodeChallengeDto>('POST', '/auth/code', { email }))
   }
 
   await simulateNetwork()
-  if (!findAccount(contact) || findAccount(contact)?.removedAt) {
-    const what = contact.kind === 'email' ? 'ese correo' : 'ese teléfono'
-    throw new ServiceError('not-found', `No hay una cuenta con ${what}. Revisa cómo lo escribiste o crea una cuenta.`)
+  if (!findAccount(email) || findAccount(email)?.removedAt) {
+    throw new ServiceError('not-found', `No hay una cuenta con ese correo. Revisa cómo lo escribiste o crea una cuenta.`)
   }
-  return sendCode(contact, null)
+  return sendCode(email, null)
 }
 
 /**
  * Pide un código para crear una cuenta nueva con su pastelería. La cuenta se crea
  * al confirmar el código.
  */
-export async function requestSignupCode(name: string, shopName: string, contactText: string): Promise<CodeChallenge> {
+export async function requestSignupCode(name: string, shopName: string, emailText: string): Promise<CodeChallenge> {
   const cleanName = name.trim()
   if (!cleanName) throw new ServiceError('invalid', 'Escribe tu nombre.')
   const cleanShopName = shopName.trim()
   if (!cleanShopName) throw new ServiceError('invalid', 'Escribe el nombre de tu pastelería.')
-  const contact = requireContact(contactText)
+  const email = requireEmail(emailText)
   if (isApiEnabled()) {
-    const body = { name: cleanName, shopName: cleanShopName, contact: contact.value }
+    const body = { name: cleanName, shopName: cleanShopName, email }
     return toChallenge(await apiRequest<CodeChallengeDto>('POST', '/auth/signup', body))
   }
 
   await simulateNetwork()
-  if (findAccount(contact)) {
-    const what = contact.kind === 'email' ? 'ese correo' : 'ese teléfono'
-    throw new ServiceError('conflict', `Ya hay una cuenta con ${what}. Entra con él.`)
+  if (findAccount(email)) {
+    throw new ServiceError('conflict', 'Ya hay una cuenta con ese correo. Entra con él.')
   }
   // En modo muestra no hay pastelerías: solo se revisa que el nombre venga.
-  return sendCode(contact, cleanName)
+  return sendCode(email, cleanName)
 }
 
 /** Revisa el código. Si es correcto, abre la sesión (y crea la cuenta si era nueva). */
-export async function verifyCode(contactText: string, code: string): Promise<AuthSession> {
-  const contact = requireContact(contactText)
+export async function verifyCode(emailText: string, code: string): Promise<AuthSession> {
+  const email = requireEmail(emailText)
   if (isApiEnabled()) {
-    const session = await apiRequest<AuthSession>('POST', '/auth/verify', { contact: contact.value, code })
+    const session = await apiRequest<AuthSession>('POST', '/auth/verify', { email, code })
     writeSession(session)
     return session
   }
 
   await simulateNetwork()
   const codes = readCodes()
-  const key = contactKey(contact)
+  const key = email
   const pending = codes[key]
 
   if (!pending || pending.expiresAt < Date.now()) {
@@ -113,14 +112,13 @@ export async function verifyCode(contactText: string, code: string): Promise<Aut
   delete codes[key]
   writeJson(CODES_KEY, codes)
 
-  let account = findAccount(contact)
+  let account = findAccount(email)
   if (!account) {
     if (!pending.signupName) throw new ServiceError('not-found', 'Ya no existe esta cuenta.')
     account = {
       id: newId(),
       name: pending.signupName,
-      email: contact.kind === 'email' ? contact.value : null,
-      phone: contact.kind === 'phone' ? contact.value : null,
+      email,
       // Quien crea la cuenta es la dueña. En modo muestra todas las cuentas comparten la misma pastelería.
       role: 'owner',
     }
@@ -191,6 +189,7 @@ export function currentAuthor(): User {
 
 export const FORBIDDEN_MESSAGE = 'Solo la dueña de la pastelería puede hacer esto.'
 const REMOVED_MESSAGE = 'Ya no formas parte del equipo de esta pastelería. Pídele a la dueña que te agregue otra vez.'
+export const INVALID_EMAIL = 'Escribe un correo válido, como ana@ejemplo.com.'
 
 /**
  * Para el modo muestra: lo que en la API hace @PreAuthorize. El rol se lee de la cuenta
@@ -205,25 +204,24 @@ export function requireOwner(): SessionUser {
 
 /* ---------- Ayudantes ---------- */
 
-function requireContact(text: string): Contact {
-  const contact = parseContact(text)
-  if (!contact) throw new ServiceError('invalid', 'Escribe un correo o un teléfono de 10 dígitos.')
-  return contact
+function requireEmail(text: string): string {
+  const email = parseEmail(text)
+  if (!email) throw new ServiceError('invalid', INVALID_EMAIL)
+  return email
 }
 
 function toChallenge(dto: CodeChallengeDto): CodeChallenge {
   return { ...dto, expiresAt: new Date(dto.expiresAt), resendAt: new Date(dto.resendAt) }
 }
 
-function sendCode(contact: Contact, signupName: string | null): CodeChallenge {
+function sendCode(email: string, signupName: string | null): CodeChallenge {
   const now = Date.now()
   const codes = readCodes()
   const code = randomCode()
-  codes[contactKey(contact)] = { code, expiresAt: now + CODE_TTL_MS, attempts: 0, signupName }
+  codes[email] = { code, expiresAt: now + CODE_TTL_MS, attempts: 0, signupName }
   writeJson(CODES_KEY, codes)
   return {
-    sentTo: formatContact(contact),
-    channel: contact.kind,
+    sentTo: email,
     expiresAt: new Date(now + CODE_TTL_MS),
     resendAt: new Date(now + RESEND_AFTER_MS),
     demoCode: code,
@@ -236,14 +234,19 @@ function randomCode(): string {
   return String(n % 10 ** CODE_LENGTH).padStart(CODE_LENGTH, '0')
 }
 
-function contactKey(contact: Contact): string {
-  return `${contact.kind}:${contact.value}`
-}
-
-/** Las cuentas del modo muestra. Las guardadas antes de que hubiera roles toman el de la cuenta de ejemplo, o dueña. */
+/**
+ * Las cuentas del modo muestra. Las que se guardaron en una versión anterior pueden no traer rol
+ * o correo (antes se entraba también con teléfono): toman los de la cuenta de ejemplo, y las que
+ * siguen sin correo se dejan fuera.
+ */
 export function readAccounts(): Account[] {
-  const stored = readJson<Account[]>(ACCOUNTS_KEY) ?? DEMO_ACCOUNTS.map((a) => ({ ...a }))
-  return stored.map((a) => ({ ...a, role: a.role ?? DEMO_ACCOUNTS.find((d) => d.id === a.id)?.role ?? 'owner' }))
+  const stored = readJson<Partial<Account>[]>(ACCOUNTS_KEY) ?? DEMO_ACCOUNTS.map((a) => ({ ...a }))
+  return stored.flatMap((a) => {
+    const demo = DEMO_ACCOUNTS.find((d) => d.id === a.id)
+    const email = a.email ?? demo?.email
+    if (!a.id || !a.name || !email) return []
+    return [{ id: a.id, name: a.name, email, role: a.role ?? demo?.role ?? 'owner', removedAt: a.removedAt ?? null }]
+  })
 }
 
 export function writeAccounts(accounts: Account[]): void {
@@ -254,8 +257,8 @@ function toSessionUser(account: Account): SessionUser {
   return { id: account.id, name: account.name, role: account.role }
 }
 
-function findAccount(contact: Contact): Account | undefined {
-  return readAccounts().find((a) => (contact.kind === 'email' ? a.email === contact.value : a.phone === contact.value))
+function findAccount(email: string): Account | undefined {
+  return readAccounts().find((a) => a.email === email)
 }
 
 function readCodes(): Record<string, PendingCode> {

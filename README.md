@@ -23,7 +23,7 @@ npm install
 npm run dev
 ```
 
-La app abre en http://localhost:5173. Para entrar, escribe `ana@ejemplo.com` (Ana, la dueña) o `55 1234 5678` (Luis, del equipo), o crea una cuenta. Ana puede cambiar precios, marca y equipo; Luis ve los precios sin poder cambiarlos. El inicio de sesión todavía es de ejemplo: no se manda ningún correo ni SMS y la app muestra el código en pantalla.
+La app abre en http://localhost:5173. Para entrar, escribe `ana@ejemplo.com` (Ana, la dueña) o `luis@ejemplo.com` (Luis, del equipo), o crea una cuenta. Ana puede cambiar precios, marca y equipo; Luis ve los precios sin poder cambiarlos. El inicio de sesión todavía es de ejemplo: no se manda ningún correo y la app muestra el código en pantalla.
 
 Sin más configuración, la app funciona sola, en modo muestra, con pedidos de ejemplo guardados en el navegador. Para usar la API, copia `frontend/.env.example` como `frontend/.env.local` (trae `VITE_API_URL=/api`), arranca el backend y reinicia `npm run dev`. Vite manda las peticiones de `/api` a http://localhost:8080. Las pruebas siempre corren en modo muestra.
 
@@ -62,7 +62,7 @@ Al arrancar, Flyway crea o actualiza las tablas y la API crea el bucket de las f
 - http://localhost:8080/api/health revisa que la API esté viva y que alcance la base.
 - http://localhost:8080/swagger-ui.html muestra todos los endpoints y deja probarlos desde el navegador.
 
-Casi todos los endpoints piden sesión; los de `/api/public` no, porque son los del link para clientes. Ver una foto tampoco la pide si es un logo o una foto de un modelo visible del catálogo. Para entrar desde la app, usa `ana@ejemplo.com` (la dueña) o `55 1234 5678` (del equipo), o crea una cuenta. Solo la dueña puede cambiar la lista de precios, la marca y el equipo; a los demás la API les responde 403. Todavía no se manda ningún correo: el código sale en el log de la API, y con el perfil `dev` la app también lo muestra en pantalla. Para probar en Swagger, pide el código en `POST /api/auth/code`, confírmalo en `POST /api/auth/verify` y pega el `token` en el botón Authorize.
+Casi todos los endpoints piden sesión; los de `/api/public` no, porque son los del link para clientes. Ver una foto tampoco la pide si es un logo o una foto de un modelo visible del catálogo. Para entrar desde la app, usa `ana@ejemplo.com` (la dueña) o `luis@ejemplo.com` (del equipo), o crea una cuenta. Solo la dueña puede cambiar la lista de precios, la marca y el equipo; a los demás la API les responde 403. Todavía no se manda ningún correo: el código sale en el log de la API, y con el perfil `dev` la app también lo muestra en pantalla. Para probar en Swagger, pide el código en `POST /api/auth/code`, confírmalo en `POST /api/auth/verify` y pega el `token` en el botón Authorize.
 
 | Comando (en `backend/`) | Qué hace |
 |---|---|

@@ -95,8 +95,8 @@ public class DevDataSeeder implements ApplicationRunner {
 
     private void seedShop() {
         Shop shop = shops.save(new Shop("Pastelería de muestra", "muestra", ZONE));
-        User ana = users.save(new User(shop, "Ana", "ana@ejemplo.com", null, Role.OWNER));
-        User luis = users.save(new User(shop, "Luis", null, "5512345678", Role.STAFF));
+        User ana = users.save(new User(shop, "Ana", "ana@ejemplo.com", Role.OWNER));
+        User luis = users.save(new User(shop, "Luis", "luis@ejemplo.com", Role.STAFF));
 
         // Las fechas se cuentan desde hoy, así la agenda siempre tiene pedidos cerca.
         List<Order> sample = List.of(

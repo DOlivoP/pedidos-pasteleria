@@ -59,7 +59,7 @@ export function DemoShowcase() {
       <section className="rounded-md border border-line bg-surface/80 p-4">
         <h2 className="text-label">Pruébala aquí mismo</h2>
         <p className="mt-1 text-caption text-ink-muted">
-          Entra con <strong className="font-bold text-ink">ana@ejemplo.com</strong> o <strong className="font-bold text-ink">55 1234 5678</strong>, o
+          Entra con <strong className="font-bold text-ink">ana@ejemplo.com</strong> o <strong className="font-bold text-ink">luis@ejemplo.com</strong>, o
           crea una cuenta. No se manda ningún correo: la app te muestra el código en pantalla.
           Los pedidos son de ejemplo y lo que hagas se guarda solo en tu navegador.
         </p>

@@ -59,7 +59,7 @@ export function TeamScreen() {
       const updated = await teamService.changeRole(member.id, member.role === 'owner' ? 'staff' : 'owner')
       setTeam((list) => list?.map((m) => (m.id === updated.id ? updated : m)))
       // Si cambió su propio rol, la app tiene que saberlo para mostrar u ocultar lo de la dueña.
-      // La lista también se vuelve a pedir, porque los contactos solo se le muestran a la dueña.
+      // La lista también se vuelve a pedir, porque los correos solo se le muestran a la dueña.
       if (member.you) {
         await refreshUser()
         setAttempt((n) => n + 1)
@@ -105,7 +105,7 @@ export function TeamScreen() {
                         {member.name}
                         {member.you && <span className="font-normal text-ink-muted"> (tú)</span>}
                       </div>
-                      {member.contact && <div className="text-caption text-ink-muted">{member.contact}</div>}
+                      {member.email && <div className="text-caption break-all text-ink-muted">{member.email}</div>}
                     </div>
                     <span
                       className={`shrink-0 rounded-pill px-2.5 py-1 text-caption font-bold ${member.role === 'owner' ? 'bg-primary-soft text-primary-ink' : 'bg-muted text-ink-muted'}`}
@@ -150,7 +150,7 @@ export function TeamScreen() {
 
 function AddMemberForm({ onAdded }: { onAdded: (member: TeamMember) => void }) {
   const [name, setName] = useState('')
-  const [contact, setContact] = useState('')
+  const [email, setEmail] = useState('')
   const [role, setRole] = useState<Role>('staff')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -162,11 +162,11 @@ function AddMemberForm({ onAdded }: { onAdded: (member: TeamMember) => void }) {
     setAdded('')
     setSaving(true)
     try {
-      const member = await teamService.addMember({ name, contact, role })
+      const member = await teamService.addMember({ name, email, role })
       onAdded(member)
-      setAdded(`Agregamos a ${member.name}. Avísale que ya puede entrar con su ${member.contact?.includes('@') ? 'correo' : 'teléfono'}.`)
+      setAdded(`Agregamos a ${member.name}. Avísale que ya puede entrar con su correo.`)
       setName('')
-      setContact('')
+      setEmail('')
       setRole('staff')
     } catch (e) {
       setError(errorMessage(e, 'No pudimos agregar a esa persona. Intenta otra vez.'))
@@ -187,14 +187,16 @@ function AddMemberForm({ onAdded }: { onAdded: (member: TeamMember) => void }) {
         <Field label="Nombre" htmlFor="equipo-nombre">
           <TextInput id="equipo-nombre" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label="Correo o teléfono" htmlFor="equipo-contacto" hint="Con esto entra, con el código de siempre. No le mandamos nada: avísale tú.">
+        <Field label="Correo" htmlFor="equipo-correo" hint="Con esto entra, con el código de siempre. No le mandamos nada: avísale tú.">
           <TextInput
-            id="equipo-contacto"
-            value={contact}
+            id="equipo-correo"
+            type="email"
+            inputMode="email"
+            value={email}
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
-            onChange={(e) => setContact(e.target.value)}
+            onChange={(e) => setEmail(e.target.value)}
           />
         </Field>
         <Choice label="Rol" value={role} options={ROLE_OPTIONS} onChange={setRole} />

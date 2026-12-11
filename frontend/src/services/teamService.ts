@@ -1,6 +1,6 @@
 import type { Role } from '../types/user'
-import { formatContact, parseContact } from '../utils/contact'
-import { readAccounts, requireCurrentUser, requireOwner, writeAccounts } from './authService'
+import { parseEmail } from '../utils/email'
+import { INVALID_EMAIL, readAccounts, requireCurrentUser, requireOwner, writeAccounts } from './authService'
 import { ServiceError } from './errors'
 import { apiRequest, isApiEnabled } from './http'
 import { newId, simulateNetwork } from './mock/network'
@@ -10,19 +10,19 @@ import type { Account } from './mock/users'
 export type TeamMember = {
   id: string
   name: string
-  /** Su correo o teléfono, listo para mostrarse. Solo llega a la dueña; para el resto es null. */
-  contact: string | null
+  /** El correo con el que entra. Solo llega a la dueña; para el resto es null. */
+  email: string | null
   role: Role
   /** Si es quien está usando la app. */
   you: boolean
 }
 
-export type NewMember = { name: string; contact: string; role: Role }
+export type NewMember = { name: string; email: string; role: Role }
 
 /*
   Con la API:
     GET    /api/team             -> el equipo, en el orden en que llegaron
-    POST   /api/team             -> agrega a alguien (solo la dueña). 409 si su contacto ya tiene cuenta
+    POST   /api/team             -> agrega a alguien (solo la dueña). 409 si su correo ya tiene cuenta
     PUT    /api/team/{id}/role   -> cambia su rol (solo la dueña). 409 si la pastelería se quedaría sin dueña
     DELETE /api/team/{id}        -> lo quita (solo la dueña). Sus pedidos y pagos conservan su nombre
   En modo muestra, las mismas reglas sobre las cuentas guardadas en localStorage.
@@ -41,14 +41,14 @@ export async function getTeam(): Promise<TeamMember[]> {
 export async function addMember(input: NewMember): Promise<TeamMember> {
   const name = input.name.trim()
   if (!name) throw new ServiceError('invalid', 'Escribe su nombre.')
-  const contact = parseContact(input.contact)
-  if (!contact) throw new ServiceError('invalid', 'Escribe un correo o un teléfono de 10 dígitos.')
-  if (isApiEnabled()) return apiRequest<TeamMember>('POST', '/team', { name, contact: contact.value, role: input.role })
+  const email = parseEmail(input.email)
+  if (!email) throw new ServiceError('invalid', INVALID_EMAIL)
+  if (isApiEnabled()) return apiRequest<TeamMember>('POST', '/team', { name, email, role: input.role })
 
   await simulateNetwork()
   const me = requireOwner()
   const accounts = readAccounts()
-  const existing = accounts.find((a) => (contact.kind === 'email' ? a.email === contact.value : a.phone === contact.value))
+  const existing = accounts.find((a) => a.email === email)
   if (existing && !existing.removedAt) throw new ServiceError('conflict', 'Esa persona ya está en tu equipo.')
   let member: Account
   if (existing) {
@@ -58,8 +58,7 @@ export async function addMember(input: NewMember): Promise<TeamMember> {
     member = {
       id: newId(),
       name,
-      email: contact.kind === 'email' ? contact.value : null,
-      phone: contact.kind === 'phone' ? contact.value : null,
+      email,
       role: input.role,
     }
   }
@@ -100,13 +99,11 @@ function requireAnotherOwner(): void {
   if (active().filter((a) => a.role === 'owner').length <= 1) throw new ServiceError('conflict', LAST_OWNER)
 }
 
-function toMember(account: Account, myId: string, showContact: boolean): TeamMember {
-  const raw = account.email ?? account.phone
-  const parsed = raw ? parseContact(raw) : undefined
+function toMember(account: Account, myId: string, showEmail: boolean): TeamMember {
   return {
     id: account.id,
     name: account.name,
-    contact: showContact && parsed ? formatContact(parsed) : null,
+    email: showEmail ? account.email : null,
     role: account.role,
     you: account.id === myId,
   }

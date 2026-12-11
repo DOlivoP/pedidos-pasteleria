@@ -7,5 +7,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface LoginCodeRepository extends JpaRepository<LoginCode, UUID> {
 
-    Optional<LoginCode> findByContact(String contact);
+    Optional<LoginCode> findByEmail(String email);
 }

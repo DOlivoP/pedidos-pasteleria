@@ -11,8 +11,6 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     Optional<User> findByEmail(String email);
 
-    Optional<User> findByPhone(String phone);
-
     /** El equipo actual de una pastelería, en el orden en que llegaron. */
     List<User> findByShopIdAndRemovedAtIsNullOrderByCreatedAt(UUID shopId);
 

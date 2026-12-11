@@ -5,7 +5,7 @@ import com.pedidosautomaticos.api.dto.team.TeamMemberResponse;
 import com.pedidosautomaticos.api.exception.ConflictException;
 import com.pedidosautomaticos.api.exception.InvalidRequestException;
 import com.pedidosautomaticos.api.exception.NotFoundException;
-import com.pedidosautomaticos.api.model.Contact;
+import com.pedidosautomaticos.api.model.EmailAddress;
 import com.pedidosautomaticos.api.model.Role;
 import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.model.User;
@@ -56,22 +56,22 @@ public class TeamService {
 
     /**
      * Agrega a alguien. Si esa persona estuvo antes en el equipo y la quitaron, regresa con el
-     * nombre y rol nuevos. Si su contacto es de otra pastelería, 409: una persona pertenece a una
+     * nombre y rol nuevos. Si su correo es de otra pastelería, 409: una persona pertenece a una
      * sola.
      */
     public TeamMemberResponse add(AddMemberInput input) {
         CurrentUser me = currentUser.get();
         Shop shop = lockShop(me);
-        Contact contact = Contact.parse(input.contact())
-                .orElseThrow(() -> new InvalidRequestException("Escribe un correo o un teléfono de 10 dígitos."));
+        EmailAddress email = EmailAddress.parse(input.email())
+                .orElseThrow(() -> new InvalidRequestException("Escribe un correo válido, como luis@ejemplo.com."));
         String name = input.name().trim();
         Role role = parseRole(input.role());
 
-        Optional<User> existing = contact.isEmail() ? users.findByEmail(contact.value()) : users.findByPhone(contact.value());
+        Optional<User> existing = users.findByEmail(email.value());
         if (existing.isPresent()) {
             User user = existing.get();
             if (!user.getShop().getId().equals(shop.getId())) {
-                throw new ConflictException("Ya hay una cuenta con " + contact.describe() + " en otra pastelería.");
+                throw new ConflictException("Ya hay una cuenta con ese correo en otra pastelería.");
             }
             if (!user.isRemoved()) {
                 throw new ConflictException("Esa persona ya está en tu equipo.");
@@ -79,9 +79,7 @@ public class TeamService {
             user.rejoin(name, role);
             return toResponse(user, me);
         }
-        String email = contact.isEmail() ? contact.value() : null;
-        String phone = contact.isEmail() ? null : contact.value();
-        return toResponse(users.save(new User(shop, name, email, phone, role)), me);
+        return toResponse(users.save(new User(shop, name, email.value(), role)), me);
     }
 
     public TeamMemberResponse changeRole(UUID id, String roleName) {
@@ -135,12 +133,9 @@ public class TeamService {
     }
 
     private static TeamMemberResponse toResponse(User user, CurrentUser me) {
-        String contact = me.role() == Role.OWNER ? displayContact(user) : null;
+        // Todo el equipo ve quién está, pero el correo de cada quien solo lo ve la dueña.
+        String email = me.role() == Role.OWNER ? user.getEmail() : null;
         return new TeamMemberResponse(
-                user.getId(), user.getName(), contact, user.getRole().name().toLowerCase(Locale.ROOT), user.getId().equals(me.userId()));
-    }
-
-    private static String displayContact(User user) {
-        return Contact.parse(user.getEmail() != null ? user.getEmail() : user.getPhone()).map(Contact::display).orElse(null);
+                user.getId(), user.getName(), email, user.getRole().name().toLowerCase(Locale.ROOT), user.getId().equals(me.userId()));
     }
 }

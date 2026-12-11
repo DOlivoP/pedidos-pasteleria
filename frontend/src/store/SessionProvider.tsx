@@ -38,8 +38,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       signedOutReason: state.signedOutReason,
       requestLoginCode: authService.requestLoginCode,
       requestSignupCode: authService.requestSignupCode,
-      verifyCode: async (contact, code) => {
-        const { user } = await authService.verifyCode(contact, code)
+      verifyCode: async (email, code) => {
+        const { user } = await authService.verifyCode(email, code)
         setState({ status: 'signed-in', user })
       },
       logout: () => {

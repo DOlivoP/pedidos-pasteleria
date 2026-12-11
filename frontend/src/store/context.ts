@@ -59,10 +59,10 @@ export type Session = {
     Los pasos para entrar. Si algo falla lanzan un ServiceError con el mensaje
     listo para mostrarse.
   */
-  requestLoginCode: (contact: string) => Promise<CodeChallenge>
-  requestSignupCode: (name: string, shopName: string, contact: string) => Promise<CodeChallenge>
+  requestLoginCode: (email: string) => Promise<CodeChallenge>
+  requestSignupCode: (name: string, shopName: string, email: string) => Promise<CodeChallenge>
   /** Confirma el código; si es correcto, la app pasa a las pantallas de adentro. */
-  verifyCode: (contact: string, code: string) => Promise<void>
+  verifyCode: (email: string, code: string) => Promise<void>
   logout: () => void
   /** Cierra la sesión porque el servidor ya no la acepta, y explica por qué. */
   expire: (reason: string) => void

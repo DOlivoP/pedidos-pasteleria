@@ -75,9 +75,9 @@ class OrderPhotoApiIntegrationTest {
         database.clean();
         ZoneId zone = ZoneId.of("America/Mexico_City");
         Shop mine = shops.save(new Shop("Pastelería Doña Lupe", "dona-lupe", zone));
-        anaToken = tokens.issue(users.save(new User(mine, "Ana", "ana@ejemplo.com", null, Role.OWNER)));
+        anaToken = tokens.issue(users.save(new User(mine, "Ana", "ana@ejemplo.com", Role.OWNER)));
         Shop other = shops.save(new Shop("Otra pastelería", "otra", zone));
-        brunoToken = tokens.issue(users.save(new User(other, "Bruno", null, "5511112222", Role.OWNER)));
+        brunoToken = tokens.issue(users.save(new User(other, "Bruno", "bruno@ejemplo.com", Role.OWNER)));
     }
 
     private String createOrder() throws Exception {

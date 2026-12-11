@@ -11,7 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import com.pedidosautomaticos.api.TestcontainersConfiguration;
-import com.pedidosautomaticos.api.model.Contact;
+import com.pedidosautomaticos.api.model.EmailAddress;
 import com.pedidosautomaticos.api.repository.LoginCodeRepository;
 import com.pedidosautomaticos.api.repository.ShopRepository;
 import com.pedidosautomaticos.api.repository.UserRepository;
@@ -38,7 +38,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class AuthApiIntegrationTest {
 
     private static final String SIGNUP = """
-            {"name": "Ana", "shopName": "Pastelería Doña Lupe", "contact": "ana@ejemplo.com"}
+            {"name": "Ana", "shopName": "Pastelería Doña Lupe", "email": "ana@ejemplo.com"}
             """;
 
     @Autowired
@@ -68,12 +68,12 @@ class AuthApiIntegrationTest {
     /** El último código que la API "mandó". */
     private String lastSentCode() {
         ArgumentCaptor<String> code = ArgumentCaptor.forClass(String.class);
-        verify(codeSender, atLeastOnce()).send(any(Contact.class), code.capture());
+        verify(codeSender, atLeastOnce()).send(any(EmailAddress.class), code.capture());
         return code.getValue();
     }
 
     private String verifyBody(String code) {
-        return "{\"contact\": \"ana@ejemplo.com\", \"code\": \"" + code + "\"}";
+        return "{\"email\": \"ana@ejemplo.com\", \"code\": \"" + code + "\"}";
     }
 
     @Test
@@ -81,7 +81,6 @@ class AuthApiIntegrationTest {
         mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON).content(SIGNUP))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.sentTo").value("ana@ejemplo.com"))
-                .andExpect(jsonPath("$.channel").value("email"))
                 // Las pruebas no usan el perfil dev: el código no viene en la respuesta.
                 .andExpect(jsonPath("$.demoCode").doesNotExist());
 
@@ -118,7 +117,7 @@ class AuthApiIntegrationTest {
                 .andExpect(jsonPath("$.detail").value("Ese código no es. Revisa los 6 números."));
 
         // Sin noRollbackFor, la transacción se desharía y aquí seguiría en 0.
-        assertThat(codes.findByContact("ana@ejemplo.com").orElseThrow().getAttempts()).isEqualTo(1);
+        assertThat(codes.findByEmail("ana@ejemplo.com").orElseThrow().getAttempts()).isEqualTo(1);
     }
 
     @Test
@@ -135,7 +134,7 @@ class AuthApiIntegrationTest {
     @Test
     void validaLosDatosDelRegistroEnEspanol() throws Exception {
         mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\": \"Ana\", \"shopName\": \"\", \"contact\": \"ana@ejemplo.com\"}"))
+                        .content("{\"name\": \"Ana\", \"shopName\": \"\", \"email\": \"ana@ejemplo.com\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.shopName").value("Escribe el nombre de tu pastelería."));
     }

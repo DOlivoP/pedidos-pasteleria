@@ -12,9 +12,9 @@ public record AddMemberInput(
         @Size(max = 120, message = "El nombre es demasiado largo.")
         String name,
 
-        @NotBlank(message = "Escribe su correo o su teléfono.")
+        @NotBlank(message = "Escribe su correo.")
         @Size(max = 254, message = "Ese correo es demasiado largo.")
-        String contact,
+        String email,
 
         @NotNull(message = "Escoge su rol.")
         @Pattern(regexp = "owner|staff", message = "El rol no es válido.")

@@ -32,11 +32,8 @@ public class User {
     @Column(nullable = false, length = 120)
     private String name;
 
-    @Column(unique = true, length = 254)
+    @Column(nullable = false, unique = true, length = 254)
     private String email;
-
-    @Column(unique = true, length = 10)
-    private String phone;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -54,12 +51,11 @@ public class User {
     protected User() {
     }
 
-    public User(Shop shop, String name, String email, String phone, Role role) {
+    public User(Shop shop, String name, String email, Role role) {
         this.role = role;
         this.shop = shop;
         this.name = name;
         this.email = email;
-        this.phone = phone;
         this.createdAt = Instant.now();
     }
 
@@ -77,10 +73,6 @@ public class User {
 
     public String getEmail() {
         return email;
-    }
-
-    public String getPhone() {
-        return phone;
     }
 
     public Instant getCreatedAt() {

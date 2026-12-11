@@ -19,15 +19,14 @@ export type AuthSession = {
 
 /** Lo que regresa el servidor después de mandar un código para entrar. */
 export type CodeChallenge = {
-  /** A dónde se mandó, listo para mostrarse: "ana@ejemplo.com" o "55 1234 5678". */
+  /** El correo al que se mandó, ya limpio: "ana@ejemplo.com". */
   sentTo: string
-  channel: 'email' | 'phone'
   /** Hasta cuándo sirve el código. */
   expiresAt: Date
   /** Desde cuándo se puede pedir otro. */
   resendAt: Date
   /**
-   * El código mismo, para probar sin correo ni SMS. Llega en modo muestra y
+   * El código mismo, para probar sin mandar correos. Llega en modo muestra y
    * cuando la API corre con el perfil dev; en cualquier otro caso no viene.
    */
   demoCode?: string

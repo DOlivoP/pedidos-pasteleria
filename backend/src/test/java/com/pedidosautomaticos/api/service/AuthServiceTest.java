@@ -18,7 +18,7 @@ import com.pedidosautomaticos.api.exception.ConflictException;
 import com.pedidosautomaticos.api.exception.InvalidRequestException;
 import com.pedidosautomaticos.api.exception.NotFoundException;
 import com.pedidosautomaticos.api.exception.TooManyRequestsException;
-import com.pedidosautomaticos.api.model.Contact;
+import com.pedidosautomaticos.api.model.EmailAddress;
 import com.pedidosautomaticos.api.model.LoginCode;
 import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.model.Role;
@@ -93,18 +93,18 @@ class AuthServiceTest {
 
     private User ana() {
         Shop shop = new Shop("Mi pastelería", "mia", ZoneId.of("America/Mexico_City"));
-        return new User(shop, "Ana", EMAIL, null, Role.OWNER);
+        return new User(shop, "Ana", EMAIL, Role.OWNER);
     }
 
     @Test
     void guardaSoloElHashYMandaElCodigo() {
         given(users.findByEmail(EMAIL)).willReturn(Optional.of(ana()));
-        given(codes.findByContact(EMAIL)).willReturn(Optional.empty());
+        given(codes.findByEmail(EMAIL)).willReturn(Optional.empty());
 
         CodeChallengeResponse response = service().requestLoginCode(new CodeRequest("Ana@Ejemplo.com"));
 
         ArgumentCaptor<String> sent = ArgumentCaptor.forClass(String.class);
-        verify(codeSender).send(eq(new Contact(Contact.Kind.EMAIL, EMAIL)), sent.capture());
+        verify(codeSender).send(eq(new EmailAddress(EMAIL)), sent.capture());
         ArgumentCaptor<LoginCode> saved = ArgumentCaptor.forClass(LoginCode.class);
         verify(codes).save(saved.capture());
 
@@ -120,7 +120,7 @@ class AuthServiceTest {
     @Test
     void enDesarrolloRegresaElCodigoEnLaRespuesta() {
         given(users.findByEmail(EMAIL)).willReturn(Optional.of(ana()));
-        given(codes.findByContact(EMAIL)).willReturn(Optional.empty());
+        given(codes.findByEmail(EMAIL)).willReturn(Optional.empty());
 
         CodeChallengeResponse response = serviceAt(NOW, true).requestLoginCode(new CodeRequest(EMAIL));
 
@@ -139,24 +139,27 @@ class AuthServiceTest {
 
     @Test
     void noCreaUnaCuentaQueYaExiste() {
-        given(users.findByPhone("5512345678")).willReturn(Optional.of(ana()));
+        given(users.findByEmail(EMAIL)).willReturn(Optional.of(ana()));
 
-        assertThatThrownBy(() -> service().requestSignupCode(new SignupRequest("Luis", "Dulce Rico", "55 1234 5678")))
+        assertThatThrownBy(() -> service().requestSignupCode(new SignupRequest("Ana", "Dulce Rico", " ANA@ejemplo.com ")))
                 .isInstanceOf(ConflictException.class)
-                .hasMessage("Ya hay una cuenta con ese teléfono. Entra con él.");
+                .hasMessage("Ya hay una cuenta con ese correo. Entra con él.");
     }
 
     @Test
-    void rechazaUnContactoQueNoEsCorreoNiTelefono() {
-        assertThatThrownBy(() -> service().requestLoginCode(new CodeRequest("ana")))
-                .isInstanceOf(InvalidRequestException.class)
-                .hasMessage("Escribe un correo o un teléfono de 10 dígitos.");
+    void rechazaLoQueNoEsCorreo() {
+        // Un teléfono ya no sirve para entrar: mandarle el código por SMS costaría.
+        for (String text : new String[] {"ana", "55 1234 5678"}) {
+            assertThatThrownBy(() -> service().requestLoginCode(new CodeRequest(text)))
+                    .isInstanceOf(InvalidRequestException.class)
+                    .hasMessage(AuthService.INVALID_EMAIL);
+        }
     }
 
     @Test
     void pideEsperarAntesDeMandarOtroCodigo() {
         given(users.findByEmail(EMAIL)).willReturn(Optional.of(ana()));
-        given(codes.findByContact(EMAIL)).willReturn(Optional.of(pendingCode("123456", null, null)));
+        given(codes.findByEmail(EMAIL)).willReturn(Optional.of(pendingCode("123456", null, null)));
 
         assertThatThrownBy(() -> serviceAt(NOW.plusSeconds(10), false).requestLoginCode(new CodeRequest(EMAIL)))
                 .isInstanceOf(TooManyRequestsException.class)
@@ -166,7 +169,7 @@ class AuthServiceTest {
     @Test
     void cuentaLosIntentosFallidosYBorraElCodigoAlQuinto() {
         LoginCode pending = pendingCode("123456", null, null);
-        given(codes.findByContact(EMAIL)).willReturn(Optional.of(pending));
+        given(codes.findByEmail(EMAIL)).willReturn(Optional.of(pending));
 
         for (int i = 1; i < AuthService.MAX_ATTEMPTS; i++) {
             assertThatThrownBy(() -> service().verify(new VerifyRequest(EMAIL, "000000")))
@@ -183,7 +186,7 @@ class AuthServiceTest {
     @Test
     void rechazaUnCodigoVencidoAunqueSeaCorrecto() {
         LoginCode pending = pendingCode("123456", null, null);
-        given(codes.findByContact(EMAIL)).willReturn(Optional.of(pending));
+        given(codes.findByEmail(EMAIL)).willReturn(Optional.of(pending));
 
         assertThatThrownBy(() -> serviceAt(NOW.plus(AuthService.CODE_TTL), false).verify(new VerifyRequest(EMAIL, "123456")))
                 .isInstanceOf(InvalidRequestException.class)
@@ -195,7 +198,7 @@ class AuthServiceTest {
     void conElCodigoCorrectoEntraYElCodigoYaNoSirve() {
         LoginCode pending = pendingCode("123456", null, null);
         User ana = ana();
-        given(codes.findByContact(EMAIL)).willReturn(Optional.of(pending));
+        given(codes.findByEmail(EMAIL)).willReturn(Optional.of(pending));
         given(users.findByEmail(EMAIL)).willReturn(Optional.of(ana));
         given(tokens.issue(ana)).willReturn("token-de-prueba");
 
@@ -209,7 +212,7 @@ class AuthServiceTest {
 
     @Test
     void alConfirmarUnRegistroCreaLaPasteleriaConUnLinkLibre() {
-        given(codes.findByContact(EMAIL)).willReturn(Optional.of(pendingCode("123456", "Ana", "Doña Lupe")));
+        given(codes.findByEmail(EMAIL)).willReturn(Optional.of(pendingCode("123456", "Ana", "Doña Lupe")));
         given(users.findByEmail(EMAIL)).willReturn(Optional.empty());
         given(shops.existsBySlug("dona-lupe")).willReturn(true);
         given(shops.existsBySlug("dona-lupe-2")).willReturn(false);

@@ -22,7 +22,7 @@ public class LoginCode {
     private UUID id;
 
     @Column(nullable = false, unique = true, length = 254)
-    private String contact;
+    private String email;
 
     @Column(name = "code_hash", nullable = false, length = 100)
     private String codeHash;
@@ -48,14 +48,14 @@ public class LoginCode {
     protected LoginCode() {
     }
 
-    public LoginCode(String contact, Instant now) {
-        this.contact = contact;
+    public LoginCode(String email, Instant now) {
+        this.email = email;
         this.createdAt = now;
     }
 
     /**
-     * Pone un código nuevo. Si ya había uno para este contacto, se reutiliza la misma fila en
-     * lugar de borrarla y crear otra, porque la columna contact es única.
+     * Pone un código nuevo. Si ya había uno para este correo, se reutiliza la misma fila en
+     * lugar de borrarla y crear otra, porque la columna email es única.
      */
     public void renew(String codeHash, Instant expiresAt, Instant resendAt, String signupName, String signupShopName) {
         this.codeHash = codeHash;
@@ -88,8 +88,8 @@ public class LoginCode {
         return id;
     }
 
-    public String getContact() {
-        return contact;
+    public String getEmail() {
+        return email;
     }
 
     public String getCodeHash() {
