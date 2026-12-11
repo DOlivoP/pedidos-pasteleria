@@ -1,0 +1,5 @@
+# Lo que no se manda a Docker al construir la imagen.
+target
+.idea
+.vscode
+*.iml

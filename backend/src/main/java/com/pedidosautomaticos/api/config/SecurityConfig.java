@@ -6,13 +6,17 @@ import com.pedidosautomaticos.api.security.ProblemAuthenticationEntryPoint;
 import com.pedidosautomaticos.api.security.RateLimitProperties;
 import com.pedidosautomaticos.api.security.UserAuthenticationConverter;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Base64;
+import java.util.List;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -25,6 +29,9 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
  * Las reglas de seguridad de la API.
@@ -58,6 +65,9 @@ public class SecurityConfig {
                 // solo. Esta API recibe el token en un header que la app pone a mano, y otra
                 // página no puede hacer que el navegador lo agregue. Por eso no hace falta.
                 .csrf(AbstractHttpConfigurer::disable)
+                // CORS: deja que la app, publicada en otro dominio, llame a la API desde el navegador.
+                // Usa el bean corsConfigurationSource de abajo.
+                .cors(Customizer.withDefaults())
                 // Sin sesión en el servidor: cada petición trae su token y se revisa sola.
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
@@ -75,6 +85,26 @@ public class SecurityConfig {
                         .authenticationEntryPoint(entryPoint))
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(entryPoint));
         return http.build();
+    }
+
+    /**
+     * Los dominios desde donde el navegador puede llamar a la API. Sin CORS, el navegador bloquea
+     * las respuestas que vienen de otro dominio: la app vive en pages.dev y la API en onrender.com.
+     * En desarrollo la lista está vacía, porque Vite manda /api al mismo dominio de la app.
+     *
+     * No hace falta permitir cookies (allowCredentials): el token viaja en el header Authorization.
+     */
+    @Bean
+    CorsConfigurationSource corsConfigurationSource(@Value("${pedidos.cors.allowed-origins:}") List<String> allowedOrigins) {
+        CorsConfiguration config = new CorsConfiguration();
+        config.setAllowedOrigins(allowedOrigins.stream().map(String::trim).filter(origin -> !origin.isEmpty()).toList());
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        // El navegador recuerda la respuesta del preflight (OPTIONS) una hora y no la repite en cada petición.
+        config.setMaxAge(Duration.ofHours(1));
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**", config);
+        return source;
     }
 
     /**

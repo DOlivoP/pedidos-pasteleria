@@ -1,5 +1,6 @@
 import { ServiceError, type ServiceErrorCode } from './errors'
 import { readSession } from './session'
+import { trackServerWait } from './serverWait'
 
 /*
   Cliente HTTP para la API. Convierte las respuestas de error (ProblemDetail, con un
@@ -47,11 +48,14 @@ async function send(method: Method, path: string, body: unknown, { auth = true }
 
   let response: Response
   try {
-    response = await fetch(`${import.meta.env.VITE_API_URL}${path}`, {
-      method,
-      headers: Object.keys(headers).length > 0 ? headers : undefined,
-      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
-    })
+    // trackServerWait avisa si la API tarda, por ejemplo mientras despierta en el hosting.
+    response = await trackServerWait(
+      fetch(`${import.meta.env.VITE_API_URL}${path}`, {
+        method,
+        headers: Object.keys(headers).length > 0 ? headers : undefined,
+        body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
+      }),
+    )
   } catch {
     // fetch solo falla así cuando no hubo respuesta: sin internet o con el servidor apagado.
     throw new ServiceError('unknown', 'No hay conexión con el servidor. Revisa tu internet y vuelve a intentarlo.')

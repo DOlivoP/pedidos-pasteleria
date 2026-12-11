@@ -1,9 +1,10 @@
 import { encode } from 'uqr'
+import { isApiEnabled } from '../services/http'
 import { useBrand } from '../store/context'
 import { LogoBadge } from './Logo'
 
 /*
-  Panel de presentación del modo muestra.
+  Panel de presentación de la app.
   Solo aparece en pantallas grandes (computadora), a un lado de la app,
   que se ve dentro de un marco de celular. En el celular no se muestra.
 */
@@ -58,11 +59,18 @@ export function DemoShowcase() {
 
       <section className="rounded-md border border-line bg-surface/80 p-4">
         <h2 className="text-label">Pruébala aquí mismo</h2>
-        <p className="mt-1 text-caption text-ink-muted">
-          Entra con <strong className="font-bold text-ink">ana@ejemplo.com</strong> o <strong className="font-bold text-ink">luis@ejemplo.com</strong>, o
-          crea una cuenta. No se manda ningún correo: la app te muestra el código en pantalla.
-          Los pedidos son de ejemplo y lo que hagas se guarda solo en tu navegador.
-        </p>
+        {isApiEnabled() ? (
+          <p className="mt-1 text-caption text-ink-muted">
+            Crea una cuenta con tu correo: ahí te llega el código para entrar. Si nadie la ha usado en un rato, el servidor
+            tarda hasta un minuto en despertar.
+          </p>
+        ) : (
+          <p className="mt-1 text-caption text-ink-muted">
+            Entra con <strong className="font-bold text-ink">ana@ejemplo.com</strong> o <strong className="font-bold text-ink">luis@ejemplo.com</strong>, o
+            crea una cuenta. No se manda ningún correo: la app te muestra el código en pantalla.
+            Los pedidos son de ejemplo y lo que hagas se guarda solo en tu navegador.
+          </p>
+        )}
       </section>
 
       <ul className="flex flex-col gap-2">

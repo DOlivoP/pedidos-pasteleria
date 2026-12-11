@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { DemoShowcase } from './components/DemoShowcase'
 import { LogoFull } from './components/Logo'
+import { ServerWakingNotice } from './components/ServerWakingNotice'
 import { Toast } from './components/Toast'
 import { useRoute } from './router'
 import { CalendarScreen } from './screens/CalendarScreen'
@@ -105,6 +106,7 @@ function Screen() {
   return (
     <div className="relative mx-auto h-dvh max-w-[480px]">
       <Shell />
+      <ServerWakingNotice />
     </div>
   )
 }
