@@ -4,9 +4,9 @@ import { compressImage } from '../utils/images'
 import { usePhotoUrl } from '../utils/usePhotoUrl'
 import { CloseIcon, ImageIcon } from './icons'
 
-/** Una foto guardada, por su id. Mientras carga se ve un bloque gris. */
-export function StoredPhoto({ id, alt, className = '' }: { id: string; alt: string; className?: string }) {
-  const state = usePhotoUrl(id)
+/** Una foto guardada, por su id. Mientras carga se ve un bloque gris. isPublic es para el link de clientes. */
+export function StoredPhoto({ id, alt, className = '', isPublic = false }: { id: string; alt: string; className?: string; isPublic?: boolean }) {
+  const state = usePhotoUrl(id, isPublic)
   if (state.status === 'ready') return <img src={state.url} alt={alt} className={`object-cover ${className}`} />
   return (
     <div role="img" aria-label={state.status === 'error' ? 'No se pudo cargar la foto' : alt} className={`flex items-center justify-center bg-muted text-ink-muted ${className}`}>

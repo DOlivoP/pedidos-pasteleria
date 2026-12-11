@@ -12,7 +12,6 @@ import type { CatalogModel } from '../types/catalog'
 import type { OrderRequestInput, PublicShop } from '../types/request'
 import { DECORATION_LABELS } from '../utils/quote'
 import { describeItem, flavorLabel, tierLabel } from '../utils/orders'
-import { isApiEnabled } from '../services/http'
 import * as photosService from '../services/photosService'
 import { addDays, combineDateTime, dateKey, formatLongDate, startOfDay } from '../utils/dates'
 import { emptyProduct, fromDraft, toDraft, type ProductDraft } from '../utils/productDraft'
@@ -140,7 +139,7 @@ function PublicCatalog({ shop, onOpen, onCustom }: { shop: PublicShop; onOpen: (
           {shop.catalog.map((model) => (
             <li key={model.id}>
               <button type="button" onClick={() => onOpen(model)} className="flex w-full flex-col overflow-hidden rounded-lg border border-line bg-surface text-left">
-                <StoredPhoto id={model.photoId} alt="" className="aspect-square w-full" />
+                <StoredPhoto id={model.photoId} alt="" className="aspect-square w-full" isPublic />
                 <span className="flex flex-col px-3 py-2">
                   <span className="font-bold">{model.name}</span>
                   <span className="text-label font-normal text-ink-muted">desde {formatPrice(pickupPrice(model, shop))}</span>
@@ -169,7 +168,7 @@ function ModelSheet({ shop, model, onBack, onPick }: { shop: PublicShop; model: 
         <h1 className="min-w-0 truncate font-heading text-title">{model.name}</h1>
       </header>
       <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-2 pb-6 *:shrink-0">
-        <StoredPhoto id={model.photoId} alt={model.name} className="aspect-square w-full rounded-lg" />
+        <StoredPhoto id={model.photoId} alt={model.name} className="aspect-square w-full rounded-lg" isPublic />
         {model.description && <p className="whitespace-pre-line">{model.description}</p>}
         <div className="flex flex-col gap-1 rounded-lg border border-line bg-surface p-4">
           <div className="text-label">Qué lleva</div>
@@ -259,8 +258,8 @@ function PublicForm({
     }
     setSending(true)
     try {
-      // La foto va primero porque la solicitud guarda su id.
-      // TODO backend: si la solicitud falla, la foto queda sin usar; el servidor puede borrar las huérfanas cada noche.
+      // La foto va primero porque la solicitud guarda su id. Si la solicitud falla, la foto queda
+      // sin usar y el servidor la borra en la limpieza de la noche.
       if (draft.photo) input.referencePhotoId = await photosService.uploadPublicPhoto(shop.slug, draft.photo)
       await requestsService.submitRequest(shop.slug, input)
       setSent({ name: draft.name.trim(), phone: draft.phone.trim(), deliveryAt })
@@ -308,7 +307,7 @@ function PublicForm({
         <div className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto px-4 pt-2 pb-6 *:shrink-0">
           {model && (
             <div className="flex items-center gap-3 rounded-lg border border-line bg-surface p-2">
-              <StoredPhoto id={model.photoId} alt="" className="size-16 shrink-0 rounded-md" />
+              <StoredPhoto id={model.photoId} alt="" className="size-16 shrink-0 rounded-md" isPublic />
               <div className="min-w-0 grow">
                 <div className="text-caption text-ink-muted">Basado en el modelo</div>
                 <div className="truncate font-bold">{model.name}</div>
@@ -342,8 +341,7 @@ function PublicForm({
           <FormSection title="Decoración">
             <DecorationField value={draft.decoration} priceList={shop.priceList} onChange={(v) => set('decoration', v)} />
             <ExtrasPicker priceList={shop.priceList} selected={draft.extras} onChange={(extras) => set('extras', extras)} />
-            {/* TODO backend: las fotos llegan a la API en la Fase 12. Mientras, con la API no se piden. */}
-            {!isApiEnabled() && <ReferencePhoto photo={draft.photo} onChange={(photo) => set('photo', photo)} />}
+            <ReferencePhoto photo={draft.photo} onChange={(photo) => set('photo', photo)} />
             <Field label="Cuéntanos el diseño" htmlFor="p-diseno" hint="Colores, temática, qué dice el letrero…">
               <textarea id="p-diseno" rows={3} value={draft.design} onChange={(e) => set('design', e.target.value)} className={`${inputClass} h-auto resize-none py-3`} />
             </Field>

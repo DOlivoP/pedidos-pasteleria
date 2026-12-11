@@ -21,9 +21,26 @@ type Options = {
   auth?: boolean
 }
 
-export async function apiRequest<T>(method: Method, path: string, body?: unknown, { auth = true }: Options = {}): Promise<T> {
+/**
+ * Manda una petición y regresa el JSON de la respuesta. Un FormData (para subir fotos) se manda
+ * tal cual: el navegador escribe el Content-Type multipart con su separador. Una respuesta 204
+ * no trae cuerpo y regresa undefined.
+ */
+export async function apiRequest<T>(method: Method, path: string, body?: unknown, options: Options = {}): Promise<T> {
+  const response = await send(method, path, body, options)
+  if (response.status === 204) return undefined as T
+  return (await response.json()) as T
+}
+
+/** Pide un archivo, como una foto, y regresa sus bytes. */
+export async function apiBlob(path: string, options: Options = {}): Promise<Blob> {
+  return (await send('GET', path, undefined, options)).blob()
+}
+
+async function send(method: Method, path: string, body: unknown, { auth = true }: Options): Promise<Response> {
   const headers: Record<string, string> = {}
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const isForm = body instanceof FormData
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
   // El JWT de quien entró. La API lo revisa en cada petición; si venció, responde 401.
   const token = auth ? readSession()?.token : undefined
   if (token) headers.Authorization = `Bearer ${token}`
@@ -33,13 +50,13 @@ export async function apiRequest<T>(method: Method, path: string, body?: unknown
     response = await fetch(`${import.meta.env.VITE_API_URL}${path}`, {
       method,
       headers: Object.keys(headers).length > 0 ? headers : undefined,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     })
   } catch {
     // fetch solo falla así cuando no hubo respuesta: sin internet o con el servidor apagado.
     throw new ServiceError('unknown', 'No hay conexión con el servidor. Revisa tu internet y vuelve a intentarlo.')
   }
-  if (response.ok) return (await response.json()) as T
+  if (response.ok) return response
   throw await toServiceError(response)
 }
 
@@ -48,6 +65,8 @@ const CODES: Record<number, ServiceErrorCode> = {
   401: 'unauthorized',
   404: 'not-found',
   409: 'conflict',
+  // La foto pesa más de lo que acepta el servidor.
+  413: 'invalid',
   429: 'invalid',
 }
 

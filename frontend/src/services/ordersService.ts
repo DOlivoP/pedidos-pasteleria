@@ -180,15 +180,9 @@ async function photosFromRequest(referencePhotoId: string | undefined, modelId: 
   return photos
 }
 
-// TODO backend (Fase 12): POST /api/orders/{id}/photos (multipart, con el tipo de foto)
+/** Con la API: POST /api/orders/{id}/photos, con la foto y su tipo. */
 export async function addOrderPhoto(id: string, blob: Blob, kind: OrderPhoto['kind']): Promise<Order> {
-  if (isApiEnabled()) {
-    // Primero se revisa que el pedido exista, para no subir una foto que nadie va a usar.
-    const order = await api.getOrder(id)
-    const photos = [...order.photos, { id: await uploadPhoto(blob), kind }]
-    api.writeOrderPhotos(id, photos)
-    return { ...order, photos }
-  }
+  if (isApiEnabled()) return api.addPhoto(id, blob, kind)
   await simulateNetwork()
   requireCurrentUser()
   findIndex(loadAll(), id)
@@ -196,15 +190,9 @@ export async function addOrderPhoto(id: string, blob: Blob, kind: OrderPhoto['ki
   return change(id, (order) => ({ ...order, photos: [...(order.photos ?? []), { id: photoId, kind }] }))
 }
 
-// TODO backend (Fase 12): DELETE /api/orders/{id}/photos/{photoId}
+/** Con la API: DELETE /api/orders/{id}/photos/{photoId}. El servidor borra el archivo. */
 export async function removeOrderPhoto(id: string, photoId: string): Promise<Order> {
-  if (isApiEnabled()) {
-    const order = await api.getOrder(id)
-    const photos = order.photos.filter((p) => p.id !== photoId)
-    api.writeOrderPhotos(id, photos)
-    await deletePhoto(photoId)
-    return { ...order, photos }
-  }
+  if (isApiEnabled()) return api.removePhoto(id, photoId)
   await simulateNetwork()
   requireCurrentUser()
   const order = change(id, (o) => ({ ...o, photos: (o.photos ?? []).filter((p) => p.id !== photoId) }))

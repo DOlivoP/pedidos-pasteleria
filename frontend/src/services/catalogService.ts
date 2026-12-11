@@ -1,12 +1,13 @@
 import type { CatalogModel, CatalogModelInput } from '../types/catalog'
 import { requireCurrentUser } from './authService'
 import { ServiceError } from './errors'
+import { apiRequest, isApiEnabled } from './http'
 import { newId, readJson, simulateNetwork, writeJson } from './mock/network'
 import { deletePhoto } from './photosService'
 
 /*
   El catálogo de modelos. El orden del arreglo es el orden en que se muestran.
-  TODO backend:
+  Con la API:
     GET    /api/catalog                -> todos los modelos
     POST   /api/catalog                -> crea uno
     PUT    /api/catalog/{id}           -> lo cambia
@@ -41,22 +42,24 @@ function clean(input: CatalogModelInput): CatalogModelInput {
 }
 
 export async function getCatalog(): Promise<CatalogModel[]> {
+  if (isApiEnabled()) return apiRequest<CatalogModel[]>('GET', '/catalog')
   await simulateNetwork()
   requireCurrentUser()
   return loadAll()
 }
 
-/** Un modelo, visible o no, para otros servicios (por ejemplo, al copiar su foto a un pedido). */
+/** Un modelo, visible o no, para otros servicios del modo muestra (por ejemplo, al copiar su foto a un pedido). */
 export function readModel(id: string): CatalogModel | undefined {
   return loadAll().find((m) => m.id === id)
 }
 
-/** Para el link público (lo usa requestsService). Solo los modelos visibles. */
+/** Para el link público del modo muestra (lo usa requestsService). Solo los modelos visibles. */
 export function readVisibleCatalog(): CatalogModel[] {
   return loadAll().filter((m) => m.visible)
 }
 
 export async function createModel(input: CatalogModelInput): Promise<CatalogModel> {
+  if (isApiEnabled()) return apiRequest<CatalogModel>('POST', '/catalog', clean(input))
   await simulateNetwork()
   requireCurrentUser()
   const model: CatalogModel = { ...clean(input), id: newId() }
@@ -65,6 +68,8 @@ export async function createModel(input: CatalogModelInput): Promise<CatalogMode
 }
 
 export async function updateModel(id: string, input: CatalogModelInput): Promise<CatalogModel> {
+  // El servidor borra la foto anterior si cambió.
+  if (isApiEnabled()) return apiRequest<CatalogModel>('PUT', `/catalog/${encodeURIComponent(id)}`, clean(input))
   await simulateNetwork()
   requireCurrentUser()
   const models = loadAll()
@@ -78,6 +83,7 @@ export async function updateModel(id: string, input: CatalogModelInput): Promise
 }
 
 export async function deleteModel(id: string): Promise<void> {
+  if (isApiEnabled()) return apiRequest<void>('DELETE', `/catalog/${encodeURIComponent(id)}`)
   await simulateNetwork()
   requireCurrentUser()
   const models = loadAll()
@@ -88,6 +94,7 @@ export async function deleteModel(id: string): Promise<void> {
 
 /** Sube (-1) o baja (+1) un modelo un lugar. En las orillas no hace nada. */
 export async function moveModel(id: string, direction: -1 | 1): Promise<CatalogModel[]> {
+  if (isApiEnabled()) return apiRequest<CatalogModel[]>('POST', `/catalog/${encodeURIComponent(id)}/move`, { direction })
   await simulateNetwork()
   requireCurrentUser()
   const models = loadAll()

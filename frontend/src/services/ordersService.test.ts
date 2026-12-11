@@ -180,3 +180,25 @@ describe('ordersService con la API', () => {
     expect(JSON.parse(init.body).requestId).toBe('r1')
   })
 })
+
+describe('fotos del pedido con la API', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  it('sube la foto al pedido con su tipo, y la quita con DELETE', async () => {
+    vi.stubEnv('VITE_API_URL', '/api')
+    writeSession({ token: 'jwt-de-prueba', user: { id: 'u1', name: 'Ana' } })
+    const fetchMock = vi.fn().mockResolvedValue(new Response('{}', { status: 500 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await addOrderPhoto('o1', new Blob(['x'], { type: 'image/jpeg' }), 'finished').catch(() => {})
+    await removeOrderPhoto('o1', 'f1').catch(() => {})
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/orders/o1/photos?kind=finished')
+    expect(fetchMock.mock.calls[0][1].body).toBeInstanceOf(FormData)
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/orders/o1/photos/f1')
+    expect(fetchMock.mock.calls[1][1].method).toBe('DELETE')
+  })
+})

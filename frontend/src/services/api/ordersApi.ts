@@ -2,34 +2,9 @@ import type { CreateOrderInput, Order, OrderInput, OrderPhoto, OrderStatus } fro
 import { addDays, startOfDay } from '../../utils/dates'
 import { orderFromDto, orderInputToDto, type OrderDto } from '../dto'
 import { apiRequest } from '../http'
-import { readJson, writeJson } from '../mock/network'
+import { photoForm } from '../photosService'
 
-/*
-  Los pedidos en la API. Las fotos todavía no: siguen en el navegador (IndexedDB) y aquí se
-  guarda qué fotos tiene cada pedido.
-  TODO backend (Fase 12): las fotos se suben a la API y llegan dentro del pedido.
-*/
-
-/** Lo que responde la API: un OrderDto sin fotos. */
-type OrderResponse = Omit<OrderDto, 'photos'>
-
-const PHOTOS_KEY = 'orderPhotos.v1'
-
-function readAllPhotos(): Record<string, OrderPhoto[]> {
-  return readJson<Record<string, OrderPhoto[]>>(PHOTOS_KEY) ?? {}
-}
-
-export function readOrderPhotos(orderId: string): OrderPhoto[] {
-  return readAllPhotos()[orderId] ?? []
-}
-
-export function writeOrderPhotos(orderId: string, photos: OrderPhoto[]): void {
-  writeJson(PHOTOS_KEY, { ...readAllPhotos(), [orderId]: photos })
-}
-
-function toOrder(response: OrderResponse): Order {
-  return orderFromDto({ ...response, photos: readOrderPhotos(response.id) })
-}
+/* Los pedidos en la API. Cada respuesta es un OrderDto, con sus fotos. */
 
 /**
  * Los pedidos de 90 días atrás a un año adelante: lo que usan la agenda y los pendientes.
@@ -41,25 +16,36 @@ export async function getOrders(): Promise<Order[]> {
     from: addDays(today, -90).toISOString(),
     to: addDays(today, 366).toISOString(),
   })
-  return (await apiRequest<OrderResponse[]>('GET', `/orders?${params}`)).map(toOrder)
+  return (await apiRequest<OrderDto[]>('GET', `/orders?${params}`)).map(orderFromDto)
 }
 
 export async function getOrder(id: string): Promise<Order> {
-  return toOrder(await apiRequest<OrderResponse>('GET', `/orders/${encodeURIComponent(id)}`))
+  return orderFromDto(await apiRequest<OrderDto>('GET', `/orders/${encodeURIComponent(id)}`))
 }
 
 export async function createOrder(input: CreateOrderInput): Promise<Order> {
-  return toOrder(await apiRequest<OrderResponse>('POST', '/orders', { ...orderInputToDto(input), deposit: input.deposit, requestId: input.requestId }))
+  return orderFromDto(await apiRequest<OrderDto>('POST', '/orders', { ...orderInputToDto(input), deposit: input.deposit, requestId: input.requestId }))
 }
 
 export async function updateOrder(id: string, input: OrderInput, version: number): Promise<Order> {
-  return toOrder(await apiRequest<OrderResponse>('PUT', `/orders/${encodeURIComponent(id)}`, { ...orderInputToDto(input), version }))
+  return orderFromDto(await apiRequest<OrderDto>('PUT', `/orders/${encodeURIComponent(id)}`, { ...orderInputToDto(input), version }))
 }
 
 export async function updateOrderStatus(id: string, status: OrderStatus): Promise<Order> {
-  return toOrder(await apiRequest<OrderResponse>('PATCH', `/orders/${encodeURIComponent(id)}/status`, { status }))
+  return orderFromDto(await apiRequest<OrderDto>('PATCH', `/orders/${encodeURIComponent(id)}/status`, { status }))
 }
 
 export async function addPayment(id: string, amount: number): Promise<Order> {
-  return toOrder(await apiRequest<OrderResponse>('POST', `/orders/${encodeURIComponent(id)}/payments`, { amount }))
+  return orderFromDto(await apiRequest<OrderDto>('POST', `/orders/${encodeURIComponent(id)}/payments`, { amount }))
+}
+
+/** Sube una foto al pedido. El servidor la guarda y regresa el pedido con la foto nueva. */
+export async function addPhoto(id: string, blob: Blob, kind: OrderPhoto['kind']): Promise<Order> {
+  const path = `/orders/${encodeURIComponent(id)}/photos?kind=${kind}`
+  return orderFromDto(await apiRequest<OrderDto>('POST', path, photoForm(blob)))
+}
+
+/** Quita la foto del pedido. El servidor también borra el archivo. */
+export async function removePhoto(id: string, photoId: string): Promise<Order> {
+  return orderFromDto(await apiRequest<OrderDto>('DELETE', `/orders/${encodeURIComponent(id)}/photos/${encodeURIComponent(photoId)}`))
 }
