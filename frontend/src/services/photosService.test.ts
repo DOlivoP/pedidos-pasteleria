@@ -41,7 +41,7 @@ describe('photosService', () => {
 describe('photosService con la API', () => {
   beforeEach(() => {
     vi.stubEnv('VITE_API_URL', '/api')
-    writeSession({ token: 'jwt-de-prueba', user: { id: 'u1', name: 'Ana' } })
+    writeSession({ token: 'jwt-de-prueba', user: { id: 'u1', name: 'Ana', role: 'owner' } })
     // jsdom no trae URL.createObjectURL; aquí basta con saber qué Blob recibió.
     URL.createObjectURL = vi.fn(() => 'blob:prueba')
   })

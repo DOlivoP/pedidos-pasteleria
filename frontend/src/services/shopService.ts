@@ -1,6 +1,6 @@
 import { brand } from '../config/brand'
 import { isValidSlug, normalizeColor, readableWithWhite } from '../utils/brandRules'
-import { requireCurrentUser } from './authService'
+import { requireCurrentUser, requireOwner } from './authService'
 import { ServiceError } from './errors'
 import { apiRequest, isApiEnabled } from './http'
 import { readJson, simulateNetwork, writeJson } from './mock/network'
@@ -22,7 +22,7 @@ export type BrandInput = Omit<Shop, 'id'>
 /*
   Con la API:
     GET /api/shop         -> la pastelería y su marca
-    PUT /api/shop/brand   -> cambia nombre, link, color y logo (409 si otra pastelería ya usa el link)
+    PUT /api/shop/brand   -> cambia nombre, link, color y logo. Solo la dueña (403); 409 si otra pastelería ya usa el link
   En modo muestra solo hay una pastelería: la de brand.ts, con los cambios guardados en localStorage.
 */
 
@@ -55,7 +55,7 @@ export function brandError(input: BrandInput): string | undefined {
 export async function updateBrand(input: BrandInput): Promise<Shop> {
   if (isApiEnabled()) return apiRequest<Shop>('PUT', '/shop/brand', input)
   await simulateNetwork()
-  requireCurrentUser()
+  requireOwner()
   const error = brandError(input)
   if (error) throw new ServiceError('invalid', error)
   const previous = readStoredShop()

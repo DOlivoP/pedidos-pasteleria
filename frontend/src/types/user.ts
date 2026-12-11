@@ -1,14 +1,20 @@
-/** Una persona del equipo de la pastelería. */
+/** Una persona del equipo, como aparece en un pedido o un pago. */
 export type User = {
   id: string
   name: string
 }
 
+/** owner: la dueña, que además cambia precios, marca y equipo. staff: el resto del equipo. */
+export type Role = 'owner' | 'staff'
+
+/** Quien abrió la sesión, con su rol. La app lo usa para esconder lo que no puede hacer. */
+export type SessionUser = User & { role: Role }
+
 /** Lo que regresa el inicio de sesión. */
 export type AuthSession = {
   /** Con la API es un JWT que se manda en cada petición. En modo muestra es un texto cualquiera. */
   token: string
-  user: User
+  user: SessionUser
 }
 
 /** Lo que regresa el servidor después de mandar un código para entrar. */

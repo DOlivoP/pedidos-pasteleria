@@ -1,5 +1,5 @@
 import type { PriceList } from '../types/prices'
-import { requireCurrentUser } from './authService'
+import { requireCurrentUser, requireOwner } from './authService'
 import { ServiceError } from './errors'
 import { apiRequest, isApiEnabled } from './http'
 import { readJson, simulateNetwork, writeJson } from './mock/network'
@@ -9,9 +9,8 @@ import { createDefaultPriceList } from './mock/priceList'
   La lista de precios de la pastelería.
   Con la API:
     GET /api/price-list  -> la lista (la de ejemplo si la pastelería no ha guardado una)
-    PUT /api/price-list  -> la reemplaza completa
+    PUT /api/price-list  -> la reemplaza completa. Solo la dueña (403 para el resto del equipo)
   Sin API, vive en localStorage.
-  TODO backend: cuando haya roles, solo la dueña puede guardarla.
 */
 
 const KEY = 'priceList.v1'
@@ -34,7 +33,7 @@ export async function updatePriceList(list: PriceList): Promise<PriceList> {
   validate(clean)
   if (isApiEnabled()) return apiRequest<PriceList>('PUT', '/price-list', clean)
   await simulateNetwork()
-  requireCurrentUser()
+  requireOwner()
   writeJson(KEY, clean)
   return clean
 }

@@ -63,6 +63,8 @@ async function send(method: Method, path: string, body: unknown, { auth = true }
 const CODES: Record<number, ServiceErrorCode> = {
   400: 'invalid',
   401: 'unauthorized',
+  // Tiene sesión, pero su rol no alcanza: por ejemplo, alguien del equipo que intenta cambiar los precios.
+  403: 'forbidden',
   404: 'not-found',
   409: 'conflict',
   // La foto pesa más de lo que acepta el servidor.
@@ -73,6 +75,7 @@ const CODES: Record<number, ServiceErrorCode> = {
 const FALLBACK_MESSAGES: Record<ServiceErrorCode, string> = {
   invalid: 'Revisa los datos.',
   unauthorized: 'Tu sesión terminó. Vuelve a entrar.',
+  forbidden: 'Solo la dueña de la pastelería puede hacer esto.',
   'not-found': 'No encontramos lo que buscas.',
   conflict: 'Alguien más hizo un cambio. Recarga y vuelve a intentarlo.',
   unknown: 'Algo salió mal. Vuelve a intentarlo.',

@@ -11,6 +11,7 @@ import { useMemo, useSyncExternalStore } from 'react'
  *   #/ajustes                Ajustes
  *   #/ajustes/precios        Lista de precios
  *   #/ajustes/marca          Personalizar: nombre, link, color y logo
+ *   #/ajustes/equipo         Equipo: quién está y con qué rol
  *   #/ajustes/catalogo       Catálogo de modelos
  *   #/ajustes/catalogo/nuevo Nuevo modelo (?pedido=<id>&foto=<id> para partir de la foto de un pedido)
  *   #/ajustes/catalogo/<id>  Editar un modelo
@@ -28,6 +29,7 @@ export type Route =
   | { name: 'settings' }
   | { name: 'prices' }
   | { name: 'brand' }
+  | { name: 'team' }
   | { name: 'catalog' }
   | { name: 'model'; id?: string; fromOrder?: string; photo?: string }
   | { name: 'requests' }
@@ -63,6 +65,7 @@ function parse(hash: string): Route {
     case 'ajustes':
       if (parts[1] === 'precios') return { name: 'prices' }
       if (parts[1] === 'marca') return { name: 'brand' }
+      if (parts[1] === 'equipo') return { name: 'team' }
       if (parts[1] === 'catalogo' && parts[2] === 'nuevo') return { name: 'model', fromOrder: params.get('pedido') ?? undefined, photo: params.get('foto') ?? undefined }
       if (parts[1] === 'catalogo' && parts[2]) return { name: 'model', id: parts[2] }
       if (parts[1] === 'catalogo') return { name: 'catalog' }

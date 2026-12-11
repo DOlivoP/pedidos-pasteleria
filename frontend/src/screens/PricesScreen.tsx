@@ -3,13 +3,13 @@ import { PlusIcon, TrashIcon } from '../components/icons'
 import { ListSkeleton, LoadError } from '../components/states'
 import { BackHeader, Field, MoneyInput, PrimaryButton, SecondaryButton, TextInput } from '../components/ui'
 import { errorMessage } from '../services/errors'
-import { usePrices } from '../store/context'
+import { usePrices, useSession } from '../store/context'
 import type { PriceList } from '../types/prices'
 import { DECORATION_LABELS } from '../utils/quote'
 
 /*
-  Pantalla para que la pastelería configure sus precios.
-  TODO backend: cuando haya roles, solo la dueña puede guardar cambios.
+  Pantalla para que la pastelería configure sus precios. Todo el equipo la ve;
+  solo la dueña la cambia (la API responde 403 al resto).
 */
 export function PricesScreen() {
   const { status, retry, priceList } = usePrices()
@@ -38,6 +38,7 @@ const fromAmount = (n: number) => (Number.isNaN(n) ? '' : String(n))
 
 function PricesForm({ initial }: { initial: PriceList }) {
   const { save } = usePrices()
+  const canEdit = useSession().user?.role === 'owner'
   const [list, setList] = useState<PriceList>(initial)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -77,7 +78,11 @@ function PricesForm({ initial }: { initial: PriceList }) {
       }}
       className="flex min-h-0 flex-1 flex-col"
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto px-4 pt-2 pb-6 *:shrink-0">
+      {/* Un fieldset deshabilitado apaga todos los campos y botones de adentro de una vez. Lleva min-w-0 porque el navegador le pone min-width: min-content y se saldría de la pantalla. */}
+      <fieldset disabled={!canEdit} className="flex min-h-0 min-w-0 flex-1 flex-col gap-8 overflow-y-auto px-4 pt-2 pb-6 *:shrink-0">
+        {!canEdit && (
+          <p className="rounded-md bg-muted px-3 py-2 text-label text-ink-muted">Solo la dueña puede cambiar los precios. Aquí puedes consultarlos.</p>
+        )}
         <Section title="Pasteles" note="Precio por persona de un pastel de un piso.">
           <div className="flex gap-3">
             {money('redondo', 'Redondo', list.cakePerPerson.round, (d, n) => ({ ...d, cakePerPerson: { ...d.cakePerPerson, round: n } }))}
@@ -130,17 +135,19 @@ function PricesForm({ initial }: { initial: PriceList }) {
         <Section title="Entrega">
           {money('envio', 'Envío a domicilio', list.delivery, (d, n) => ({ ...d, delivery: n }), 'Recoger en el local no cuesta.')}
         </Section>
-      </div>
+      </fieldset>
 
-      <div className="flex shrink-0 flex-col gap-2 border-t border-line bg-surface px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
-        <div aria-live="polite">
-          {error && <p className="text-label font-bold text-unpaid">{error}</p>}
-          {saved && <p className="text-label text-paid">Precios guardados. Los pedidos nuevos ya usan estos precios.</p>}
+      {canEdit && (
+        <div className="flex shrink-0 flex-col gap-2 border-t border-line bg-surface px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
+          <div aria-live="polite">
+            {error && <p className="text-label font-bold text-unpaid">{error}</p>}
+            {saved && <p className="text-label text-paid">Precios guardados. Los pedidos nuevos ya usan estos precios.</p>}
+          </div>
+          <PrimaryButton type="submit" disabled={saving}>
+            {saving ? 'Guardando…' : 'Guardar precios'}
+          </PrimaryButton>
         </div>
-        <PrimaryButton type="submit" disabled={saving}>
-          {saving ? 'Guardando…' : 'Guardar precios'}
-        </PrimaryButton>
-      </div>
+      )}
     </form>
   )
 }

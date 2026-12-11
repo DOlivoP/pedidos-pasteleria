@@ -1,6 +1,6 @@
 import type { CreateOrderInput, Order, OrderInput, OrderStatus } from '../types/order'
 import { dateKey } from '../utils/dates'
-import { requireCurrentUser } from './authService'
+import { currentAuthor, requireCurrentUser } from './authService'
 import { orderFromDto, orderInputToDto, orderToDto, type OrderDto } from './dto'
 import { ServiceError } from './errors'
 import { formatPrice } from '../utils/payments'
@@ -105,7 +105,7 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
   const request = input.requestId ? assertReviewable(input.requestId) : undefined
 
   await simulateNetwork()
-  const user = requireCurrentUser()
+  const user = currentAuthor()
   const photos = request ? await photosFromRequest(request.referencePhotoId, request.modelId) : []
   const now = new Date().toISOString()
   const id = newId()
@@ -151,7 +151,7 @@ export async function addPayment(id: string, amount: number): Promise<Order> {
   if (!(amount > 0)) throw new ServiceError('invalid', 'Escribe cuánto pagaron.')
   if (isApiEnabled()) return api.addPayment(id, amount)
   await simulateNetwork()
-  const user = requireCurrentUser()
+  const user = currentAuthor()
   return change(id, (order) => {
     // Un pago de más casi siempre es un error de dedo; si dejan propina, se anota en el diseño.
     const remaining = order.totalPrice - paidSoFar(order)

@@ -3,7 +3,7 @@ import type { CreateOrderInput, Order, OrderInput, OrderStatus, OrderPhoto } fro
 import type { CatalogModel, CatalogModelInput } from '../types/catalog'
 import type { PriceList } from '../types/prices'
 import type { OrderRequest } from '../types/request'
-import type { CodeChallenge, User } from '../types/user'
+import type { CodeChallenge, SessionUser } from '../types/user'
 
 export type LoadStatus = 'loading' | 'ready' | 'error'
 
@@ -52,7 +52,7 @@ export function useOrders(): OrdersStore {
 
 export type Session = {
   status: 'checking' | 'signed-out' | 'signed-in'
-  user: User | undefined
+  user: SessionUser | undefined
   /** Por qué se cerró la sesión cuando la persona no lo pidió (por ejemplo, venció). */
   signedOutReason: string | undefined
   /*
@@ -66,6 +66,8 @@ export type Session = {
   logout: () => void
   /** Cierra la sesión porque el servidor ya no la acepta, y explica por qué. */
   expire: (reason: string) => void
+  /** Vuelve a leer quién es la persona, por ejemplo después de cambiar su propio rol. */
+  refreshUser: () => Promise<void>
 }
 
 export const SessionContext = createContext<Session | null>(null)

@@ -3,7 +3,7 @@ import type { OrderRequest, OrderRequestInput, PublicShop } from '../types/reque
 import { dateKey, startOfDay } from '../utils/dates'
 import { formatPhone, phoneDigits } from '../utils/phone'
 import { quoteOrder } from '../utils/quote'
-import { requireCurrentUser } from './authService'
+import { currentAuthor, requireCurrentUser } from './authService'
 import { requestFromDto, requestToDto, type OrderRequestDto, type OrderRequestInputDto } from './dto'
 import { ServiceError } from './errors'
 import { apiRequest, isApiEnabled } from './http'
@@ -109,7 +109,7 @@ export async function getRequests(): Promise<OrderRequest[]> {
 export async function rejectRequest(id: string): Promise<OrderRequest> {
   if (isApiEnabled()) return requestFromDto(await apiRequest<OrderRequestDto>('POST', `/requests/${id}/reject`))
   await simulateNetwork()
-  const user = requireCurrentUser()
+  const user = currentAuthor()
   return review(id, (r) => ({ ...r, status: 'rejected', reviewedBy: user, reviewedAt: new Date().toISOString() }))
 }
 
@@ -119,7 +119,7 @@ export async function rejectRequest(id: string): Promise<OrderRequest> {
  * POST /api/orders con requestId hace las dos cosas.
  */
 export function markAccepted(id: string, orderId: string): void {
-  const user = requireCurrentUser()
+  const user = currentAuthor()
   review(id, (r) => ({ ...r, status: 'accepted', orderId, reviewedBy: user, reviewedAt: new Date().toISOString() }))
 }
 

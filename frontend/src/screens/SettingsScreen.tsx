@@ -5,9 +5,17 @@ import { BackHeader, Card } from '../components/ui'
 import { getMyShop, type Shop } from '../services/shopService'
 import { useSession } from '../store/context'
 
-/** Ajustes: la cuenta, el link para clientes, la marca, la lista de precios y cerrar sesión. */
+/** Ajustes: la cuenta, el link para clientes, la marca, la lista de precios, el equipo y cerrar sesión. */
 export function SettingsScreen() {
   const { user, logout } = useSession()
+  const isOwner = user?.role === 'owner'
+  // Personalizar es solo de la dueña. Los precios y el equipo los ve todo el equipo, aunque solo ella los cambia.
+  const links = [
+    ...(isOwner ? [{ to: '/ajustes/marca', title: 'Personalizar', description: 'Nombre, logo, color y link de tu pastelería' }] : []),
+    { to: '/ajustes/precios', title: 'Lista de precios', description: isOwner ? 'Lo que usa el precio sugerido de cada pedido' : 'Solo la dueña la cambia' },
+    { to: '/ajustes/catalogo', title: 'Catálogo', description: 'Fotos de tus pasteles para que los clientes escojan' },
+    { to: '/ajustes/equipo', title: 'Equipo', description: isOwner ? 'Quién trabaja contigo y qué puede hacer' : 'Quién trabaja en la pastelería' },
+  ]
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -16,32 +24,25 @@ export function SettingsScreen() {
         <Card>
           <div className="text-caption text-ink-muted">Entraste como</div>
           <div className="text-section">{user?.name}</div>
+          <div className="text-caption text-ink-muted">{isOwner ? 'Dueña' : 'Equipo'}</div>
         </Card>
 
         <ShareLinkCard />
 
         <nav aria-label="Ajustes de la pastelería" className="overflow-hidden rounded-lg border border-line bg-surface">
-          <Link to="/ajustes/marca" className="flex min-h-16 items-center gap-3 px-4 py-3 text-ink no-underline">
-            <div className="grow">
-              <div className="font-bold">Personalizar</div>
-              <div className="text-caption text-ink-muted">Nombre, logo, color y link de tu pastelería</div>
-            </div>
-            <ForwardIcon size={20} className="text-ink-muted" />
-          </Link>
-          <Link to="/ajustes/precios" className="flex min-h-16 items-center gap-3 border-t border-line px-4 py-3 text-ink no-underline">
-            <div className="grow">
-              <div className="font-bold">Lista de precios</div>
-              <div className="text-caption text-ink-muted">Lo que usa el precio sugerido de cada pedido</div>
-            </div>
-            <ForwardIcon size={20} className="text-ink-muted" />
-          </Link>
-          <Link to="/ajustes/catalogo" className="flex min-h-16 items-center gap-3 border-t border-line px-4 py-3 text-ink no-underline">
-            <div className="grow">
-              <div className="font-bold">Catálogo</div>
-              <div className="text-caption text-ink-muted">Fotos de tus pasteles para que los clientes escojan</div>
-            </div>
-            <ForwardIcon size={20} className="text-ink-muted" />
-          </Link>
+          {links.map((link, index) => (
+            <Link
+              key={link.to}
+              to={link.to}
+              className={`flex min-h-16 items-center gap-3 px-4 py-3 text-ink no-underline ${index > 0 ? 'border-t border-line' : ''}`}
+            >
+              <div className="grow">
+                <div className="font-bold">{link.title}</div>
+                <div className="text-caption text-ink-muted">{link.description}</div>
+              </div>
+              <ForwardIcon size={20} className="text-ink-muted" />
+            </Link>
+          ))}
         </nav>
 
         <button type="button" onClick={logout} className="h-12 rounded-md border-[1.5px] border-line-strong bg-surface font-bold text-unpaid">

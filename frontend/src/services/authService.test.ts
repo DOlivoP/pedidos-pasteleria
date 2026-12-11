@@ -125,7 +125,7 @@ describe('authService con la API', () => {
   it('guarda el token al entrar y lo manda en las peticiones siguientes', async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(jsonResponse(200, { token: 'jwt-de-prueba', user: { id: 'u1', name: 'Ana' } }))
+      .mockResolvedValueOnce(jsonResponse(200, { token: 'jwt-de-prueba', user: { id: 'u1', name: 'Ana', role: 'owner' } }))
       .mockResolvedValueOnce(jsonResponse(200, { id: 'u1', name: 'Ana López' }))
     vi.stubGlobal('fetch', fetchMock)
 
@@ -141,7 +141,7 @@ describe('authService con la API', () => {
   it('olvida la sesión si el servidor ya no acepta el token', async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(jsonResponse(200, { token: 'jwt-vencido', user: { id: 'u1', name: 'Ana' } }))
+      .mockResolvedValueOnce(jsonResponse(200, { token: 'jwt-vencido', user: { id: 'u1', name: 'Ana', role: 'owner' } }))
       .mockResolvedValueOnce(jsonResponse(401, { status: 401, detail: 'Tu sesión terminó. Entra de nuevo.' }))
     vi.stubGlobal('fetch', fetchMock)
 
@@ -154,7 +154,7 @@ describe('authService con la API', () => {
   it('sin conexión conserva la sesión guardada', async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(jsonResponse(200, { token: 'jwt', user: { id: 'u1', name: 'Ana' } }))
+      .mockResolvedValueOnce(jsonResponse(200, { token: 'jwt', user: { id: 'u1', name: 'Ana', role: 'owner' } }))
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
     vi.stubGlobal('fetch', fetchMock)
 

@@ -1,4 +1,4 @@
-import type { AuthSession, CodeChallenge, User } from '../types/user'
+import type { AuthSession, CodeChallenge, SessionUser, User } from '../types/user'
 import { formatContact, parseContact, type Contact } from '../utils/contact'
 import { ServiceError } from './errors'
 import { apiRequest, isApiEnabled } from './http'
@@ -14,7 +14,7 @@ import { clearSession, readSession, writeSession } from './session'
     POST /api/auth/signup  { name, shopName, contact } -> 202, manda el código (409 si la cuenta ya existe)
     POST /api/auth/code    { contact }                 -> 202, manda el código (404 si no hay cuenta)
     POST /api/auth/verify  { contact, code }           -> 200 { token, user } con un JWT
-    GET  /api/auth/me                                  -> 200 { id, name }, o 401 si el token ya no sirve
+    GET  /api/auth/me                                  -> 200 { id, name, role }, o 401 si el token ya no sirve
   El servidor guarda solo el hash del código, lo vence a los 10 minutos y
   limita los intentos.
 
@@ -49,7 +49,7 @@ export async function requestLoginCode(contactText: string): Promise<CodeChallen
   }
 
   await simulateNetwork()
-  if (!findAccount(contact)) {
+  if (!findAccount(contact) || findAccount(contact)?.removedAt) {
     const what = contact.kind === 'email' ? 'ese correo' : 'ese teléfono'
     throw new ServiceError('not-found', `No hay una cuenta con ${what}. Revisa cómo lo escribiste o crea una cuenta.`)
   }
@@ -121,11 +121,14 @@ export async function verifyCode(contactText: string, code: string): Promise<Aut
       name: pending.signupName,
       email: contact.kind === 'email' ? contact.value : null,
       phone: contact.kind === 'phone' ? contact.value : null,
+      // Quien crea la cuenta es la dueña. En modo muestra todas las cuentas comparten la misma pastelería.
+      role: 'owner',
     }
-    writeJson(ACCOUNTS_KEY, [...readAccounts(), account])
+    writeAccounts([...readAccounts(), account])
   }
+  if (account.removedAt) throw new ServiceError('not-found', REMOVED_MESSAGE)
 
-  const session: AuthSession = { token: `demo-token-${newId()}`, user: { id: account.id, name: account.name } }
+  const session: AuthSession = { token: `demo-token-${newId()}`, user: toSessionUser(account) }
   writeSession(session)
   return session
 }
@@ -138,11 +141,20 @@ export async function getCurrentSession(): Promise<AuthSession | null> {
   const session = readSession()
   if (!isApiEnabled()) {
     await simulateNetwork()
-    return session
+    if (!session) return null
+    // Como la API: el rol se lee de la cuenta guardada, y si ya no está en el equipo, la sesión termina.
+    const account = readAccounts().find((a) => a.id === session.user.id)
+    if (!account || account.removedAt) {
+      clearSession()
+      return null
+    }
+    const fresh = { ...session, user: toSessionUser(account) }
+    writeSession(fresh)
+    return fresh
   }
   if (!session) return null
   try {
-    const user = await apiRequest<User>('GET', '/auth/me')
+    const user = await apiRequest<SessionUser>('GET', '/auth/me')
     const fresh = { ...session, user }
     writeSession(fresh)
     return fresh
@@ -163,12 +175,32 @@ export async function logout(): Promise<void> {
 }
 
 /** Para los otros servicios: la persona que hace la petición. */
-export function requireCurrentUser(): User {
+export function requireCurrentUser(): SessionUser {
   // Con la API esto solo evita peticiones sin sesión. Quien decide es el
   // servidor, que revisa el JWT y responde 401 si ya no sirve.
   const session = readSession()
   if (!session) throw new ServiceError('unauthorized', 'Tu sesión terminó. Entra de nuevo.')
   return session.user
+}
+
+/** Quien firma un pedido, un pago o una revisión: solo su id y nombre, como lo regresa la API. */
+export function currentAuthor(): User {
+  const { id, name } = requireCurrentUser()
+  return { id, name }
+}
+
+export const FORBIDDEN_MESSAGE = 'Solo la dueña de la pastelería puede hacer esto.'
+const REMOVED_MESSAGE = 'Ya no formas parte del equipo de esta pastelería. Pídele a la dueña que te agregue otra vez.'
+
+/**
+ * Para el modo muestra: lo que en la API hace @PreAuthorize. El rol se lee de la cuenta
+ * guardada, no de la sesión, para que un cambio de rol cuente de inmediato.
+ */
+export function requireOwner(): SessionUser {
+  const user = requireCurrentUser()
+  const account = readAccounts().find((a) => a.id === user.id)
+  if (account?.role !== 'owner' || account.removedAt) throw new ServiceError('forbidden', FORBIDDEN_MESSAGE)
+  return user
 }
 
 /* ---------- Ayudantes ---------- */
@@ -208,8 +240,18 @@ function contactKey(contact: Contact): string {
   return `${contact.kind}:${contact.value}`
 }
 
-function readAccounts(): Account[] {
-  return readJson<Account[]>(ACCOUNTS_KEY) ?? DEMO_ACCOUNTS.map((a) => ({ ...a }))
+/** Las cuentas del modo muestra. Las guardadas antes de que hubiera roles toman el de la cuenta de ejemplo, o dueña. */
+export function readAccounts(): Account[] {
+  const stored = readJson<Account[]>(ACCOUNTS_KEY) ?? DEMO_ACCOUNTS.map((a) => ({ ...a }))
+  return stored.map((a) => ({ ...a, role: a.role ?? DEMO_ACCOUNTS.find((d) => d.id === a.id)?.role ?? 'owner' }))
+}
+
+export function writeAccounts(accounts: Account[]): void {
+  writeJson(ACCOUNTS_KEY, accounts)
+}
+
+function toSessionUser(account: Account): SessionUser {
+  return { id: account.id, name: account.name, role: account.role }
 }
 
 function findAccount(contact: Contact): Account | undefined {

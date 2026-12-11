@@ -16,6 +16,7 @@ import { RequestsScreen } from './screens/RequestsScreen'
 import { SearchScreen } from './screens/SearchScreen'
 import { BrandScreen } from './screens/BrandScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
+import { TeamScreen } from './screens/TeamScreen'
 import { TodayScreen } from './screens/TodayScreen'
 import { BrandProvider } from './store/BrandProvider'
 import { useBrand, useSession } from './store/context'
@@ -46,6 +47,8 @@ function CurrentScreen() {
       return <PricesScreen />
     case 'brand':
       return <BrandScreen />
+    case 'team':
+      return <TeamScreen />
     case 'catalog':
       return <CatalogScreen />
     case 'model':

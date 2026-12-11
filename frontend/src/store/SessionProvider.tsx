@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import * as authService from '../services/authService'
-import type { User } from '../types/user'
+import type { SessionUser } from '../types/user'
 import { SessionContext, type Session } from './context'
 
-type State = { status: Session['status']; user?: User; signedOutReason?: string }
+type State = { status: Session['status']; user?: SessionUser; signedOutReason?: string }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ status: 'checking' })
@@ -47,6 +47,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setState({ status: 'signed-out' })
       },
       expire,
+      refreshUser: async () => {
+        const fresh = await authService.getCurrentSession()
+        setState(fresh ? { status: 'signed-in', user: fresh.user } : { status: 'signed-out' })
+      },
     }),
     [state, expire],
   )
