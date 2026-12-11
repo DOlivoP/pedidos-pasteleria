@@ -30,6 +30,11 @@ type Options = {
 export async function apiRequest<T>(method: Method, path: string, body?: unknown, options: Options = {}): Promise<T> {
   const response = await send(method, path, body, options)
   if (response.status === 204) return undefined as T
+  // La API siempre responde JSON. Otra cosa (por ejemplo, una página HTML del hosting mientras la API
+  // despierta) no se puede leer como datos.
+  if (!response.headers.get('Content-Type')?.includes('json')) {
+    throw new ServiceError('unknown', 'El servidor todavía está despertando. Vuelve a intentarlo en un momento.')
+  }
   return (await response.json()) as T
 }
 

@@ -52,6 +52,13 @@ describe('http', () => {
     await expect(apiRequest('GET', '/orders')).rejects.toMatchObject({ code: 'unknown', message: 'Algo salió mal. Vuelve a intentarlo.' })
   })
 
+  it('una respuesta que no es JSON, como la página de carga del hosting, da un mensaje claro', async () => {
+    vi.stubEnv('VITE_API_URL', '/api')
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html>Despertando</html>', { status: 200, headers: { 'Content-Type': 'text/html' } })))
+
+    await expect(apiRequest('GET', '/orders')).rejects.toMatchObject({ code: 'unknown', message: expect.stringContaining('despertando') })
+  })
+
   it('avisa cuando no hay conexión', async () => {
     vi.stubEnv('VITE_API_URL', '/api')
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))

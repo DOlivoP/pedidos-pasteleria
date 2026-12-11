@@ -71,7 +71,7 @@ describe('shopService con la API', () => {
   it('manda la marca con PUT y regresa el 409 del link repetido', async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 's1', ...input(), primaryColor: '#9d174d' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 's1', ...input(), primaryColor: '#9d174d' }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'Otra pastelería ya usa ese link. Prueba con otro.' }), { status: 409 }))
     vi.stubGlobal('fetch', fetchMock)
 

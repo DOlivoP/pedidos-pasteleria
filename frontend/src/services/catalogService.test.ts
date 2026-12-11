@@ -79,7 +79,7 @@ describe('catalogService con la API', () => {
   })
 
   it('revisa el modelo antes de mandarlo y manda los datos limpios', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response('{}', { status: 201 }))
+    const fetchMock = vi.fn().mockResolvedValue(new Response('{}', { status: 201, headers: { 'Content-Type': 'application/json' } }))
     vi.stubGlobal('fetch', fetchMock)
     const model: CatalogModelInput = {
       name: ' Pastel de flores ',
@@ -103,7 +103,7 @@ describe('catalogService con la API', () => {
   it('mueve y borra con su endpoint', async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(new Response('[]', { status: 200 }))
+      .mockResolvedValueOnce(new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } }))
       .mockResolvedValueOnce(new Response(null, { status: 204 }))
     vi.stubGlobal('fetch', fetchMock)
 

@@ -104,7 +104,7 @@ describe('teamService con la API', () => {
   it('manda el correo limpio y convierte el 403 en forbidden', async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'm1', name: 'Marta', email: 'marta@ejemplo.com', role: 'staff', you: false }), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'm1', name: 'Marta', email: 'marta@ejemplo.com', role: 'staff', you: false }), { status: 201, headers: { 'Content-Type': 'application/json' } }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'Solo la dueña de la pastelería puede hacer esto.' }), { status: 403 }))
     vi.stubGlobal('fetch', fetchMock)
 
