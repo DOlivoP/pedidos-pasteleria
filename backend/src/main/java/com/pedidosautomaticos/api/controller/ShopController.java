@@ -5,7 +5,11 @@ import com.pedidosautomaticos.api.service.ShopService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import com.pedidosautomaticos.api.dto.shop.BrandInput;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -22,8 +26,14 @@ public class ShopController {
     }
 
     @GetMapping
-    @Operation(summary = "La pastelería de quien entró, con el slug de su link para clientes")
+    @Operation(summary = "La pastelería de quien entró, con su marca y el slug de su link para clientes")
     public ShopResponse mine() {
         return shops.mine();
+    }
+
+    @PutMapping("/brand")
+    @Operation(summary = "Cambia el nombre, el link, el color y el logo. 409 si otra pastelería ya usa el link")
+    public ShopResponse updateBrand(@Valid @RequestBody BrandInput input) {
+        return shops.updateBrand(input);
     }
 }

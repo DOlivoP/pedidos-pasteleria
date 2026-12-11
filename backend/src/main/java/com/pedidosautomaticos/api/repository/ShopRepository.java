@@ -15,4 +15,7 @@ public interface ShopRepository extends JpaRepository<Shop, UUID> {
     Optional<Shop> findBySlug(String slug);
 
     boolean existsBySlug(String slug);
+
+    /** Si la foto es el logo de alguna pastelería. Los logos son públicos. */
+    boolean existsByLogoPhotoId(UUID photoId);
 }

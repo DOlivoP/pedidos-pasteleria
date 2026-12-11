@@ -11,6 +11,11 @@ public final class Slugs {
     private Slugs() {
     }
 
+    /** Minúsculas, números y guiones sueltos entre palabras: "dona-lupe" sí, "-dona--lupe" no. */
+    public static boolean isValid(String slug) {
+        return slug != null && slug.length() <= MAX_LENGTH && slug.matches("[a-z0-9]+(-[a-z0-9]+)*");
+    }
+
     public static String from(String name) {
         // NFD separa cada letra de su acento ("í" queda "i" más un acento suelto), y luego se
         // borran los acentos sueltos.

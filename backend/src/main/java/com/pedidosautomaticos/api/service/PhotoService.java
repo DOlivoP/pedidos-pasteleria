@@ -78,6 +78,11 @@ public class PhotoService {
         this.clock = clock;
     }
 
+    /** Los logos y las fotos de modelos visibles salen en el link para clientes. */
+    private boolean isPublic(UUID id) {
+        return catalog.existsByPhotoIdAndVisibleTrue(id) || shops.existsByLogoPhotoId(id);
+    }
+
     /** El archivo de una foto y su tipo, para mandarlo tal cual en la respuesta. */
     public record PhotoFile(byte[] content, String contentType) {
     }
@@ -95,14 +100,14 @@ public class PhotoService {
     }
 
     /**
-     * Las fotos de los modelos visibles las ve cualquiera, porque salen en el link para clientes.
+     * Los logos y las fotos de los modelos visibles los ve cualquiera, porque salen en el link para clientes.
      * Las demás solo las ve la pastelería dueña. A otra pastelería se le responde 404, no 403:
      * así no sabe siquiera que esa foto existe.
      */
     @Transactional(readOnly = true)
     public PhotoFile read(UUID id) {
         Photo photo = photos.findById(id).orElseThrow(() -> new NotFoundException(NOT_FOUND));
-        if (!catalog.existsByPhotoIdAndVisibleTrue(id)) {
+        if (!isPublic(id)) {
             CurrentUser me = currentUser.find()
                     .orElseThrow(() -> new UnauthorizedException("Entra a tu cuenta para ver esta foto."));
             if (!me.shopId().equals(photo.getShopId())) {

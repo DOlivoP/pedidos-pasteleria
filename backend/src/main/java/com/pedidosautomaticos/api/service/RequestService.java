@@ -92,7 +92,7 @@ public class RequestService {
     @Transactional(readOnly = true)
     public PublicShopResponse publicShop(String slug) {
         Shop shop = loadShop(slug);
-        return new PublicShopResponse(shop.getSlug(), shop.getName(), priceListMapper.toDto(priceLists.forShop(shop.getId())), catalog.visible(shop.getId()));
+        return new PublicShopResponse(shop.getSlug(), shop.getName(), shop.getPrimaryColor(), shop.getLogoPhotoId(), priceListMapper.toDto(priceLists.forShop(shop.getId())), catalog.visible(shop.getId()));
     }
 
     /**

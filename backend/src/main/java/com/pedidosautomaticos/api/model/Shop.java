@@ -32,6 +32,14 @@ public class Shop {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** El logo, una foto de la tabla photos. Si es null, la app dibuja la inicial del nombre. */
+    @Column(name = "logo_photo_id")
+    private UUID logoPhotoId;
+
+    /** Color principal en formato "#rrggbb". Con texto blanco encima debe pasar el contraste AA. */
+    @Column(name = "primary_color", nullable = false, length = 7)
+    private String primaryColor = BrandColors.DEFAULT;
+
     protected Shop() {
     }
 
@@ -60,5 +68,21 @@ public class Shop {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public UUID getLogoPhotoId() {
+        return logoPhotoId;
+    }
+
+    public String getPrimaryColor() {
+        return primaryColor;
+    }
+
+    /** Cambia la marca. ShopService revisa antes el slug, el color y el logo. */
+    public void rebrand(String name, String slug, String primaryColor, UUID logoPhotoId) {
+        this.name = name;
+        this.slug = slug;
+        this.primaryColor = primaryColor;
+        this.logoPhotoId = logoPhotoId;
     }
 }

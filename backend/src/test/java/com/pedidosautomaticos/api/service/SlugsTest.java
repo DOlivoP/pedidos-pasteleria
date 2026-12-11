@@ -19,6 +19,18 @@ class SlugsTest {
     }
 
     @Test
+    void revisaElFormatoDeUnSlugEscritoAMano() {
+        assertThat(Slugs.isValid("dona-lupe")).isTrue();
+        assertThat(Slugs.isValid("pasteles2")).isTrue();
+        assertThat(Slugs.isValid("Dona-Lupe")).isFalse();
+        assertThat(Slugs.isValid("doña")).isFalse();
+        assertThat(Slugs.isValid("-dona")).isFalse();
+        assertThat(Slugs.isValid("dona--lupe")).isFalse();
+        assertThat(Slugs.isValid("dona lupe")).isFalse();
+        assertThat(Slugs.isValid("a".repeat(Slugs.MAX_LENGTH + 1))).isFalse();
+    }
+
+    @Test
     void usaUnNombreGenericoSiNoQuedaNada() {
         assertThat(Slugs.from("¡¡!!")).isEqualTo("pasteleria");
     }
