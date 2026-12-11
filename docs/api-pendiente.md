@@ -1,6 +1,6 @@
 # La API que falta construir
 
-Este documento junta los comentarios `// TODO backend` del frontend (quedan 10). Sirve como punto de partida para la etapa de Spring Boot: dice qué endpoints necesita la app, quién puede llamarlos y qué hace hoy el modo muestra en su lugar.
+Este documento junta los comentarios `// TODO backend` del frontend (quedan 7). Sirve como punto de partida para la etapa de Spring Boot: dice qué endpoints necesita la app, quién puede llamarlos y qué hace hoy el modo muestra en su lugar.
 
 Cada función de `src/services/` corresponde a un endpoint. Cuando la API exista, esas funciones cambian `localStorage` por `fetch` y las pantallas no se tocan.
 
@@ -88,18 +88,19 @@ Las fotos de modelos visibles las ve cualquiera, porque salen en el link. Las de
 
 | Método y ruta | Sesión | Estado | Qué hace |
 |---|---|---|---|
-| `GET /api/public/shops/{slug}` | No | Hecho (Fase 11) | Nombre, lista de precios y modelos visibles |
+| `GET /api/public/shops/{slug}` | No | Hecho (Fase 11) | Nombre, color, logo, lista de precios y modelos visibles |
 | `POST /api/public/shops/{slug}/requests` | No | Hecho (Fase 11) | Crea la solicitud y recalcula el precio. 429 si se pasa del límite |
 | `POST /api/public/shops/{slug}/photos` | No | Hecho (Fase 12) | La foto de referencia del cliente. 5 por hora por IP |
 | `GET /api/requests` | Sí | Hecho (Fase 11) | La bandeja, con las nuevas primero |
 | `POST /api/requests/{id}/reject` | Sí | Hecho (Fase 11) | Rechaza la solicitud. 409 si ya se revisó |
-| `GET /api/shop` | Sí | Hecho (Fase 11) | La pastelería de quien entró, con el slug de su link |
+| `GET /api/shop` | Sí | Hecho (Fase 11) | La pastelería de quien entró, con su marca y el slug de su link |
+| `PUT /api/shop/brand` | Sí | Hecho (Fase 13) | Cambia nombre, link, color y logo. 400 si el color no pasa AA, 409 si otra pastelería ya usa el link |
 
 Los endpoints públicos y los de pedir código tienen un límite por hora: 5 solicitudes por IP, 3 por teléfono y 10 códigos por IP. Los contadores viven en memoria (decisión 17). Al publicar la API detrás de un proxy hay que configurar `server.forward-headers-strategy` para que el límite use la IP del cliente. Aceptar no tiene endpoint propio: es `POST /api/orders` con `requestId`.
 
 ## Lo que el servidor hace y el modo muestra no
 
-**Varias pastelerías.** En la API ya hay varias: cada tabla lleva `shop_id`, cada consulta filtra por la pastelería del token y el `slug` es único. El link de Ajustes y el nombre del formulario público ya salen de la API; el resto de la app todavía usa `brand.ts`. El logo, el color y el nombre se guardan por pastelería; al elegir el color hay que validar el contraste AA (`brand.ts`).
+**Varias pastelerías.** En la API ya hay varias: cada tabla lleva `shop_id`, cada consulta filtra por la pastelería del token y el `slug` es único. Desde la Fase 13, cada pastelería guarda su nombre, link, color y logo, y la app los usa en todas las pantallas (decisión 19). `brand.ts` solo tiene los valores con los que arranca una pastelería nueva. El ícono y el nombre de la app instalada se generan al compilar y son iguales para todas; hacerlos por pastelería necesitaría un manifest servido por la API.
 
 **Roles.** Por ahora todos los usuarios pueden todo. La primera regla es que solo la dueña cambia precios.
 
@@ -115,7 +116,6 @@ Los endpoints públicos y los de pedir código tienen un límite por hora: 5 sol
 
 | Archivo | Comentarios | Tema |
 |---|---|---|
-| `config/brand.ts` | 3 | Logo, contraste del color, slug único |
 | `services/api/ordersApi.ts` | 1 | Historial por rango |
 | `services/pricesService.ts` | 1 | Solo la dueña guarda |
 | `screens/LoginScreen.tsx` | 1 | Mandar el código por correo |

@@ -634,3 +634,50 @@ Garage o RustFS en lugar de SeaweedFS. Garage usa licencia AGPL; RustFS es más 
 Subes la foto a S3 y luego guardas la fila en la base dentro de una transacción. ¿Qué pasa si la transacción falla al hacer commit?
 
 El archivo ya está en S3 y la fila no existe: nadie puede llegar a él, pero ocupa espacio para siempre. La solución aquí es registrar un evento al subir el archivo y borrarlo en la fase `AFTER_ROLLBACK`. Aun así puede quedar alguno si el proceso se cae justo en medio, porque el listener nunca llega a correr. Para eso sirve una limpieza periódica que compare el bucket con la tabla; este proyecto todavía no la tiene. Es el mismo problema de cualquier operación que toca dos sistemas, y la respuesta corta es que no hay transacción que los cubra a los dos: se diseña para que el error deje basura inofensiva y algo la limpie después.
+
+## 19. La marca de cada pastelería: columnas en `shops`, logo como foto y contraste revisado en la API
+
+10 de diciembre de 2026, Fase 13.
+
+### Decisión
+
+Cada pastelería cambia su nombre, el final de su link, su color principal y su logo en Ajustes > Personalizar. Cuatro decisiones:
+
+1. **Columnas en `shops`.** La migración V6 agrega `primary_color` y `logo_photo_id` a la tabla que ya tenía el nombre y el slug.
+2. **El logo es una foto.** Se sube con `POST /api/photos`, igual que la de un modelo, y `PUT /api/shop/brand` la marca como usada. Los logos se ven sin sesión, como las fotos del catálogo visible.
+3. **El contraste lo revisa la API.** `BrandColors` calcula la razón de contraste entre el color y el blanco con la fórmula de WCAG 2.1 y rechaza con 400 lo que quede debajo de 4.5. La app ofrece ocho colores probados, un selector libre y la misma cuenta en `brandRules.ts` para avisar antes de guardar.
+4. **El slug se puede cambiar.** La API revisa el formato (minúsculas, números y guiones) y responde 409 si otra pastelería ya lo usa. La app avisa que el link anterior dejará de funcionar.
+
+En la app, `BrandProvider` guarda la marca para todas las pantallas. Arranca con la última que vio el dispositivo y la cambia por la de la API al entrar. `brand.ts` se queda con los valores de una pastelería nueva.
+
+### Por qué
+
+Una pastelería tiene una sola marca. Una tabla `shop_brands` aparte sería una relación uno a uno que obliga a un JOIN en cada lectura y no separa nada que cambie por su cuenta.
+
+El logo necesita lo mismo que las fotos de la Fase 12: subirse, revisar que sea una imagen de verdad, guardarse en SeaweedFS, verse sin sesión y borrarse sin dejar archivos sueltos. Reusarlas fue agregar `shops.existsByLogoPhotoId` a la regla de quién ve cada foto y llamar a `attach` y `discard` al guardar la marca. El navegador guarda el logo en PNG, no en JPEG como las fotos, porque JPEG no tiene transparencia y el fondo saldría negro.
+
+El color principal pinta los botones, que llevan texto blanco. Con un rosa pastel el contraste es de 1.4 a 1 y "Guardar pedido" casi no se ve. La app ya avisa, pero el formulario no es la única forma de llamar a la API, así que la regla también vive en el servidor, como el precio de la Fase 11. La base no la revisa: una restricción `CHECK` puede validar que el formato sea `#rrggbb`, pero la cuenta de luminancia en SQL sería ilegible.
+
+Cambiar el slug rompe los links que la pastelería ya compartió. Se permite igual porque el slug sale del nombre con el que se creó la cuenta, y si alguien escribió mal su nombre o cambió de marca, no debería quedarse con un link equivocado para siempre. La API revisa antes de guardar si el slug está libre, y la restricción `UNIQUE` cubre el caso raro de dos pastelerías que lo piden al mismo tiempo: el `DataIntegrityViolationException` se convierte en el mismo 409.
+
+La marca se guarda en el dispositivo porque la pantalla de entrada aparece antes de saber quién va a entrar. Sin esa copia, la app mostraría "Mi Pastelería" a una pastelería que ya subió su logo. Si en el mismo celular entra alguien de otra pastelería, ve la marca anterior un momento, hasta que llega la suya de la API.
+
+Hay algo que no se personaliza: el ícono y el nombre de la app instalada. Salen de `vite.config.ts` al compilar y son los mismos para todas. Para hacerlos por pastelería, la API tendría que servir un manifest distinto por slug.
+
+### Otras opciones
+
+Una tabla `shop_brands`. Tendría sentido si la personalización creciera mucho (tipografías, textos, varios colores), y aun así se podría separar en ese momento con una migración.
+
+Un endpoint propio para el logo. Duplicaría la validación y el almacenamiento de las fotos.
+
+Solo los ocho colores, sin selector libre. Es más simple y no necesita la cuenta de contraste, pero deja fuera a la pastelería cuyo color de marca no está en la lista.
+
+Aceptar cualquier color y oscurecerlo hasta que pase. Le cambia el color a la dueña sin preguntarle, y el que ve en la app ya no es el que escogió.
+
+Dejar el slug fijo. Evita links rotos, pero obliga a pedir soporte para algo que la dueña puede decidir sola.
+
+### Pregunta de entrevista
+
+¿Por qué validar el contraste en el servidor si la app ya no deja guardar un color claro?
+
+Porque la app no es el único cliente de la API. Cualquiera con un token puede mandar el `PUT` con curl, y una versión vieja de la app que alguien tenga abierta en su celular no conoce la regla. El servidor es el único lugar por el que pasan todas las escrituras. La validación de la app sirve para que la persona vea el problema antes de presionar Guardar; la del servidor es la que garantiza la regla. Es el mismo motivo por el que el precio de una solicitud se recalcula en la API.

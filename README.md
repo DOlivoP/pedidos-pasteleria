@@ -2,7 +2,7 @@
 
 App web para que una pastelería lleve sus pedidos desde el celular: qué lleva cada pastel, cuándo se entrega y cuánto falta por cobrar.
 
-La app de React vive en `frontend/` y la API en Java con Spring Boot y PostgreSQL en `backend/`. Con la API ya funcionan el inicio de sesión, los pedidos, la lista de precios, el link para clientes, la bandeja de solicitudes, el catálogo y las fotos.
+La app de React vive en `frontend/` y la API en Java con Spring Boot y PostgreSQL en `backend/`. Con la API ya funcionan el inicio de sesión, los pedidos, la lista de precios, el link para clientes, la bandeja de solicitudes, el catálogo, las fotos y la marca de cada pastelería: en Ajustes > Personalizar se cambian el nombre, el link, el color y el logo.
 
 ## Estructura
 
@@ -62,7 +62,7 @@ Al arrancar, Flyway crea o actualiza las tablas y la API crea el bucket de las f
 - http://localhost:8080/api/health revisa que la API esté viva y que alcance la base.
 - http://localhost:8080/swagger-ui.html muestra todos los endpoints y deja probarlos desde el navegador.
 
-Casi todos los endpoints piden sesión; los de `/api/public` no, porque son los del link para clientes. Ver una foto tampoco la pide si es de un modelo visible del catálogo. Para entrar desde la app, usa `ana@ejemplo.com` o `55 1234 5678`, o crea una cuenta. Todavía no se manda ningún correo: el código sale en el log de la API, y con el perfil `dev` la app también lo muestra en pantalla. Para probar en Swagger, pide el código en `POST /api/auth/code`, confírmalo en `POST /api/auth/verify` y pega el `token` en el botón Authorize.
+Casi todos los endpoints piden sesión; los de `/api/public` no, porque son los del link para clientes. Ver una foto tampoco la pide si es un logo o una foto de un modelo visible del catálogo. Para entrar desde la app, usa `ana@ejemplo.com` o `55 1234 5678`, o crea una cuenta. Todavía no se manda ningún correo: el código sale en el log de la API, y con el perfil `dev` la app también lo muestra en pantalla. Para probar en Swagger, pide el código en `POST /api/auth/code`, confírmalo en `POST /api/auth/verify` y pega el `token` en el botón Authorize.
 
 | Comando (en `backend/`) | Qué hace |
 |---|---|
