@@ -119,7 +119,8 @@ public class SecurityConfig {
     /**
      * Los dominios desde donde el navegador puede llamar a la API. Sin CORS, el navegador bloquea
      * las respuestas que vienen de otro dominio: la app vive en pages.dev y la API en onrender.com.
-     * En desarrollo la lista está vacía, porque Vite manda /api al mismo dominio de la app.
+     * En desarrollo es la app de Vite (application-dev.properties): su proxy cambia el Host de la
+     * petición al de la API, y para la API el navegador viene de otro origen.
      *
      * No hace falta permitir cookies (allowCredentials): el token viaja en el header Authorization.
      */
