@@ -81,6 +81,11 @@ Cada push a `main` y cada pull request corren en GitHub Actions (`.github/workfl
 
 ## Publicación
 
+En línea:
+
+- App: https://pedidos-automaticos.pages.dev
+- API: https://pedidos-api-dibh.onrender.com/api/health
+
 La app se publica gratis en servicios separados: la API en Render con Docker (`backend/Dockerfile`), la base en Neon, las fotos en Backblaze B2, el correo con Brevo y la app en Cloudflare Pages. La API usa el perfil `prod` (`application-prod.properties`), que lee todo de variables de entorno. Los pasos están en `docs/despliegue.md`.
 
 En el plan gratis la API se duerme tras 15 minutos sin visitas y tarda alrededor de un minuto en despertar; mientras tanto, la app muestra "Despertando el servidor".
