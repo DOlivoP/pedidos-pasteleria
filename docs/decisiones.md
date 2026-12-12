@@ -895,3 +895,51 @@ Subir la foto antes de crear el pedido, como hace el formulario público. Ahí s
 ¿Cómo cambias el esquema de una base que ya está en producción sin perder datos ni dejar la app caída?
 
 Con una migración nueva, versionada, que corre sola al arrancar la API. Antes de escribirla, reviso qué datos toca: aquí, que solicitudes y modelos guardan productos en JSON, y que una solicitud aceptada necesita su pedido. El orden importa: primero se borran los datos que dependen de otros y al final las columnas. La pruebo con datos de cada caso en un PostgreSQL de verdad con Testcontainers, no en H2, porque usa funciones de JSON de PostgreSQL. Y la API y la app se publican juntas, porque la forma del JSON cambió: una app vieja mandaría `decoration` y una API vieja lo pediría.
+
+## 25. Configuración inicial para la dueña de una pastelería nueva
+
+11 de diciembre de 2026, Fase 19.
+
+### Decisión
+
+La primera vez que la dueña entra a una pastelería recién creada, la app le muestra unos pasos antes de "Pedidos de hoy":
+
+1. Bienvenida, con "Empezar" y "Lo hago después".
+2. Tu pastelería: nombre, logo, color y link.
+3. Tus precios, llenos con los de ejemplo y un aviso para cambiarlos.
+4. Tu link para clientes, con botones para copiarlo, abrirlo y mandarlo por WhatsApp.
+5. Listo, con un botón que lleva a "Pedidos de hoy".
+
+Cada paso guarda por su cuenta y se puede saltar. Las personas del equipo no ven estos pasos.
+
+Que la pastelería ya está configurada se guarda en la base. La migración `V10__add_shop_setup_completed.sql` agrega `shops.setup_completed_at`, una fecha que se queda vacía mientras falte la configuración, y la llena para las pastelerías que ya existían. `GET /api/shop` regresa `setupCompleted`, y `POST /api/shop/setup-complete` lo marca. Ese endpoint solo lo puede llamar la dueña, y llamarlo dos veces no cambia la fecha.
+
+Los formularios de marca y de precios, y la tarjeta del link, salieron de sus pantallas a componentes (`BrandForm`, `PricesForm`, `ShareLink`). Ajustes y la configuración inicial usan los mismos.
+
+### Por qué
+
+Una pastelería recién creada tiene el color por defecto, sin logo, y precios de ejemplo que no son los suyos. Si la dueña no los cambia, el precio sugerido de cada pedido sale mal y el link para clientes se ve genérico. Llevarla por esos pasos al entrar es lo que hacen casi todas las apps de este tipo.
+
+Guardarlo en la base y no en el navegador hace que la configuración se vea una sola vez por pastelería. Con `localStorage` volvería a salir en cada celular nuevo y al borrar los datos del navegador.
+
+Una fecha en lugar de un `boolean` dice lo mismo y además cuándo pasó, sin costar más. Las pastelerías que ya existían se marcan en la misma migración, porque ya están en uso y la configuración les saldría de golpe.
+
+El endpoint se puede repetir sin efecto porque la red puede fallar después de que la API guardó. Si la app reintenta, el resultado es el mismo.
+
+Reusar los formularios evita tener dos versiones de las mismas reglas: si mañana cambia cómo se valida el color, cambia en los dos lugares.
+
+### Otras opciones
+
+Guardarlo en `localStorage`. No pedía migración ni endpoint, pero la configuración saldría otra vez en cada dispositivo.
+
+Calcularlo de los datos: por ejemplo, "si la pastelería tiene el color por defecto y sin logo, falta configurarla". Falla con quien escoge a propósito el color por defecto y no sube logo, porque nunca dejaría de ver los pasos.
+
+Un tutorial con globitos sobre las pantallas. Enseña a usar la app, pero no deja configurada la pastelería, y es más difícil de mantener cuando las pantallas cambian.
+
+Incluir el catálogo en los pasos. Subir fotos lleva tiempo y haría la configuración larga; se queda en Ajustes.
+
+### Pregunta de entrevista
+
+¿Por qué tu endpoint para terminar la configuración es idempotente y por qué importa?
+
+Porque una petición puede llegar a la API, guardarse, y perderse la respuesta en el camino. La app no sabe si se guardó y lo intenta otra vez. Si la segunda llamada cambiara algo, por ejemplo la fecha, el resultado dependería de cuántas veces se reintentó. Aquí `completeSetup` solo llena la fecha si está vacía, así que una o diez llamadas dejan la base igual. La prueba de integración llama dos veces al endpoint y revisa que la fecha sea la de la primera.
