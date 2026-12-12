@@ -852,3 +852,46 @@ Cloudflare R2 para las fotos. No cobra por descargas, pero pide un método de pa
 ¿Qué es CORS y por qué tu API lo necesita en producción pero no en desarrollo?
 
 El navegador no deja que el JavaScript de una página lea respuestas de otro origen (esquema, dominio y puerto) a menos que ese servidor lo permita con headers `Access-Control-Allow-*`. Para peticiones con `Authorization` o JSON, primero manda una petición `OPTIONS` (el preflight) para preguntar. En desarrollo, Vite manda `/api` a la API desde el mismo origen de la app, así que no hay petición entre orígenes. En producción la app vive en `pages.dev` y la API en `onrender.com`. Por eso el perfil `prod` permite solo el dominio de la app. Probé que el preflight desde la app recibe 200 con los headers, y desde otro sitio, 403. CORS no protege a la API de curl ni de otros servidores, porque es una regla del navegador. Lo que evita es que otra página, abierta en el navegador de alguien, lea las respuestas de la API.
+
+## 24. Quitar el pastel individual y el nivel de decoración, y la foto en el formulario de pedido
+
+11 de diciembre de 2026, Fase 18.
+
+### Decisión
+
+La app deja de ofrecer el pastel individual y el nivel de decoración (sencilla, media o elaborada). Se quitan de todo el sistema: formularios, lista de precios, cotizador, catálogo, API y base. Los extras y el texto del diseño se quedan.
+
+La migración `V9__remove_individual_and_decoration.sql`:
+
+1. Borra las líneas de pedido de tipo individual. Si un pedido se queda sin productos, lo borra junto con la solicitud aceptada que lo creó.
+2. Quita los individuales y la decoración del JSON de solicitudes y modelos del catálogo, y borra los que se quedan sin productos, salvo las solicitudes aceptadas.
+3. Marca como sin usar las fotos de lo que borró. La limpieza de fotos borra esos archivos la siguiente vez que corre.
+4. Quita las columnas de decoración de `orders`, `catalog_models` y `price_lists`, y la columna `individual` de `price_lists`.
+
+En "Nuevo pedido" se puede agregar una foto de referencia. Como la foto se sube con el id del pedido, primero se crea el pedido y después se sube la foto. Si solo falla la foto, el pedido queda guardado y el aviso lo dice. Al editar, las fotos siguen manejándose desde el detalle del pedido.
+
+También cambian dos textos: "Ver cómo se calcula" ahora es "Desglose" y "Falta cobrar" ahora es "Por cobrar".
+
+### Por qué
+
+Daniel decidió que ninguna de las dos opciones se iba a usar. Dejarlas en la base y en la API sería código y columnas que nadie lee, y cualquiera que leyera el proyecto tendría que entender algo que no existe en la app.
+
+Las migraciones que ya corrieron no se editan, porque Flyway guarda un checksum de cada archivo y la API no arrancaría. Por eso el cambio va en una migración nueva.
+
+En producción solo había pedidos de prueba, así que borrar los que solo tenían individuales no pierde nada real. La migración trae su propia prueba, `RemoveIndividualMigrationTest`, que lleva la base a V8, la llena con casos de cada tipo, corre V9 y revisa qué quedó.
+
+La foto va después del pedido porque el endpoint de fotos ya existe y recibe el id del pedido. Mandar pedido y foto en una sola petición multipart sería más atómico, pero cambiaría el endpoint de crear pedido y la forma de probarlo.
+
+### Otras opciones
+
+Quitar las dos opciones solo de la pantalla y dejar que la API las siguiera aceptando. Era más rápido y no tocaba datos, pero dejaba columnas y validaciones sin uso.
+
+Convertir los individuales en cupcakes en lugar de borrarlos. Cambiaría lo que el cliente pidió, y un pedido con datos inventados es peor que no tenerlo.
+
+Subir la foto antes de crear el pedido, como hace el formulario público. Ahí sirve porque la solicitud guarda el id de la foto, pero los pedidos guardan sus fotos en `order_photos`, que pide el id del pedido.
+
+### Pregunta de entrevista
+
+¿Cómo cambias el esquema de una base que ya está en producción sin perder datos ni dejar la app caída?
+
+Con una migración nueva, versionada, que corre sola al arrancar la API. Antes de escribirla, reviso qué datos toca: aquí, que solicitudes y modelos guardan productos en JSON, y que una solicitud aceptada necesita su pedido. El orden importa: primero se borran los datos que dependen de otros y al final las columnas. La pruebo con datos de cada caso en un PostgreSQL de verdad con Testcontainers, no en H2, porque usa funciones de JSON de PostgreSQL. Y la API y la app se publican juntas, porque la forma del JSON cambió: una app vieja mandaría `decoration` y una API vieja lo pediría.
