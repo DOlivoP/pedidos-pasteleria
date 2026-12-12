@@ -27,6 +27,9 @@ dist-ssr
 # Instrucciones locales para Claude Code; no se suben al repositorio
 CLAUDE.md
 
+# Material de estudio personal; se queda solo en esta computadora
+docs/examenes/
+
 # Secretos locales (contraseñas de la base, llave del JWT)
 .env
 
