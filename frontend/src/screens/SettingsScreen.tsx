@@ -22,7 +22,7 @@ export function SettingsScreen() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <BackHeader title="Ajustes" />
-      <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-2 pb-6">
+      <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-2 pb-6 *:shrink-0">
         <Card>
           <div className="text-caption text-ink-muted">Entraste como</div>
           <div className="text-section">{user?.name}</div>

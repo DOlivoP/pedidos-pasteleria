@@ -199,7 +199,7 @@ function PricesStep({ onNext, skip }: { onNext: () => void; skip: ReactNode }) {
 function LinkStep({ shop, onNext }: { shop: Shop; onNext: () => void }) {
   return (
     <>
-      <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-2 pb-6">
+      <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-2 pb-6 *:shrink-0">
         <p className="text-ink-muted">Pégalo en tu WhatsApp, Facebook o Instagram, o mándalo a tus clientes. Desde Solicitudes conviertes lo que te pidan en un pedido.</p>
         <ShareLink shop={shop} whatsapp />
       </main>

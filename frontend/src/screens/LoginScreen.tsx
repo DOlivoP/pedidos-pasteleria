@@ -25,7 +25,7 @@ export function LoginScreen() {
   const [challenge, setChallenge] = useState<CodeChallenge>()
 
   return (
-    <main className="flex h-full flex-col gap-6 overflow-y-auto px-6 pt-12 pb-6">
+    <main className="flex h-full flex-col gap-6 overflow-y-auto px-6 pt-12 pb-6 *:shrink-0">
       <div className="flex justify-center">
         <LogoFull />
       </div>
