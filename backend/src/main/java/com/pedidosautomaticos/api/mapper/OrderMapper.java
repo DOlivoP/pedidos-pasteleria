@@ -5,7 +5,6 @@ import com.pedidosautomaticos.api.dto.order.CupcakeDto;
 import com.pedidosautomaticos.api.dto.order.CustomerDto;
 import com.pedidosautomaticos.api.dto.order.DeliveryDto;
 import com.pedidosautomaticos.api.dto.order.HomeDeliveryDto;
-import com.pedidosautomaticos.api.dto.order.IndividualDto;
 import com.pedidosautomaticos.api.dto.order.OrderItemDto;
 import com.pedidosautomaticos.api.dto.order.OrderPhotoDto;
 import com.pedidosautomaticos.api.dto.order.OrderResponse;
@@ -20,7 +19,6 @@ import com.pedidosautomaticos.api.model.Channel;
 import com.pedidosautomaticos.api.model.CupcakeItem;
 import com.pedidosautomaticos.api.model.Customer;
 import com.pedidosautomaticos.api.model.Delivery;
-import com.pedidosautomaticos.api.model.IndividualItem;
 import com.pedidosautomaticos.api.model.Order;
 import com.pedidosautomaticos.api.model.OrderItem;
 import com.pedidosautomaticos.api.model.Payment;
@@ -40,7 +38,6 @@ public class OrderMapper {
                 order.getId(),
                 toDto(order.getCustomer()),
                 order.getItems().stream().map(this::toDto).toList(),
-                ApiEnums.toApi(order.getDecoration()),
                 order.getExtras(),
                 order.getDesign(),
                 order.getDeliveryAt(),
@@ -70,7 +67,6 @@ public class OrderMapper {
                     ApiEnums.fromApi(CakeShape.class, cake.shape(), "la forma del pastel"),
                     cake.tiers().stream().map(t -> new CakeTier(t.flavor().trim(), t.filling().trim())).toList());
             case CupcakeDto c -> new CupcakeItem(c.quantity(), c.flavor().trim(), c.filling().trim());
-            case IndividualDto i -> new IndividualItem(i.quantity(), i.flavor().trim(), i.filling().trim());
         };
     }
 
@@ -93,7 +89,6 @@ public class OrderMapper {
                     ApiEnums.toApi(cake.getShape()),
                     cake.getTiers().stream().map(t -> new TierDto(t.getFlavor(), t.getFilling())).toList());
             case CupcakeItem c -> new CupcakeDto(c.getQuantity(), c.getFlavor(), c.getFilling());
-            case IndividualItem i -> new IndividualDto(i.getQuantity(), i.getFlavor(), i.getFilling());
             default -> throw new IllegalStateException("Tipo de producto sin traducción: " + item.getClass());
         };
     }

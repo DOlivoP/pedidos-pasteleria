@@ -4,7 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 
 /**
- * Lo que tienen en común los cupcakes y los pasteles individuales: cantidad, sabor y relleno.
+ * Un producto que se cuenta por piezas, con un solo sabor y relleno. Hoy solo lo usan los cupcakes.
  * También es abstracta; no tiene valor de kind propio.
  */
 @Entity

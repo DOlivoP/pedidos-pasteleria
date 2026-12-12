@@ -28,10 +28,6 @@ public record CreateOrderRequest(
         @Size(max = 20, message = "El pedido tiene demasiados productos.")
         List<@Valid @NotNull OrderItemDto> items,
 
-        @NotNull(message = "Escoge el nivel de decoración.")
-        @Schema(allowableValues = {"simple", "medium", "elaborate"})
-        String decoration,
-
         @Size(max = 20, message = "El pedido tiene demasiados extras.")
         List<@NotBlank(message = "Hay un extra sin nombre.") @Size(max = 80) String> extras,
 

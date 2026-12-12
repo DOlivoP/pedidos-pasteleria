@@ -9,5 +9,5 @@ import java.util.List;
  * los pedidos, así el JSON tiene la misma forma que en la app y en /api/orders.
  */
 public record RequestContent(
-        List<OrderItemDto> items, String decoration, List<String> extras, String design, DeliveryDto delivery) {
+        List<OrderItemDto> items, List<String> extras, String design, DeliveryDto delivery) {
 }

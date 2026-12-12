@@ -14,8 +14,6 @@ public interface OrderFields {
 
     List<OrderItemDto> items();
 
-    String decoration();
-
     List<String> extras();
 
     String design();

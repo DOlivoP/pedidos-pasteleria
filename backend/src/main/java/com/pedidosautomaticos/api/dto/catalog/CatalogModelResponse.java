@@ -11,7 +11,6 @@ public record CatalogModelResponse(
         String description,
         UUID photoId,
         List<OrderItemDto> items,
-        String decoration,
         List<String> extras,
         boolean visible) {
 }

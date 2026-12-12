@@ -5,9 +5,9 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
 /**
  * Un producto del pedido en el JSON. Es la misma idea que la unión discriminada de TypeScript
- * (Cake | Cupcake | IndividualCake): el campo "kind" dice cuál es.
+ * (Cake | Cupcake): el campo "kind" dice cuál es.
  *
- * sealed + permits: solo estos tres records pueden implementar la interfaz. Así el compilador
+ * sealed + permits: solo estos dos records pueden implementar la interfaz. Así el compilador
  * sabe que no hay más tipos, y un switch sobre ellos no necesita caso "default".
  *
  * @JsonTypeInfo y @JsonSubTypes le dicen a Jackson (la librería que convierte entre JSON y
@@ -16,8 +16,7 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "kind")
 @JsonSubTypes({
     @JsonSubTypes.Type(value = CakeDto.class, name = "cake"),
-    @JsonSubTypes.Type(value = CupcakeDto.class, name = "cupcake"),
-    @JsonSubTypes.Type(value = IndividualDto.class, name = "individual")
+    @JsonSubTypes.Type(value = CupcakeDto.class, name = "cupcake")
 })
-public sealed interface OrderItemDto permits CakeDto, CupcakeDto, IndividualDto {
+public sealed interface OrderItemDto permits CakeDto, CupcakeDto {
 }

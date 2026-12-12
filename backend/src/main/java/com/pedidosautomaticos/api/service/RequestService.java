@@ -9,10 +9,8 @@ import com.pedidosautomaticos.api.dto.shop.PublicShopResponse;
 import com.pedidosautomaticos.api.exception.ConflictException;
 import com.pedidosautomaticos.api.exception.InvalidRequestException;
 import com.pedidosautomaticos.api.exception.NotFoundException;
-import com.pedidosautomaticos.api.mapper.ApiEnums;
 import com.pedidosautomaticos.api.mapper.PriceListMapper;
 import com.pedidosautomaticos.api.mapper.RequestMapper;
-import com.pedidosautomaticos.api.model.DecorationLevel;
 import com.pedidosautomaticos.api.model.OrderRequest;
 import com.pedidosautomaticos.api.model.RequestStatus;
 import com.pedidosautomaticos.api.model.Shop;
@@ -135,13 +133,12 @@ public class RequestService {
             throw new InvalidRequestException("La entrega debe ser a partir de mañana.");
         }
 
-        DecorationLevel decoration = ApiEnums.fromApi(DecorationLevel.class, input.decoration(), "el nivel de decoración");
         List<String> extras = input.extras() == null ? List.of() : input.extras().stream().map(String::trim).toList();
         String design = input.design() == null ? "" : input.design().trim();
         BigDecimal estimate = QuoteCalculator.quote(
-                input.items(), decoration, extras, input.delivery() instanceof HomeDeliveryDto, priceLists.forShop(shop.getId())).total();
+                input.items(), extras, input.delivery() instanceof HomeDeliveryDto, priceLists.forShop(shop.getId())).total();
 
-        RequestContent content = new RequestContent(input.items(), input.decoration(), extras, design, input.delivery());
+        RequestContent content = new RequestContent(input.items(), extras, design, input.delivery());
         OrderRequest request = new OrderRequest(
                 shop, name, formatPhone(digits), input.deliveryAt(), estimate, mapper.writeContent(content), clock.instant());
         if (input.referencePhotoId() != null) {

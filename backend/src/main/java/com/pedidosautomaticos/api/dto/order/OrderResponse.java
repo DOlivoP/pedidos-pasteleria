@@ -12,7 +12,6 @@ public record OrderResponse(
         UUID id,
         CustomerDto customer,
         List<OrderItemDto> items,
-        String decoration,
         List<String> extras,
         String design,
         Instant deliveryAt,

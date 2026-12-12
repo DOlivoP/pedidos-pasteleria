@@ -1,12 +1,10 @@
 package com.pedidosautomaticos.api.mapper;
 
 import com.pedidosautomaticos.api.dto.price.CakePerPersonDto;
-import com.pedidosautomaticos.api.dto.price.DecorationPricesDto;
 import com.pedidosautomaticos.api.dto.price.ExtraOptionDto;
 import com.pedidosautomaticos.api.dto.price.FlavorOptionDto;
 import com.pedidosautomaticos.api.dto.price.PriceListDto;
 import com.pedidosautomaticos.api.model.CakeShape;
-import com.pedidosautomaticos.api.model.DecorationLevel;
 import com.pedidosautomaticos.api.model.PriceList;
 import com.pedidosautomaticos.api.model.PriceOption;
 import com.pedidosautomaticos.api.model.PriceOptionKind;
@@ -23,13 +21,8 @@ public class PriceListMapper {
                 new CakePerPersonDto(list.cakePerPerson(CakeShape.ROUND), list.cakePerPerson(CakeShape.SHEET)),
                 list.getExtraTier(),
                 list.getCupcake(),
-                list.getIndividual(),
                 list.options(PriceOptionKind.FLAVOR).stream().map(o -> new FlavorOptionDto(o.name(), o.amount())).toList(),
                 list.options(PriceOptionKind.FILLING).stream().map(o -> new FlavorOptionDto(o.name(), o.amount())).toList(),
-                new DecorationPricesDto(
-                        list.decoration(DecorationLevel.SIMPLE),
-                        list.decoration(DecorationLevel.MEDIUM),
-                        list.decoration(DecorationLevel.ELABORATE)),
                 list.options(PriceOptionKind.EXTRA).stream().map(o -> new ExtraOptionDto(o.name(), o.amount())).toList(),
                 list.getDelivery());
     }

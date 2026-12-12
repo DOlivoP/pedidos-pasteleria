@@ -88,7 +88,6 @@ class RequestApiIntegrationTest {
                 {
                   "customer": {"name": "Lucía Prueba", "phone": "%s"},
                   "items": [{"kind": "cupcake", "quantity": 12, "flavor": "Chocolate", "filling": ""}],
-                  "decoration": "simple",
                   "extras": [],
                   "design": "Con chispas de colores",
                   "deliveryAt": "%s",
@@ -111,7 +110,6 @@ class RequestApiIntegrationTest {
                 {
                   "customer": {"name": "Lucía Prueba", "phone": "55 1234 5678", "channel": "link"},
                   "items": [{"kind": "cupcake", "quantity": 12, "flavor": "Chocolate", "filling": ""}],
-                  "decoration": "simple",
                   "deliveryAt": "2026-12-20T18:00:00Z",
                   "delivery": {"method": "pickup"},
                   "totalPrice": 400,

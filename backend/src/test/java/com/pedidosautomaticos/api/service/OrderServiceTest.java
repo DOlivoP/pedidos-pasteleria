@@ -22,7 +22,6 @@ import com.pedidosautomaticos.api.exception.NotFoundException;
 import com.pedidosautomaticos.api.mapper.OrderMapper;
 import com.pedidosautomaticos.api.model.Channel;
 import com.pedidosautomaticos.api.model.Customer;
-import com.pedidosautomaticos.api.model.DecorationLevel;
 import com.pedidosautomaticos.api.model.Delivery;
 import com.pedidosautomaticos.api.model.Order;
 import com.pedidosautomaticos.api.model.Payment;
@@ -96,7 +95,6 @@ class OrderServiceTest {
         return new CreateOrderRequest(
                 new CustomerDto("Lucía Prueba", "55 1122 3344", "whatsapp"),
                 List.of(new CupcakeDto(12, "Vainilla", "Fresa")),
-                "simple",
                 List.of(),
                 "Sin decoración extra.",
                 TOMORROW,
@@ -110,7 +108,6 @@ class OrderServiceTest {
         return new UpdateOrderRequest(
                 new CustomerDto("Lucía Prueba", "55 1122 3344", "whatsapp"),
                 List.of(new CupcakeDto(12, "Vainilla", "Fresa")),
-                "simple",
                 List.of(),
                 "",
                 TOMORROW,
@@ -122,7 +119,7 @@ class OrderServiceTest {
     /** Un pedido de 1000 pesos que ya tiene 600 pagados. */
     private Order existingOrder() {
         Order order = new Order(shop, new Customer("Lucía Prueba", "55 1122 3344", Channel.WHATSAPP),
-                DecorationLevel.SIMPLE, "", TOMORROW, Delivery.pickup(), new BigDecimal("1000"), ana);
+                "", TOMORROW, Delivery.pickup(), new BigDecimal("1000"), ana);
         order.addPayment(new Payment(new BigDecimal("600"), Instant.now(), ana));
         return order;
     }

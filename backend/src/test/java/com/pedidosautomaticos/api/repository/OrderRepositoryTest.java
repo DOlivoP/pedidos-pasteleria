@@ -9,7 +9,6 @@ import com.pedidosautomaticos.api.model.CakeShape;
 import com.pedidosautomaticos.api.model.CakeTier;
 import com.pedidosautomaticos.api.model.Channel;
 import com.pedidosautomaticos.api.model.CupcakeItem;
-import com.pedidosautomaticos.api.model.DecorationLevel;
 import com.pedidosautomaticos.api.model.Delivery;
 import com.pedidosautomaticos.api.model.DeliveryMethod;
 import com.pedidosautomaticos.api.model.Customer;
@@ -72,7 +71,6 @@ class OrderRepositoryTest {
         return new Order(
                 shop,
                 new Customer("Lucía Prueba", "55 1122 3344", Channel.WHATSAPP),
-                DecorationLevel.MEDIUM,
                 "Flores lila",
                 deliveryAt,
                 delivery,

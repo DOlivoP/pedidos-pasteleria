@@ -11,7 +11,6 @@ import com.pedidosautomaticos.api.exception.InvalidRequestException;
 import com.pedidosautomaticos.api.exception.NotFoundException;
 import com.pedidosautomaticos.api.mapper.ApiEnums;
 import com.pedidosautomaticos.api.mapper.OrderMapper;
-import com.pedidosautomaticos.api.model.DecorationLevel;
 import com.pedidosautomaticos.api.model.Order;
 import com.pedidosautomaticos.api.model.OrderRequest;
 import com.pedidosautomaticos.api.model.OrderStatus;
@@ -116,7 +115,6 @@ public class OrderService {
         Order order = new Order(
                 shops.getReferenceById(me.shopId()),
                 mapper.toCustomer(request.customer()),
-                decoration(request),
                 design(request),
                 request.deliveryAt(),
                 mapper.toDelivery(request.delivery()),
@@ -151,7 +149,6 @@ public class OrderService {
         }
         order.update(
                 mapper.toCustomer(request.customer()),
-                decoration(request),
                 design(request),
                 request.deliveryAt(),
                 mapper.toDelivery(request.delivery()),
@@ -226,10 +223,6 @@ public class OrderService {
      */
     private OrderResponse saveAndMap(Order order) {
         return mapper.toResponse(orders.saveAndFlush(order));
-    }
-
-    private static DecorationLevel decoration(OrderFields fields) {
-        return ApiEnums.fromApi(DecorationLevel.class, fields.decoration(), "el nivel de decoración");
     }
 
     private static String design(OrderFields fields) {

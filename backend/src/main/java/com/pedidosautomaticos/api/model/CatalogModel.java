@@ -35,10 +35,6 @@ public class CatalogModel {
     @Column(name = "photo_id", nullable = false)
     private UUID photoId;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
-    private DecorationLevel decoration;
-
     /** Productos y extras como texto JSON, igual que el contenido de una solicitud (CatalogMapper). */
     @Column(nullable = false, columnDefinition = "jsonb")
     @ColumnTransformer(write = "?::jsonb")
@@ -58,11 +54,10 @@ public class CatalogModel {
         this.position = position;
     }
 
-    public void update(String name, String description, UUID photoId, DecorationLevel decoration, String content, boolean visible) {
+    public void update(String name, String description, UUID photoId, String content, boolean visible) {
         this.name = name;
         this.description = description;
         this.photoId = photoId;
-        this.decoration = decoration;
         this.content = content;
         this.visible = visible;
     }
@@ -92,10 +87,6 @@ public class CatalogModel {
 
     public UUID getPhotoId() {
         return photoId;
-    }
-
-    public DecorationLevel getDecoration() {
-        return decoration;
     }
 
     public String getContent() {

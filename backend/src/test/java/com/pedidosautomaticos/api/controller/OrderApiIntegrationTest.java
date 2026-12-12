@@ -10,7 +10,6 @@ import com.jayway.jsonpath.JsonPath;
 import com.pedidosautomaticos.api.TestcontainersConfiguration;
 import com.pedidosautomaticos.api.model.Channel;
 import com.pedidosautomaticos.api.model.Customer;
-import com.pedidosautomaticos.api.model.DecorationLevel;
 import com.pedidosautomaticos.api.model.Delivery;
 import com.pedidosautomaticos.api.model.Order;
 import com.pedidosautomaticos.api.model.Shop;
@@ -48,7 +47,6 @@ class OrderApiIntegrationTest {
             {
               "customer": {"name": "Lucía Prueba", "phone": "55 1122 3344", "channel": "whatsapp"},
               "items": [{"kind": "cupcake", "quantity": 12, "flavor": "Red velvet", "filling": "Queso crema"}],
-              "decoration": "simple",
               "deliveryAt": "2026-12-20T18:00:00Z",
               "delivery": {"method": "pickup"},
               "totalPrice": 600,
@@ -98,7 +96,7 @@ class OrderApiIntegrationTest {
         Shop other = shops.save(new Shop("Otra pastelería", "otra", ZoneId.of("America/Mexico_City")));
         User bruno = users.save(new User(other, "Bruno", "bruno@ejemplo.com", Role.OWNER));
         otherShopsOrder = orders.save(new Order(other, new Customer("Cliente de otra", "55", Channel.FACEBOOK),
-                DecorationLevel.SIMPLE, "", Instant.parse("2026-12-20T17:00:00Z"), Delivery.pickup(),
+                "", Instant.parse("2026-12-20T17:00:00Z"), Delivery.pickup(),
                 new BigDecimal("300"), bruno));
     }
 

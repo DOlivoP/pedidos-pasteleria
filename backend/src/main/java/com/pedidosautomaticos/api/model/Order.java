@@ -46,10 +46,6 @@ public class Order {
     @Embedded
     private Customer customer;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
-    private DecorationLevel decoration;
-
     @Column(nullable = false, length = 2000)
     private String design;
 
@@ -110,7 +106,6 @@ public class Order {
     public Order(
             Shop shop,
             Customer customer,
-            DecorationLevel decoration,
             String design,
             Instant deliveryAt,
             Delivery delivery,
@@ -118,7 +113,6 @@ public class Order {
             User createdBy) {
         this.shop = shop;
         this.customer = customer;
-        this.decoration = decoration;
         this.design = design;
         this.deliveryAt = deliveryAt;
         this.delivery = delivery;
@@ -158,7 +152,6 @@ public class Order {
      */
     public void update(
             Customer customer,
-            DecorationLevel decoration,
             String design,
             Instant deliveryAt,
             Delivery delivery,
@@ -166,7 +159,6 @@ public class Order {
             List<OrderItem> newItems,
             List<String> newExtras) {
         this.customer = customer;
-        this.decoration = decoration;
         this.design = design;
         this.deliveryAt = deliveryAt;
         this.delivery = delivery;
@@ -195,10 +187,6 @@ public class Order {
 
     public Customer getCustomer() {
         return customer;
-    }
-
-    public DecorationLevel getDecoration() {
-        return decoration;
     }
 
     public String getDesign() {

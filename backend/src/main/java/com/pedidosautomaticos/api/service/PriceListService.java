@@ -57,9 +57,7 @@ public class PriceListService {
         PriceList list = priceLists.findById(shopId).orElseGet(() -> new PriceList(shopId));
         list.replace(
                 clean.cakePerPerson().round(), clean.cakePerPerson().sheet(), clean.extraTier(),
-                clean.cupcake(), clean.individual(),
-                clean.decoration().simple(), clean.decoration().medium(), clean.decoration().elaborate(),
-                clean.delivery(), mapper.toOptions(clean), clock.instant());
+                clean.cupcake(), clean.delivery(), mapper.toOptions(clean), clock.instant());
         return mapper.toDto(priceLists.saveAndFlush(list));
     }
 
@@ -71,8 +69,7 @@ public class PriceListService {
                 .map(e -> new ExtraOptionDto(e.name().trim(), e.price()))
                 .filter(e -> !e.name().isEmpty())
                 .toList();
-        return new PriceListDto(dto.cakePerPerson(), dto.extraTier(), dto.cupcake(), dto.individual(),
-                flavors, fillings, dto.decoration(), extras, dto.delivery());
+        return new PriceListDto(dto.cakePerPerson(), dto.extraTier(), dto.cupcake(), flavors, fillings, extras, dto.delivery());
     }
 
     private static List<FlavorOptionDto> cleanFlavors(List<FlavorOptionDto> rows) {
@@ -85,8 +82,7 @@ public class PriceListService {
     private static void validate(PriceListDto list) {
         List<BigDecimal> amounts = Stream.of(
                         Stream.of(list.cakePerPerson().round(), list.cakePerPerson().sheet(), list.extraTier(),
-                                list.cupcake(), list.individual(), list.delivery(),
-                                list.decoration().simple(), list.decoration().medium(), list.decoration().elaborate()),
+                                list.cupcake(), list.delivery()),
                         list.flavors().stream().map(FlavorOptionDto::extraPerPortion),
                         list.fillings().stream().map(FlavorOptionDto::extraPerPortion),
                         list.extras().stream().map(ExtraOptionDto::price))
@@ -98,7 +94,7 @@ public class PriceListService {
         if (amounts.stream().anyMatch(a -> a.compareTo(MAX_AMOUNT) > 0)) {
             throw new InvalidRequestException("Hay un precio demasiado grande. Revísalo.");
         }
-        boolean perPortionPositive = Stream.of(list.cakePerPerson().round(), list.cakePerPerson().sheet(), list.cupcake(), list.individual())
+        boolean perPortionPositive = Stream.of(list.cakePerPerson().round(), list.cakePerPerson().sheet(), list.cupcake())
                 .allMatch(a -> a.signum() > 0);
         if (!perPortionPositive) {
             throw new InvalidRequestException("El precio por persona y por pieza debe ser mayor a cero.");

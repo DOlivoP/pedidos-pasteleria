@@ -28,7 +28,6 @@ public class CatalogMapper {
                 model.getDescription(),
                 model.getPhotoId(),
                 content.items(),
-                ApiEnums.toApi(model.getDecoration()),
                 content.extras(),
                 model.isVisible());
     }

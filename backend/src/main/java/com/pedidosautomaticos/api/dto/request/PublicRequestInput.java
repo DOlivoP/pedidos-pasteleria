@@ -24,10 +24,6 @@ public record PublicRequestInput(
         @Size(max = 20, message = "La solicitud tiene demasiados productos.")
         List<@Valid @NotNull OrderItemDto> items,
 
-        @NotNull(message = "Escoge el nivel de decoración.")
-        @Schema(allowableValues = {"simple", "medium", "elaborate"})
-        String decoration,
-
         @Size(max = 20, message = "La solicitud tiene demasiados extras.")
         List<@NotBlank(message = "Hay un extra sin nombre.") @Size(max = 80) String> extras,
 

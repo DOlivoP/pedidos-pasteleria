@@ -39,18 +39,6 @@ public class PriceList {
     private BigDecimal cupcake;
 
     @Column(nullable = false, precision = 10, scale = 2)
-    private BigDecimal individual;
-
-    @Column(name = "decoration_simple", nullable = false, precision = 10, scale = 2)
-    private BigDecimal decorationSimple;
-
-    @Column(name = "decoration_medium", nullable = false, precision = 10, scale = 2)
-    private BigDecimal decorationMedium;
-
-    @Column(name = "decoration_elaborate", nullable = false, precision = 10, scale = 2)
-    private BigDecimal decorationElaborate;
-
-    @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal delivery;
 
     /**
@@ -77,8 +65,7 @@ public class PriceList {
     public static PriceList defaults(UUID shopId) {
         PriceList list = new PriceList(shopId);
         list.replace(
-                money(45), money(40), money(250), money(30), money(60),
-                money(0), money(200), money(450), money(80),
+                money(45), money(40), money(250), money(30), money(80),
                 List.of(
                         flavor("Vainilla", 0), flavor("Chocolate", 0), flavor("Red velvet", 5),
                         flavor("Tres leches", 8), flavor("Zanahoria", 5),
@@ -92,17 +79,12 @@ public class PriceList {
 
     /** Cambia la lista completa. La app siempre manda todos los precios juntos. */
     public void replace(
-            BigDecimal cakeRound, BigDecimal cakeSheet, BigDecimal extraTier, BigDecimal cupcake, BigDecimal individual,
-            BigDecimal decorationSimple, BigDecimal decorationMedium, BigDecimal decorationElaborate, BigDecimal delivery,
+            BigDecimal cakeRound, BigDecimal cakeSheet, BigDecimal extraTier, BigDecimal cupcake, BigDecimal delivery,
             List<PriceOption> options, Instant now) {
         this.cakeRound = cakeRound;
         this.cakeSheet = cakeSheet;
         this.extraTier = extraTier;
         this.cupcake = cupcake;
-        this.individual = individual;
-        this.decorationSimple = decorationSimple;
-        this.decorationMedium = decorationMedium;
-        this.decorationElaborate = decorationElaborate;
         this.delivery = delivery;
         // Se cambia el contenido de la misma lista: Hibernate la está vigilando para saber qué filas cambiar.
         this.options.clear();
@@ -112,14 +94,6 @@ public class PriceList {
 
     public BigDecimal cakePerPerson(CakeShape shape) {
         return shape == CakeShape.ROUND ? cakeRound : cakeSheet;
-    }
-
-    public BigDecimal decoration(DecorationLevel level) {
-        return switch (level) {
-            case SIMPLE -> decorationSimple;
-            case MEDIUM -> decorationMedium;
-            case ELABORATE -> decorationElaborate;
-        };
     }
 
     public List<PriceOption> options(PriceOptionKind kind) {
@@ -144,10 +118,6 @@ public class PriceList {
 
     public BigDecimal getCupcake() {
         return cupcake;
-    }
-
-    public BigDecimal getIndividual() {
-        return individual;
     }
 
     public BigDecimal getDelivery() {

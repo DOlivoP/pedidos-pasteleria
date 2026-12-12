@@ -39,7 +39,6 @@ class TeamApiIntegrationTest {
             {
               "customer": {"name": "Lucía Prueba", "phone": "55 1234 5678", "channel": "whatsapp"},
               "items": [{"kind": "cupcake", "quantity": 12, "flavor": "Chocolate", "filling": ""}],
-              "decoration": "simple",
               "deliveryAt": "2026-12-20T18:00:00Z",
               "delivery": {"method": "pickup"},
               "totalPrice": 400

@@ -13,7 +13,7 @@ import jakarta.persistence.Table;
 import java.util.UUID;
 
 /**
- * Un producto del pedido. Es abstracta: siempre es un pastel, cupcakes o individuales.
+ * Un producto del pedido. Es abstracta: siempre es un pastel o cupcakes.
  *
  * SINGLE_TABLE guarda las tres subclases en la misma tabla order_items. La columna kind
  * (el "discriminador") le dice a Hibernate qué clase crear al leer cada fila.

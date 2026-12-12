@@ -40,7 +40,6 @@ public class RequestMapper {
                 request.getId(),
                 new PublicCustomerDto(request.getCustomerName(), request.getCustomerPhone()),
                 content.items(),
-                content.decoration(),
                 content.extras(),
                 content.design(),
                 request.getDeliveryAt(),

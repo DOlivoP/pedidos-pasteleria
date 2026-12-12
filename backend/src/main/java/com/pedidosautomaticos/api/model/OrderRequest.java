@@ -47,7 +47,7 @@ public class OrderRequest {
     private BigDecimal estimatedPrice;
 
     /**
-     * Productos, decoración, extras, diseño y entrega, como texto JSON. Para Java es un String;
+     * Productos, extras, diseño y entrega, como texto JSON. Para Java es un String;
      * RequestMapper lo convierte en objetos. @ColumnTransformer agrega "::jsonb" al guardar,
      * porque PostgreSQL no convierte solo un texto en JSONB.
      */

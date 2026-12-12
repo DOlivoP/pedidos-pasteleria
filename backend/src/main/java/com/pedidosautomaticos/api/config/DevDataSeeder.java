@@ -6,7 +6,6 @@ import com.pedidosautomaticos.api.dto.order.HomeDeliveryDto;
 import com.pedidosautomaticos.api.dto.order.PickupDto;
 import com.pedidosautomaticos.api.dto.order.TierDto;
 import com.pedidosautomaticos.api.dto.request.RequestContent;
-import com.pedidosautomaticos.api.mapper.ApiEnums;
 import com.pedidosautomaticos.api.mapper.RequestMapper;
 import com.pedidosautomaticos.api.model.CakeItem;
 import com.pedidosautomaticos.api.model.CakeShape;
@@ -14,9 +13,7 @@ import com.pedidosautomaticos.api.model.CakeTier;
 import com.pedidosautomaticos.api.model.Channel;
 import com.pedidosautomaticos.api.model.CupcakeItem;
 import com.pedidosautomaticos.api.model.Customer;
-import com.pedidosautomaticos.api.model.DecorationLevel;
 import com.pedidosautomaticos.api.model.Delivery;
-import com.pedidosautomaticos.api.model.IndividualItem;
 import com.pedidosautomaticos.api.model.Order;
 import com.pedidosautomaticos.api.model.OrderItem;
 import com.pedidosautomaticos.api.model.OrderRequest;
@@ -100,29 +97,29 @@ public class DevDataSeeder implements ApplicationRunner {
 
         // Las fechas se cuentan desde hoy, así la agenda siempre tiene pedidos cerca.
         List<Order> sample = List.of(
-                order(shop, ana, -3, "12:00", "Mariana López", Channel.WHATSAPP, DecorationLevel.MEDIUM,
+                order(shop, ana, -3, "12:00", "Mariana López", Channel.WHATSAPP,
                         "Flores rosas de azúcar y letrero \"Felices 15, Regina\".", Delivery.pickup(), "1450",
                         cake(30, "Vainilla", "Fresa")),
-                order(shop, luis, -1, "17:30", "Héctor Salas", Channel.IN_PERSON, DecorationLevel.SIMPLE,
+                order(shop, luis, -1, "17:30", "Héctor Salas", Channel.IN_PERSON,
                         "Sin decoración extra.", Delivery.toAddress("Col. Centro, calle Hidalgo #12"), "520",
                         new CupcakeItem(24, "Chocolate", "Nutella")),
-                order(shop, ana, 0, "11:00", "Fernanda Ruiz", Channel.FACEBOOK, DecorationLevel.MEDIUM,
+                order(shop, ana, 0, "11:00", "Fernanda Ruiz", Channel.FACEBOOK,
                         "Toppers con el número 30.", Delivery.pickup(), "980",
                         cake(20, "Chocolate", "Cajeta")),
-                order(shop, ana, 0, "18:00", "Daniela Ortiz", Channel.WHATSAPP, DecorationLevel.ELABORATE,
+                order(shop, ana, 0, "18:00", "Daniela Ortiz", Channel.WHATSAPP,
                         "Temática de dinosaurios, en verde y café.", Delivery.toAddress("Col. Jardines, calle Rosas #45"), "1800",
-                        cake(40, "Tres leches", "Durazno"), new IndividualItem(12, "Red velvet", "Queso crema")),
-                order(shop, luis, 1, "10:00", "Carlos Méndez", Channel.IN_PERSON, DecorationLevel.SIMPLE,
+                        cake(40, "Tres leches", "Durazno"), new CupcakeItem(12, "Red velvet", "Queso crema")),
+                order(shop, luis, 1, "10:00", "Carlos Méndez", Channel.IN_PERSON,
                         "Betún blanco con fresas naturales encima.", Delivery.pickup(), "650",
                         cake(15, "Vainilla", "Mango")),
-                order(shop, ana, 2, "16:00", "Rosa Jiménez", Channel.LINK, DecorationLevel.MEDIUM,
+                order(shop, ana, 2, "16:00", "Rosa Jiménez", Channel.LINK,
                         "Letrero \"Feliz cumpleaños\" en dorado.", Delivery.pickup(), "1100",
                         new CakeItem(25, CakeShape.SHEET, List.of(new CakeTier("Zanahoria", "Nuez")))),
-                order(shop, ana, 5, "13:00", "Iván Castro", Channel.WHATSAPP, DecorationLevel.ELABORATE,
+                order(shop, ana, 5, "13:00", "Iván Castro", Channel.WHATSAPP,
                         "Chorreado de chocolate y macarons rosas.", Delivery.toAddress("Col. Bosques, calle Pino #3"), "2400",
                         new CakeItem(60, CakeShape.ROUND, List.of(
                                 new CakeTier("Chocolate", "Nutella"), new CakeTier("Vainilla", "Fresa")))),
-                order(shop, luis, 9, "12:30", "Karla Vega", Channel.FACEBOOK, DecorationLevel.SIMPLE,
+                order(shop, luis, 9, "12:30", "Karla Vega", Channel.FACEBOOK,
                         "Sin decoración extra.", Delivery.pickup(), "400",
                         new CupcakeItem(12, "Vainilla", "Fresa")));
 
@@ -149,16 +146,16 @@ public class DevDataSeeder implements ApplicationRunner {
         List<OrderRequest> sample = List.of(
                 request(shop, prices, now.minus(1, ChronoUnit.HOURS), 3, "17:00", "Valeria Fuentes", "55 2345 6789",
                         new RequestContent(List.of(new CakeDto(30, "round", List.of(new TierDto("Red velvet", "Queso crema")))),
-                                "medium", List.of("Topper", "Velas"),
+                                List.of("Topper", "Velas"),
                                 "Para los 30 de mi hermana, en tonos lila. El topper que diga \"Fer 30\".", new PickupDto())),
                 request(shop, prices, now.minus(5, ChronoUnit.HOURS), 2, "09:00", "Ernesto Galindo", "55 8765 4321",
-                        new RequestContent(List.of(new CupcakeDto(24, "Chocolate", "Nutella")), "simple", List.of(),
+                        new RequestContent(List.of(new CupcakeDto(24, "Chocolate", "Nutella")), List.of(),
                                 "Para una junta en la oficina, sin letreros.",
                                 new HomeDeliveryDto("Col. Industrial, calle Fresno #210"))),
                 request(shop, prices, now.minus(26, ChronoUnit.HOURS), 10, "13:00", "Silvia Robles", "55 3456 7812",
                         new RequestContent(List.of(new CakeDto(60, "round", List.of(
                                         new TierDto("Tres leches", "Durazno"), new TierDto("Vainilla", "Fresa")))),
-                                "elaborate", List.of("Flores naturales"),
+                                List.of("Flores naturales"),
                                 "Boda civil, blanco con flores naturales en cascada.", new PickupDto())));
         requests.saveAll(sample);
         log.info("Solicitudes de ejemplo creadas: {}.", sample.size());
@@ -169,16 +166,16 @@ public class DevDataSeeder implements ApplicationRunner {
             RequestContent content) {
         Instant deliveryAt = LocalDate.now(ZONE).plusDays(daysFromToday).atTime(LocalTime.parse(time)).atZone(ZONE).toInstant();
         BigDecimal estimate = QuoteCalculator.quote(
-                content.items(), ApiEnums.fromApi(DecorationLevel.class, content.decoration(), "la decoración"), content.extras(),
+                content.items(), content.extras(),
                 content.delivery() instanceof HomeDeliveryDto, prices).total();
         return new OrderRequest(shop, name, phone, deliveryAt, estimate, requestMapper.writeContent(content), createdAt);
     }
 
     private static Order order(
             Shop shop, User author, int daysFromToday, String time, String customer, Channel channel,
-            DecorationLevel decoration, String design, Delivery delivery, String price, OrderItem... items) {
+            String design, Delivery delivery, String price, OrderItem... items) {
         Instant deliveryAt = LocalDate.now(ZONE).plusDays(daysFromToday).atTime(LocalTime.parse(time)).atZone(ZONE).toInstant();
-        Order order = new Order(shop, new Customer(customer, "55 0000 0000", channel), decoration, design,
+        Order order = new Order(shop, new Customer(customer, "55 0000 0000", channel), design,
                 deliveryAt, delivery, new BigDecimal(price), author);
         for (OrderItem item : items) {
             order.addItem(item);

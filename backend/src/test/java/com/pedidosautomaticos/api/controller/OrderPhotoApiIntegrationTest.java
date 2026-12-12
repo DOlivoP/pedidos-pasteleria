@@ -45,7 +45,6 @@ class OrderPhotoApiIntegrationTest {
             {
               "customer": {"name": "Lucía Prueba", "phone": "55 1234 5678", "channel": "whatsapp"},
               "items": [{"kind": "cupcake", "quantity": 12, "flavor": "Chocolate", "filling": ""}],
-              "decoration": "simple",
               "deliveryAt": "2026-12-20T18:00:00Z",
               "delivery": {"method": "pickup"},
               "totalPrice": 400
@@ -129,7 +128,7 @@ class OrderPhotoApiIntegrationTest {
         String photo = JsonPath.read(mockMvc.perform(as(anaToken, multipart("/api/photos").file(file(JPEG))))
                 .andReturn().getResponse().getContentAsString(), "$.id");
         String model = """
-                {"name": "Pastel de flores", "description": "", "photoId": "%s", "decoration": "medium", "extras": [], "visible": true,
+                {"name": "Pastel de flores", "description": "", "photoId": "%s", "extras": [], "visible": true,
                  "items": [{"kind": "cupcake", "quantity": 12, "flavor": "Chocolate", "filling": ""}]}
                 """.formatted(photo);
         return JsonPath.read(mockMvc.perform(as(anaToken, post("/api/catalog")).contentType(MediaType.APPLICATION_JSON).content(model))
@@ -148,7 +147,6 @@ class OrderPhotoApiIntegrationTest {
                 {
                   "customer": {"name": "Lucía Prueba", "phone": "5512345678"},
                   "items": [{"kind": "cupcake", "quantity": 12, "flavor": "Chocolate", "filling": ""}],
-                  "decoration": "medium",
                   "extras": [],
                   "design": "",
                   "deliveryAt": "%s",

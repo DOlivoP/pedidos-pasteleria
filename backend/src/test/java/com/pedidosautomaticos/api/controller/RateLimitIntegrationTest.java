@@ -49,7 +49,6 @@ class RateLimitIntegrationTest {
                 {
                   "customer": {"name": "Lucía Prueba", "phone": "%s"},
                   "items": [{"kind": "cupcake", "quantity": 12, "flavor": "Chocolate", "filling": ""}],
-                  "decoration": "simple",
                   "deliveryAt": "%s",
                   "delivery": {"method": "pickup"}
                 }

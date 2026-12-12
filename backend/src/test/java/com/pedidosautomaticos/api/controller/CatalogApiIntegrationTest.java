@@ -91,7 +91,6 @@ class CatalogApiIntegrationTest {
                   "description": "Dos pisos con flores",
                   "photoId": "%s",
                   "items": [{"kind": "cake", "people": 20, "shape": "round", "tiers": [{"flavor": "Vainilla", "filling": "Fresa"}]}],
-                  "decoration": "elaborate",
                   "extras": ["Velas"],
                   "visible": %s
                 }
@@ -153,8 +152,7 @@ class CatalogApiIntegrationTest {
         mockMvc.perform(get("/api/public/shops/dona-lupe"))
                 .andExpect(jsonPath("$.catalog.length()").value(1))
                 .andExpect(jsonPath("$.catalog[0].name").value("Pastel de flores"))
-                .andExpect(jsonPath("$.catalog[0].items[0].kind").value("cake"))
-                .andExpect(jsonPath("$.catalog[0].decoration").value("elaborate"));
+                .andExpect(jsonPath("$.catalog[0].items[0].kind").value("cake"));
     }
 
     @Test

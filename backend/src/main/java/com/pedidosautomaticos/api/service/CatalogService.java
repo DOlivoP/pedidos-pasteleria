@@ -5,10 +5,8 @@ import com.pedidosautomaticos.api.dto.catalog.CatalogModelInput;
 import com.pedidosautomaticos.api.dto.catalog.CatalogModelResponse;
 import com.pedidosautomaticos.api.exception.InvalidRequestException;
 import com.pedidosautomaticos.api.exception.NotFoundException;
-import com.pedidosautomaticos.api.mapper.ApiEnums;
 import com.pedidosautomaticos.api.mapper.CatalogMapper;
 import com.pedidosautomaticos.api.model.CatalogModel;
-import com.pedidosautomaticos.api.model.DecorationLevel;
 import com.pedidosautomaticos.api.repository.CatalogModelRepository;
 import com.pedidosautomaticos.api.security.CurrentUserProvider;
 import java.util.ArrayList;
@@ -113,11 +111,10 @@ public class CatalogService {
 
     private void apply(CatalogModel model, CatalogModelInput input) {
         String name = input.name().trim();
-        DecorationLevel decoration = ApiEnums.fromApi(DecorationLevel.class, input.decoration(), "el nivel de decoración");
         List<String> extras = input.extras() == null ? List.of() : input.extras().stream().map(String::trim).toList();
         String description = input.description() == null ? "" : input.description().trim();
         String content = mapper.writeContent(new CatalogContent(input.items(), extras));
-        model.update(name, description, input.photoId(), decoration, content, input.visible());
+        model.update(name, description, input.photoId(), content, input.visible());
     }
 
     private CatalogModel load(UUID id, UUID shopId) {

@@ -2,12 +2,10 @@ package com.pedidosautomaticos.api.service;
 
 import com.pedidosautomaticos.api.dto.order.CakeDto;
 import com.pedidosautomaticos.api.dto.order.CupcakeDto;
-import com.pedidosautomaticos.api.dto.order.IndividualDto;
 import com.pedidosautomaticos.api.dto.order.OrderItemDto;
 import com.pedidosautomaticos.api.dto.order.TierDto;
 import com.pedidosautomaticos.api.mapper.ApiEnums;
 import com.pedidosautomaticos.api.model.CakeShape;
-import com.pedidosautomaticos.api.model.DecorationLevel;
 import com.pedidosautomaticos.api.model.PriceList;
 import com.pedidosautomaticos.api.model.PriceOption;
 import com.pedidosautomaticos.api.model.PriceOptionKind;
@@ -38,7 +36,7 @@ public final class QuoteCalculator {
     }
 
     public static Quote quote(
-            List<OrderItemDto> items, DecorationLevel decoration, List<String> extras, boolean homeDelivery, PriceList prices) {
+            List<OrderItemDto> items, List<String> extras, boolean homeDelivery, PriceList prices) {
         List<Line> lines = new ArrayList<>();
 
         for (OrderItemDto item : items) {
@@ -65,15 +63,9 @@ public final class QuoteCalculator {
                             prices.getCupcake().multiply(BigDecimal.valueOf(cupcake.quantity())));
                     addFlavor(lines, prices, cupcake.flavor(), cupcake.filling(), BigDecimal.valueOf(cupcake.quantity()));
                 }
-                case IndividualDto individual -> {
-                    add(lines, individual.quantity() + " pasteles individuales",
-                            prices.getIndividual().multiply(BigDecimal.valueOf(individual.quantity())));
-                    addFlavor(lines, prices, individual.flavor(), individual.filling(), BigDecimal.valueOf(individual.quantity()));
-                }
             }
         }
 
-        add(lines, "Decoración " + decorationLabel(decoration), prices.decoration(decoration));
         for (String name : extras) {
             find(prices.options(PriceOptionKind.EXTRA), name).ifPresent(extra -> add(lines, extra.name(), extra.amount()));
         }
@@ -109,14 +101,6 @@ public final class QuoteCalculator {
         if (amount.signum() > 0) {
             lines.add(new Line(label, amount.setScale(0, RoundingMode.HALF_UP)));
         }
-    }
-
-    private static String decorationLabel(DecorationLevel level) {
-        return switch (level) {
-            case SIMPLE -> "sencilla";
-            case MEDIUM -> "media";
-            case ELABORATE -> "elaborada";
-        };
     }
 
     private static String normalize(String text) {
