@@ -91,7 +91,10 @@ public class DevDataSeeder implements ApplicationRunner {
     }
 
     private void seedShop() {
-        Shop shop = shops.save(new Shop("Pastelería de muestra", "muestra", ZONE));
+        Shop muestra = new Shop("Pastelería de muestra", "muestra", ZONE);
+        // Ya tiene datos de ejemplo: la configuración inicial se ve creando una cuenta nueva.
+        muestra.completeSetup(Instant.now());
+        Shop shop = shops.save(muestra);
         User ana = users.save(new User(shop, "Ana", "ana@ejemplo.com", Role.OWNER));
         User luis = users.save(new User(shop, "Luis", "luis@ejemplo.com", Role.STAFF));
 

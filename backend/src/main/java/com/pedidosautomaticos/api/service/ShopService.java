@@ -9,6 +9,7 @@ import com.pedidosautomaticos.api.model.BrandColors;
 import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.repository.ShopRepository;
 import com.pedidosautomaticos.api.security.CurrentUserProvider;
+import java.time.Clock;
 import java.util.Objects;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -24,11 +25,13 @@ public class ShopService {
     private final ShopRepository shops;
     private final PhotoService photos;
     private final CurrentUserProvider currentUser;
+    private final Clock clock;
 
-    public ShopService(ShopRepository shops, PhotoService photos, CurrentUserProvider currentUser) {
+    public ShopService(ShopRepository shops, PhotoService photos, CurrentUserProvider currentUser, Clock clock) {
         this.shops = shops;
         this.photos = photos;
         this.currentUser = currentUser;
+        this.clock = clock;
     }
 
     /** La pastelería de quien hace la petición. */
@@ -81,12 +84,24 @@ public class ShopService {
         }
     }
 
+    /**
+     * Marca la configuración inicial como terminada. La app la llama al terminar los pasos o al
+     * saltarlos. Llamarla otra vez no cambia nada, así que si la red falla se puede repetir.
+     */
+    @Transactional
+    public ShopResponse completeSetup() {
+        Shop shop = load();
+        shop.completeSetup(clock.instant());
+        return toResponse(shop);
+    }
+
     private Shop load() {
         return shops.findById(currentUser.get().shopId())
                 .orElseThrow(() -> new NotFoundException("No encontramos tu pastelería."));
     }
 
     private static ShopResponse toResponse(Shop shop) {
-        return new ShopResponse(shop.getId(), shop.getName(), shop.getSlug(), shop.getPrimaryColor(), shop.getLogoPhotoId());
+        return new ShopResponse(shop.getId(), shop.getName(), shop.getSlug(), shop.getPrimaryColor(), shop.getLogoPhotoId(),
+                shop.isSetupCompleted());
     }
 }

@@ -40,6 +40,10 @@ public class Shop {
     @Column(name = "primary_color", nullable = false, length = 7)
     private String primaryColor = BrandColors.DEFAULT;
 
+    /** Cuándo terminó o saltó la dueña la configuración inicial. Null en una pastelería recién creada. */
+    @Column(name = "setup_completed_at")
+    private Instant setupCompletedAt;
+
     protected Shop() {
     }
 
@@ -76,6 +80,21 @@ public class Shop {
 
     public String getPrimaryColor() {
         return primaryColor;
+    }
+
+    public boolean isSetupCompleted() {
+        return setupCompletedAt != null;
+    }
+
+    public Instant getSetupCompletedAt() {
+        return setupCompletedAt;
+    }
+
+    /** Marca la configuración inicial como terminada. Si ya lo estaba, conserva la fecha de la primera vez. */
+    public void completeSetup(Instant now) {
+        if (setupCompletedAt == null) {
+            setupCompletedAt = now;
+        }
     }
 
     /** Cambia la marca. ShopService revisa antes el slug, el color y el logo. */

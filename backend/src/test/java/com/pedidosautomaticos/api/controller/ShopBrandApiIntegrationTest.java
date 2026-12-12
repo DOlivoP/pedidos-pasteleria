@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -20,6 +21,7 @@ import com.pedidosautomaticos.api.repository.PhotoRepository;
 import com.pedidosautomaticos.api.repository.ShopRepository;
 import com.pedidosautomaticos.api.repository.UserRepository;
 import com.pedidosautomaticos.api.security.TokenService;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,12 +60,13 @@ class ShopBrandApiIntegrationTest {
 
     private String anaToken;
     private String brunoToken;
+    private Shop mine;
 
     @BeforeEach
     void resetDatabase() {
         database.clean();
         ZoneId zone = ZoneId.of("America/Mexico_City");
-        Shop mine = shops.save(new Shop("Pastelería Doña Lupe", "dona-lupe", zone));
+        mine = shops.save(new Shop("Pastelería Doña Lupe", "dona-lupe", zone));
         anaToken = tokens.issue(users.save(new User(mine, "Ana", "ana@ejemplo.com", Role.OWNER)));
         Shop other = shops.save(new Shop("Otra pastelería", "otra", zone));
         brunoToken = tokens.issue(users.save(new User(other, "Bruno", "bruno@ejemplo.com", Role.OWNER)));
@@ -90,6 +93,27 @@ class ShopBrandApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.primaryColor").value("#0f766e"))
                 .andExpect(jsonPath("$.logoPhotoId").doesNotExist());
+    }
+
+    @Test
+    void laDuenaTerminaLaConfiguracionInicialUnaSolaVez() throws Exception {
+        mockMvc.perform(as(anaToken, get("/api/shop"))).andExpect(jsonPath("$.setupCompleted").value(false));
+
+        // Alguien del equipo no puede darla por terminada.
+        String luisToken = tokens.issue(users.save(new User(mine, "Luis", "luis@ejemplo.com", Role.STAFF)));
+        mockMvc.perform(as(luisToken, post("/api/shop/setup-complete"))).andExpect(status().isForbidden());
+
+        mockMvc.perform(as(anaToken, post("/api/shop/setup-complete")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.setupCompleted").value(true));
+        Instant first = shops.findById(mine.getId()).orElseThrow().getSetupCompletedAt();
+
+        // Repetirla, por ejemplo si se perdió la respuesta, no cambia la fecha.
+        mockMvc.perform(as(anaToken, post("/api/shop/setup-complete"))).andExpect(status().isOk());
+        assertThat(shops.findById(mine.getId()).orElseThrow().getSetupCompletedAt()).isEqualTo(first);
+
+        // Es de cada pastelería: la de Bruno sigue sin configurar.
+        mockMvc.perform(as(brunoToken, get("/api/shop"))).andExpect(jsonPath("$.setupCompleted").value(false));
     }
 
     @Test

@@ -10,6 +10,7 @@ import jakarta.validation.Valid;
 import com.pedidosautomaticos.api.security.Roles;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -38,5 +39,12 @@ public class ShopController {
     @Operation(summary = "Cambia el nombre, el link, el color y el logo. Solo la dueña (403 si no); 409 si otra pastelería ya usa el link")
     public ShopResponse updateBrand(@Valid @RequestBody BrandInput input) {
         return shops.updateBrand(input);
+    }
+
+    @PreAuthorize(Roles.OWNER_ONLY)
+    @PostMapping("/setup-complete")
+    @Operation(summary = "Marca la configuración inicial como terminada. Solo la dueña (403 si no). Repetirla no cambia nada")
+    public ShopResponse completeSetup() {
+        return shops.completeSetup();
     }
 }
