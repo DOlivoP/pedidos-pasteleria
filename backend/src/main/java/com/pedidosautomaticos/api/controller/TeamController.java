@@ -36,7 +36,7 @@ public class TeamController {
     }
 
     @GetMapping
-    @Operation(summary = "Quién está en el equipo. El contacto de cada persona solo lo ve la dueña")
+    @Operation(summary = "Quién está en el equipo. El contacto de cada persona solo lo ve un admin")
     public List<TeamMemberResponse> list() {
         return team.list();
     }
@@ -44,14 +44,14 @@ public class TeamController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize(Roles.OWNER_ONLY)
-    @Operation(summary = "Agrega a alguien al equipo. Solo la dueña. 409 si su contacto ya tiene cuenta")
+    @Operation(summary = "Agrega a alguien al equipo. Solo admin. 409 si su contacto ya tiene cuenta")
     public TeamMemberResponse add(@Valid @RequestBody AddMemberInput input) {
         return team.add(input);
     }
 
     @PutMapping("/{id}/role")
     @PreAuthorize(Roles.OWNER_ONLY)
-    @Operation(summary = "Cambia el rol. Solo la dueña. 409 si la pastelería se quedaría sin dueña")
+    @Operation(summary = "Cambia el rol. Solo admin. 409 si la pastelería se quedaría sin admin")
     public TeamMemberResponse changeRole(@PathVariable UUID id, @Valid @RequestBody RoleInput input) {
         return team.changeRole(id, input.role());
     }
@@ -59,7 +59,7 @@ public class TeamController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize(Roles.OWNER_ONLY)
-    @Operation(summary = "Quita a alguien del equipo. Solo la dueña. Sus pedidos y pagos conservan su nombre")
+    @Operation(summary = "Quita a alguien del equipo. Solo admin. Sus pedidos y pagos conservan su nombre")
     public void remove(@PathVariable UUID id) {
         team.remove(id);
     }

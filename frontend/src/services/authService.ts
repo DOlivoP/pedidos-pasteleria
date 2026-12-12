@@ -189,8 +189,8 @@ export function currentAuthor(): User {
   return { id, name }
 }
 
-export const FORBIDDEN_MESSAGE = 'Solo la dueña de la pastelería puede hacer esto.'
-const REMOVED_MESSAGE = 'Ya no formas parte del equipo de esta pastelería. Pídele a la dueña que te agregue otra vez.'
+export const FORBIDDEN_MESSAGE = 'Solo un admin de la pastelería puede hacer esto.'
+const REMOVED_MESSAGE = 'Ya no formas parte del equipo de esta pastelería. Pídele a un admin que te agregue otra vez.'
 export const INVALID_EMAIL = 'Escribe un correo válido, como ana@ejemplo.com.'
 
 /**

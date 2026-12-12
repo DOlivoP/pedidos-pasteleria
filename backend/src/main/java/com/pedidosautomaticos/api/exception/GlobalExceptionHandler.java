@@ -44,7 +44,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
-    public static final String FORBIDDEN_MESSAGE = "Solo la dueña de la pastelería puede hacer esto.";
+    public static final String FORBIDDEN_MESSAGE = "Solo un admin de la pastelería puede hacer esto.";
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 

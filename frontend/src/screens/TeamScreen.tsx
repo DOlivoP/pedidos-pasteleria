@@ -8,11 +8,11 @@ import type { TeamMember } from '../services/teamService'
 import { useSession } from '../store/context'
 import type { Role } from '../types/user'
 
-const ROLE_LABELS: Record<Role, string> = { owner: 'Dueña', staff: 'Equipo' }
+const ROLE_LABELS: Record<Role, string> = { owner: 'Admin', staff: 'Equipo' }
 
 const ROLE_OPTIONS: { value: Role; label: string }[] = [
   { value: 'staff', label: 'Equipo' },
-  { value: 'owner', label: 'Dueña' },
+  { value: 'owner', label: 'Admin' },
 ]
 
 /**
@@ -116,7 +116,7 @@ export function TeamScreen() {
                   {isOwner && (
                     <div className="flex gap-2">
                       <SecondaryButton type="button" disabled={busyId === member.id} onClick={() => void toggleRole(member)} className="h-10 flex-1 basis-0">
-                        {member.role === 'owner' ? 'Quitar como dueña' : 'Hacer dueña'}
+                        {member.role === 'owner' ? 'Quitar como admin' : 'Hacer admin'}
                       </SecondaryButton>
                       {!member.you && (
                         <SecondaryButton
@@ -138,7 +138,7 @@ export function TeamScreen() {
               <AddMemberForm onAdded={(member) => setTeam((list) => [...(list ?? []), member])} />
             ) : (
               <Card>
-                <p className="text-label font-normal text-ink-muted">Solo la dueña puede agregar o quitar personas y cambiar su rol.</p>
+                <p className="text-label font-normal text-ink-muted">Solo un admin puede agregar o quitar personas y cambiar su rol.</p>
               </Card>
             )}
           </>

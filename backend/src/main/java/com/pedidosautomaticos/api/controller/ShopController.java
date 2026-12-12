@@ -36,14 +36,14 @@ public class ShopController {
 
     @PreAuthorize(Roles.OWNER_ONLY)
     @PutMapping("/brand")
-    @Operation(summary = "Cambia el nombre, el link, el color y el logo. Solo la dueña (403 si no); 409 si otra pastelería ya usa el link")
+    @Operation(summary = "Cambia el nombre, el link, el color y el logo. Solo admin (403 si no); 409 si otra pastelería ya usa el link")
     public ShopResponse updateBrand(@Valid @RequestBody BrandInput input) {
         return shops.updateBrand(input);
     }
 
     @PreAuthorize(Roles.OWNER_ONLY)
     @PostMapping("/setup-complete")
-    @Operation(summary = "Marca la configuración inicial como terminada. Solo la dueña (403 si no). Repetirla no cambia nada")
+    @Operation(summary = "Marca la configuración inicial como terminada. Solo admin (403 si no). Repetirla no cambia nada")
     public ShopResponse completeSetup() {
         return shops.completeSetup();
     }

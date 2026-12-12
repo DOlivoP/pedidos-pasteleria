@@ -28,7 +28,7 @@ export type NewMember = { name: string; email: string; role: Role }
   En modo muestra, las mismas reglas sobre las cuentas guardadas en localStorage.
 */
 
-export const LAST_OWNER = 'La pastelería necesita al menos una dueña. Antes nombra dueña a otra persona.'
+export const LAST_OWNER = 'La pastelería necesita al menos un admin. Antes nombra admin a otra persona.'
 
 export async function getTeam(): Promise<TeamMember[]> {
   if (isApiEnabled()) return apiRequest<TeamMember[]>('GET', '/team')
@@ -83,7 +83,7 @@ export async function removeMember(id: string): Promise<void> {
   if (isApiEnabled()) return apiRequest<void>('DELETE', `/team/${encodeURIComponent(id)}`)
   await simulateNetwork()
   const me = requireOwner()
-  if (id === me.id) throw new ServiceError('conflict', 'No puedes quitarte del equipo. Pídele a otra dueña que lo haga.')
+  if (id === me.id) throw new ServiceError('conflict', 'No puedes quitarte del equipo. Pídele a otro admin que lo haga.')
   const accounts = readAccounts()
   const member = accounts.find((a) => a.id === id && !a.removedAt)
   if (!member) throw new ServiceError('not-found', 'No encontramos a esa persona en tu equipo.')

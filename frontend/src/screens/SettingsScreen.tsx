@@ -13,7 +13,7 @@ export function SettingsScreen() {
   // Personalizar y Conectar con IA son solo de la dueña. Los precios y el equipo los ve todo el equipo, aunque solo ella los cambia.
   const links = [
     ...(isOwner ? [{ to: '/ajustes/marca', title: 'Personalizar', description: 'Nombre, logo, color y link de tu pastelería' }] : []),
-    { to: '/ajustes/precios', title: 'Lista de precios', description: isOwner ? 'Lo que usa el precio sugerido de cada pedido' : 'Solo la dueña la cambia' },
+    { to: '/ajustes/precios', title: 'Lista de precios', description: isOwner ? 'Lo que usa el precio sugerido de cada pedido' : 'Solo un admin la cambia' },
     { to: '/ajustes/catalogo', title: 'Catálogo', description: 'Fotos de tus pasteles para que los clientes escojan' },
     { to: '/ajustes/equipo', title: 'Equipo', description: isOwner ? 'Quién trabaja contigo y qué puede hacer' : 'Quién trabaja en la pastelería' },
     ...(isOwner ? [{ to: '/ajustes/ia', title: 'Conectar con IA', description: 'Pregúntale a Claude por tus pedidos o pídele que los capture' }] : []),
@@ -26,7 +26,7 @@ export function SettingsScreen() {
         <Card>
           <div className="text-caption text-ink-muted">Entraste como</div>
           <div className="text-section">{user?.name}</div>
-          <div className="text-caption text-ink-muted">{isOwner ? 'Dueña' : 'Equipo'}</div>
+          <div className="text-caption text-ink-muted">{isOwner ? 'Admin' : 'Equipo'}</div>
         </Card>
 
         <ShareLinkCard />

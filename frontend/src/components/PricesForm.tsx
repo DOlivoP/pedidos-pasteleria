@@ -72,7 +72,7 @@ export function PricesForm({
       <fieldset disabled={!canEdit} className="flex min-h-0 min-w-0 flex-1 flex-col gap-8 overflow-y-auto px-4 pt-2 pb-6 *:shrink-0">
         {intro}
         {!canEdit && (
-          <p className="rounded-md bg-muted px-3 py-2 text-label text-ink-muted">Solo la dueña puede cambiar los precios. Aquí puedes consultarlos.</p>
+          <p className="rounded-md bg-muted px-3 py-2 text-label text-ink-muted">Solo un admin puede cambiar los precios. Aquí puedes consultarlos.</p>
         )}
         <Section title="Pasteles" note="Precio por persona de un pastel de un piso.">
           <div className="flex gap-3">

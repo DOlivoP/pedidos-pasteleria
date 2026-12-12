@@ -35,7 +35,7 @@ public class PriceListController {
     // PUT y no PATCH: la app manda la lista completa y esta reemplaza a la anterior.
     @PreAuthorize(Roles.OWNER_ONLY)
     @PutMapping
-    @Operation(summary = "Reemplaza la lista de precios completa. Solo la dueña (403 si no)")
+    @Operation(summary = "Reemplaza la lista de precios completa. Solo admin (403 si no)")
     public PriceListDto update(@Valid @RequestBody PriceListDto request) {
         return priceLists.update(request);
     }

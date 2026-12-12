@@ -84,7 +84,7 @@ const CODES: Record<number, ServiceErrorCode> = {
 const FALLBACK_MESSAGES: Record<ServiceErrorCode, string> = {
   invalid: 'Revisa los datos.',
   unauthorized: 'Tu sesión terminó. Vuelve a entrar.',
-  forbidden: 'Solo la dueña de la pastelería puede hacer esto.',
+  forbidden: 'Solo un admin de la pastelería puede hacer esto.',
   'not-found': 'No encontramos lo que buscas.',
   conflict: 'Alguien más hizo un cambio. Recarga y vuelve a intentarlo.',
   unknown: 'Algo salió mal. Vuelve a intentarlo.',

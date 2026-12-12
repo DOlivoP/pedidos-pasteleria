@@ -22,7 +22,7 @@ describe('roles en modo muestra', () => {
   it('solo la dueña guarda los precios', async () => {
     await signIn('luis@ejemplo.com')
     const list = await getPriceList()
-    await expect(updatePriceList(list)).rejects.toMatchObject({ code: 'forbidden', message: 'Solo la dueña de la pastelería puede hacer esto.' })
+    await expect(updatePriceList(list)).rejects.toMatchObject({ code: 'forbidden', message: 'Solo un admin de la pastelería puede hacer esto.' })
     await signIn('ana@ejemplo.com')
     await expect(updatePriceList(list)).resolves.toBeDefined()
   })
@@ -105,7 +105,7 @@ describe('teamService con la API', () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'm1', name: 'Marta', email: 'marta@ejemplo.com', role: 'staff', you: false }), { status: 201, headers: { 'Content-Type': 'application/json' } }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'Solo la dueña de la pastelería puede hacer esto.' }), { status: 403 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'Solo un admin de la pastelería puede hacer esto.' }), { status: 403 }))
     vi.stubGlobal('fetch', fetchMock)
 
     await addMember({ name: ' Marta ', email: ' Marta@Ejemplo.com ', role: 'staff' })

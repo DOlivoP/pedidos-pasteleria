@@ -50,7 +50,7 @@ public class AuthService {
     static final String EXPIRED = "El código ya venció. Pide uno nuevo.";
     static final String WRONG_CODE = "Ese código no es. Revisa los 6 números.";
     static final String TOO_MANY_ATTEMPTS = "Fallaron demasiados intentos. Pide un código nuevo.";
-    static final String REMOVED = "Ya no formas parte del equipo de esta pastelería. Pídele a la dueña que te agregue otra vez.";
+    static final String REMOVED = "Ya no formas parte del equipo de esta pastelería. Pídele a un admin que te agregue otra vez.";
     static final String INVALID_EMAIL = "Escribe un correo válido, como ana@ejemplo.com.";
 
     // SecureRandom usa la fuente de azar del sistema operativo. Random sería predecible.

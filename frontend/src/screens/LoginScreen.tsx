@@ -163,7 +163,7 @@ function EmailStep({
       {/* Las cuentas de ejemplo existen en modo muestra y en la API con el perfil dev. */}
       {(!isApiEnabled() || import.meta.env.DEV) && (
         <p className="rounded-md bg-muted px-4 py-3 text-center text-caption text-ink-muted">
-          Prueba con <strong className="text-ink">ana@ejemplo.com</strong> (la dueña) o <strong className="text-ink">luis@ejemplo.com</strong> (del equipo). Los pedidos son de ejemplo.
+          Prueba con <strong className="text-ink">ana@ejemplo.com</strong> (admin) o <strong className="text-ink">luis@ejemplo.com</strong> (del equipo). Los pedidos son de ejemplo.
         </p>
       )}
     </form>

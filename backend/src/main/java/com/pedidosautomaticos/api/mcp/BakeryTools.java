@@ -123,7 +123,7 @@ public class BakeryTools {
             name = "pending_requests",
             description = """
                     Las solicitudes que mandaron los clientes desde el link público y nadie ha revisado. \
-                    Para aceptarlas o rechazarlas, la dueña usa la app.""",
+                    Para aceptarlas o rechazarlas, se usa la app.""",
             annotations = @McpTool.McpAnnotations(title = "Solicitudes por revisar", readOnlyHint = true, destructiveHint = false))
     public List<RequestSummary> pendingRequests() {
         ZoneId zone = shop.timeZone();
@@ -152,7 +152,7 @@ public class BakeryTools {
             name = "create_order",
             description = """
                     Crea un pedido nuevo, como el formulario de la app. Antes de llamarla, confirma con la \
-                    dueña los datos: cliente, productos, fecha y hora, entrega y precio. Si no se manda el \
+                    persona los datos: cliente, productos, fecha y hora, entrega y precio. Si no se manda el \
                     precio, se usa el de quote_order. La fecha debe ser futura.""",
             annotations = @McpTool.McpAnnotations(title = "Crear pedido", readOnlyHint = false, destructiveHint = false))
     public OrderSummary createOrder(

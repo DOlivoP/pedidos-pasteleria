@@ -99,7 +99,7 @@ class TeamApiIntegrationTest {
         String prices = priceList();
         json(luisToken, put("/api/price-list"), prices)
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.detail").value("Solo la dueña de la pastelería puede hacer esto."));
+                .andExpect(jsonPath("$.detail").value("Solo un admin de la pastelería puede hacer esto."));
         json(anaToken, put("/api/price-list"), prices).andExpect(status().isOk());
 
         json(luisToken, put("/api/shop/brand"), """
@@ -157,7 +157,7 @@ class TeamApiIntegrationTest {
     void nuncaFaltaUnaDuena() throws Exception {
         json(anaToken, put("/api/team/" + ana.getId() + "/role"), "{\"role\": \"staff\"}")
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("La pastelería necesita al menos una dueña. Antes nombra dueña a otra persona."));
+                .andExpect(jsonPath("$.detail").value("La pastelería necesita al menos un admin. Antes nombra admin a otra persona."));
 
         // Con otra dueña, Ana ya puede dejar de serlo.
         json(anaToken, put("/api/team/" + luis.getId() + "/role"), "{\"role\": \"owner\"}").andExpect(status().isOk());

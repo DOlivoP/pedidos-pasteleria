@@ -31,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class TeamService {
 
-    static final String LAST_OWNER = "La pastelería necesita al menos una dueña. Antes nombra dueña a otra persona.";
+    static final String LAST_OWNER = "La pastelería necesita al menos un admin. Antes nombra admin a otra persona.";
     private static final String NOT_FOUND = "No encontramos a esa persona en tu equipo.";
 
     private final UserRepository users;
@@ -99,7 +99,7 @@ public class TeamService {
         CurrentUser me = currentUser.get();
         lockShop(me);
         if (id.equals(me.userId())) {
-            throw new ConflictException("No puedes quitarte del equipo. Pídele a otra dueña que lo haga.");
+            throw new ConflictException("No puedes quitarte del equipo. Pídele a otro admin que lo haga.");
         }
         User user = load(id, me);
         if (user.isOwner()) {
