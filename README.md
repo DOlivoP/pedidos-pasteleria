@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/DOlivoP/Pedidos-Automaticos/actions/workflows/ci.yml/badge.svg)](https://github.com/DOlivoP/Pedidos-Automaticos/actions/workflows/ci.yml)
 
-App web para que una pastelería lleve sus pedidos desde el celular: qué lleva cada pastel, cuándo se entrega y cuánto falta por cobrar. Los clientes también pueden mandar su pedido desde un link, y llega a una bandeja para que la pastelería lo revise. Y la dueña puede conectar Claude, u otro asistente de IA, para preguntarle por sus pedidos o pedirle que capture uno a partir de un chat con su cliente.
+App web para que una pastelería lleve sus pedidos desde el celular: qué lleva cada pastel, cuándo se entrega y cuánto falta por cobrar. Los clientes también pueden mandar su pedido desde un link, y llega a una bandeja para que la pastelería lo revise. Y el admin puede conectar Claude, u otro asistente de IA, para preguntarle por sus pedidos o pedirle que capture uno a partir de un chat con su cliente.
 
 Es una app full stack: React con TypeScript en el frontend y una API REST en Java 21 con Spring Boot y PostgreSQL.
 
@@ -36,15 +36,15 @@ Los nombres y pedidos de las capturas son inventados.
 - Sugiere el precio según tamaño, sabor, relleno y extras, a partir de la lista de precios de cada pastelería.
 - Da un link para que los clientes manden su pedido, con un catálogo de fotos para pedir "uno así". Lo que mandan llega a Solicitudes, y al aceptarlo se abre el formulario de pedido ya lleno.
 - Guarda fotos de referencia y del pastel terminado en cada pedido.
-- Tiene roles: la dueña cambia precios, marca y equipo; el resto del equipo captura y consulta.
+- Tiene roles: el admin cambia precios, marca y equipo; el resto del equipo captura y consulta.
 - Cada pastelería pone su nombre, logo y color, y la app revisa que el color se lea bien con texto blanco.
-- Tiene un servidor MCP: la dueña conecta Claude con una llave y le pregunta qué entrega el sábado o quién le debe, o le pega un chat de WhatsApp para que cotice y cree el pedido. El modelo lo pone su asistente, así que a la pastelería no le cuesta nada.- Se instala como app en el celular y sigue abriendo sin internet.
+- Tiene un servidor MCP: el admin conecta Claude con una llave y le pregunta qué entrega el sábado o quién le debe, o le pega un chat de WhatsApp para que cotice y cree el pedido. El modelo lo pone su asistente, así que a la pastelería no le cuesta nada.- Se instala como app en el celular y sigue abriendo sin internet.
 
 ## Arquitectura
 
 ```mermaid
 flowchart LR
-    equipo["Dueña y equipo<br/>(celular)"] --> app
+    equipo["Admin y equipo<br/>(celular)"] --> app
     cliente["Clientes<br/>(link público)"] --> app
     ia["Claude u otro<br/>asistente de IA"] -->|"MCP + llave"| api
     app["App React PWA<br/>Cloudflare Pages"] -->|"REST + JWT"| api["API Spring Boot<br/>Render, en Docker"]
@@ -69,7 +69,7 @@ Cada decisión está explicada en [`docs/decisiones.md`](docs/decisiones.md), co
 - **Pruebas contra servicios reales.** Las pruebas de integración levantan PostgreSQL y un almacenamiento S3 en Docker con Testcontainers, en lugar de una base en memoria. GitHub Actions corre las pruebas de los dos lados en cada push (decisión 22).
 - **El dinero es `BigDecimal`**, y el precio sugerido se calcula en el servidor con las mismas reglas que en la app (decisiones 10 y 17).
 - **Límite de peticiones en el link público**, para que nadie llene la bandeja de una pastelería con solicitudes falsas (decisión 17).
-- **Servidor MCP con Spring AI.** Seis herramientas que llaman a los mismos servicios que los controladores, así que valen las mismas validaciones y el mismo filtro por pastelería. La dueña entra con una llave que la API guarda como hash SHA-256, en una cadena de Spring Security aparte para `/mcp`. Una prueba conecta un cliente MCP real y revisa que cada llave vea solo su pastelería (decisión 26).
+- **Servidor MCP con Spring AI.** Seis herramientas que llaman a los mismos servicios que los controladores, así que valen las mismas validaciones y el mismo filtro por pastelería. El admin entra con una llave que la API guarda como hash SHA-256, en una cadena de Spring Security aparte para `/mcp`. Una prueba conecta un cliente MCP real y revisa que cada llave vea solo su pastelería (decisión 26).
 
 ## Correrla en tu computadora
 
@@ -83,7 +83,7 @@ npm install
 npm run dev
 ```
 
-Abre http://localhost:5173 y entra con `ana@ejemplo.com` (la dueña) o `luis@ejemplo.com` (del equipo). No se manda ningún correo: la app muestra el código en pantalla. El formulario para clientes está en http://localhost:5173/#/p/mi-pasteleria.
+Abre http://localhost:5173 y entra con `ana@ejemplo.com` (el admin) o `luis@ejemplo.com` (del equipo). No se manda ningún correo: la app muestra el código en pantalla. El formulario para clientes está en http://localhost:5173/#/p/mi-pasteleria.
 
 Los datos se guardan en el navegador. Para empezar de cero, borra el `localStorage` y la base `pedidos-fotos` de IndexedDB desde las herramientas del navegador.
 

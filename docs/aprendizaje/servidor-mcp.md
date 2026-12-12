@@ -2,9 +2,9 @@
 
 ## Qué problema resuelve
 
-La dueña de una pastelería ya usa Claude, o algún otro asistente, para otras cosas. Con el servidor MCP le puede preguntar "¿qué entrego el sábado?" o pegarle un chat de WhatsApp y pedirle "crea este pedido". El asistente llama a la API de la pastelería y contesta con sus datos reales.
+El admin de una pastelería ya usa Claude, o algún otro asistente, para otras cosas. Con el servidor MCP le puede preguntar "¿qué entrego el sábado?" o pegarle un chat de WhatsApp y pedirle "crea este pedido". El asistente llama a la API de la pastelería y contesta con sus datos reales.
 
-La pastelería no paga nada extra. El modelo de lenguaje lo pone el cliente que se conecta, con la cuenta de la dueña. La API solo responde a las llamadas de herramientas, como responde a la app.
+La pastelería no paga nada extra. El modelo de lenguaje lo pone el cliente que se conecta, con la cuenta del admin. La API solo responde a las llamadas de herramientas, como responde a la app.
 
 ## Qué es MCP
 
@@ -14,9 +14,9 @@ Una conversación típica entre Claude y nuestra API:
 
 1. `initialize`: el cliente se presenta y el servidor responde su nombre, versión e instrucciones.
 2. `tools/list`: el servidor regresa las herramientas, cada una con su nombre, descripción y el esquema JSON de sus parámetros.
-3. La dueña escribe "¿quién me debe dinero?". El modelo lee las descripciones y decide llamar `pending_payments`.
+3. El admin escribe "¿quién me debe dinero?". El modelo lee las descripciones y decide llamar `pending_payments`.
 4. `tools/call` con `{"name": "pending_payments", "arguments": {}}`. El servidor corre la herramienta y regresa el resultado como texto.
-5. El modelo lee el resultado y le contesta a la dueña con sus palabras.
+5. El modelo lee el resultado y le contesta al admin con sus palabras.
 
 El modelo nunca toca la base. Solo puede hacer lo que permiten las seis herramientas.
 
@@ -83,7 +83,7 @@ validator.validate(request).stream()
 
 `Validator` es un bean que Spring Boot ya trae con el starter de validación; se inyecta por constructor como cualquier otro.
 
-Si una herramienta lanza una excepción, Spring AI regresa un resultado con `isError: true` y el mensaje. El modelo lo lee y puede corregirse solo: si la fecha ya pasó, le pregunta a la dueña la fecha correcta y vuelve a llamar.
+Si una herramienta lanza una excepción, Spring AI regresa un resultado con `isError: true` y el mensaje. El modelo lo lee y puede corregirse solo: si la fecha ya pasó, le pregunta al admin la fecha correcta y vuelve a llamar.
 
 ### Lo que regresan las herramientas
 
@@ -99,7 +99,7 @@ La app recibe `OrderResponse`, con los pagos en una lista y la fecha en UTC, y h
 }
 ```
 
-La zona horaria viene de la pastelería (`ShopService.timeZone()`). Con ella, "el sábado a las 4" que dice la dueña se vuelve una hora exacta en `create_order`:
+La zona horaria viene de la pastelería (`ShopService.timeZone()`). Con ella, "el sábado a las 4" que dice el admin se vuelve una hora exacta en `create_order`:
 
 ```java
 date(deliveryDate, "deliveryDate").atTime(time(deliveryTime)).atZone(zone).toInstant()
@@ -109,7 +109,7 @@ date(deliveryDate, "deliveryDate").atTime(time(deliveryTime)).atZone(zone).toIns
 
 ### Por qué no el JWT
 
-El JWT de la app vence a los 30 días. La dueña tendría que pegar uno nuevo en Claude cada mes, y no habría forma de cortarle el acceso al asistente sin cerrar su sesión en la app. Una llave aparte dura hasta que ella la borra, y se borra sin tocar nada más.
+El JWT de la app vence a los 30 días. El admin tendría que pegar uno nuevo en Claude cada mes, y no habría forma de cortarle el acceso al asistente sin cerrar su sesión en la app. Una llave aparte dura hasta que ella la borra, y se borra sin tocar nada más.
 
 ### Cómo se crea
 

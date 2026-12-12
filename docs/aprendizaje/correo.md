@@ -97,7 +97,7 @@ helper.setText(email.text(), email.html());
 
 El `true` dice que el mensaje lleva varias partes. `UTF-8` hace que los acentos y la ñ lleguen bien.
 
-El nombre de la pastelería lo escribe la dueña, así que antes de meterlo al HTML pasa por `HtmlUtils.htmlEscape(shopName, "UTF-8")`. Si alguien se llamara `Pan <b>Dulce</b>`, el correo mostraría esas letras tal cual y no las volvería negritas. Con el segundo argumento, `"UTF-8"`, solo se escapan los caracteres peligrosos (`<`, `>`, `&`, comillas). Sin él, Spring también convierte la `í` en `&iacute;`; el correo se ve igual, pero la prueba que busca "Pastelería" fallaba.
+El nombre de la pastelería lo escribe el admin, así que antes de meterlo al HTML pasa por `HtmlUtils.htmlEscape(shopName, "UTF-8")`. Si alguien se llamara `Pan <b>Dulce</b>`, el correo mostraría esas letras tal cual y no las volvería negritas. Con el segundo argumento, `"UTF-8"`, solo se escapan los caracteres peligrosos (`<`, `>`, `&`, comillas). Sin él, Spring también convierte la `í` en `&iacute;`; el correo se ve igual, pero la prueba que busca "Pastelería" fallaba.
 
 ## Cuando el correo no sale
 

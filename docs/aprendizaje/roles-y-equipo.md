@@ -1,6 +1,6 @@
 # Roles y equipo: quién puede hacer qué
 
-Esta guía explica cómo la API sabe si quien hace una petición es la dueña o alguien del equipo, y cómo la dueña maneja a su equipo. Del lado de la API, los archivos están en `backend/src/main/java/com/pedidosautomaticos/api/`, sobre todo en `security/UserAuthenticationConverter.java`, `service/TeamService.java` y `model/User.java`; la migración es `V7__add_user_roles.sql`. Del lado de la app, en `frontend/src/`: `services/teamService.ts`, `screens/TeamScreen.tsx` y `services/authService.ts`.
+Esta guía explica cómo la API sabe si quien hace una petición es el admin o alguien del equipo, y cómo el admin maneja a su equipo. Del lado de la API, los archivos están en `backend/src/main/java/com/pedidosautomaticos/api/`, sobre todo en `security/UserAuthenticationConverter.java`, `service/TeamService.java` y `model/User.java`; la migración es `V7__add_user_roles.sql`. Del lado de la app, en `frontend/src/`: `services/teamService.ts`, `screens/TeamScreen.tsx` y `services/authService.ts`.
 
 ## Qué problema resuelve
 
@@ -9,7 +9,7 @@ Hasta la Fase 13, cualquiera con sesión podía hacer todo: Luis, que atiende el
 - ¿Dónde se guarda el rol? En una columna de `users`.
 - ¿Cómo lo sabe la API en cada petición? Lo lee de la base con un convertidor del JWT.
 - ¿Cómo se protege un endpoint? Con `@PreAuthorize`.
-- ¿Cómo se agrega y se quita gente sin romper el historial ni dejar la pastelería sin dueña? Con una baja suave y un bloqueo de la fila de la pastelería.
+- ¿Cómo se agrega y se quita gente sin romper el historial ni dejar la pastelería sin admin? Con una baja suave y un bloqueo de la fila de la pastelería.
 
 ## El recorrido completo
 
@@ -18,7 +18,7 @@ Hasta la Fase 13, cualquiera con sesión podía hacer todo: Luis, que atiende el
 3. El filtro de Spring Security revisa la firma y la fecha del JWT.
 4. `UserAuthenticationConverter` busca a Luis en la base y le da la autoridad `ROLE_STAFF`.
 5. Antes de entrar a `PriceListController.update`, Spring revisa `@PreAuthorize("hasRole('OWNER')")`. Luis no la cumple y Spring lanza `AccessDeniedException`.
-6. `GlobalExceptionHandler` la convierte en un 403 con el mensaje "Solo la dueña de la pastelería puede hacer esto."
+6. `GlobalExceptionHandler` la convierte en un 403 con el mensaje "Solo el admin de la pastelería puede hacer esto."
 7. La app recibe el 403, lo convierte en un `ServiceError` con código `forbidden` y muestra el mensaje.
 
 ## La migración: una columna con valores para las filas que ya existen
@@ -38,10 +38,10 @@ ALTER TABLE users ALTER COLUMN role DROP DEFAULT;
 Son tres pasos:
 
 1. Agrega `role` con `DEFAULT 'STAFF'` para que las filas que ya existen tengan un valor. Sin él, `NOT NULL` haría fallar la migración, igual que en la Fase 13.
-2. Nombra dueña a la persona más antigua de cada pastelería. `DISTINCT ON (shop_id)` es de PostgreSQL: de cada grupo con el mismo `shop_id` se queda con la primera fila según el `ORDER BY`. El `id` del final desempata si dos personas se crearon en el mismo instante.
+2. Nombra admin a la persona más antigua de cada pastelería. `DISTINCT ON (shop_id)` es de PostgreSQL: de cada grupo con el mismo `shop_id` se queda con la primera fila según el `ORDER BY`. El `id` del final desempata si dos personas se crearon en el mismo instante.
 3. Quita el `DEFAULT`. A partir de aquí, el código de Java siempre dice qué rol tiene cada persona nueva. Si algún día se le olvida, la base lo rechaza en lugar de hacerla `STAFF` en silencio.
 
-Ese desempate sí pasó con los datos de desarrollo: Ana y Luis se crearon en el mismo instante, el `id` (que es al azar) favoreció a Luis y la migración lo hizo dueño. En una pastelería real no pasa, porque la dueña crea la cuenta antes de que exista nadie más. En desarrollo se corrigió desde la misma app: Luis nombró dueña a Ana y luego Ana le quitó el rol a Luis.
+Ese desempate sí pasó con los datos de desarrollo: Ana y Luis se crearon en el mismo instante, el `id` (que es al azar) favoreció a Luis y la migración lo hizo admin. En una pastelería real no pasa, porque el admin crea la cuenta antes de que exista nadie más. En desarrollo se corrigió desde la misma app: Luis nombró admin a Ana y luego Ana le quitó el rol a Luis.
 
 ## El enum en la entidad
 
@@ -88,7 +88,7 @@ Se conecta en `SecurityConfig`:
 
 ### Por qué no guardar el rol en el token
 
-Sería más rápido: el rol viajaría firmado en el JWT y no haría falta ir a la base. El problema es que el token dura 30 días y no se puede cambiar una vez firmado. Si Ana le quita el rol de dueña a alguien, esa persona seguiría siendo dueña hasta que su token venza. Leyendo el rol en cada petición, el cambio cuenta de inmediato. La consulta es por llave primaria y tarda menos de un milisegundo.
+Sería más rápido: el rol viajaría firmado en el JWT y no haría falta ir a la base. El problema es que el token dura 30 días y no se puede cambiar una vez firmado. Si Ana le quita el rol de admin a alguien, esa persona seguiría siendo admin hasta que su token venza. Leyendo el rol en cada petición, el cambio cuenta de inmediato. La consulta es por llave primaria y tarda menos de un milisegundo.
 
 ## `@PreAuthorize`: la regla junto al endpoint
 
@@ -117,10 +117,10 @@ Spring no cambia la clase `PriceListController`. Al arrancar, crea un objeto que
 
 | Método y ruta | Quién | Qué hace |
 |---|---|---|
-| `GET /api/team` | Todos | El equipo. Los contactos solo le llegan a la dueña |
-| `POST /api/team` | Dueña | Agrega a alguien con nombre, correo o teléfono y rol |
-| `PUT /api/team/{id}/role` | Dueña | Cambia su rol |
-| `DELETE /api/team/{id}` | Dueña | Lo quita del equipo |
+| `GET /api/team` | Todos | El equipo. Los contactos solo le llegan al admin |
+| `POST /api/team` | Admin | Agrega a alguien con nombre, correo o teléfono y rol |
+| `PUT /api/team/{id}/role` | Admin | Cambia su rol |
+| `DELETE /api/team/{id}` | Admin | Lo quita del equipo |
 
 ### La baja suave
 
@@ -129,7 +129,7 @@ public void remove(UUID id) {
     CurrentUser me = currentUser.get();
     lockShop(me);
     if (id.equals(me.userId())) {
-        throw new ConflictException("No puedes quitarte del equipo. Pídele a otra dueña que lo haga.");
+        throw new ConflictException("No puedes quitarte del equipo. Pídele a otro admin que lo haga.");
     }
     User user = load(id, me);
     if (user.isOwner()) {
@@ -143,9 +143,9 @@ public void remove(UUID id) {
 
 No hay `save` al final. `user` es una entidad administrada: se cargó dentro de la transacción del servicio, y Hibernate compara su estado al hacer commit y manda el `UPDATE` solo. Se llama *dirty checking*.
 
-Si la dueña vuelve a agregar ese mismo contacto, `TeamService.add` encuentra la cuenta con `removed_at` y la reactiva con `rejoin`. La persona regresa con su mismo id, así que sus pedidos viejos siguen siendo suyos.
+Si el admin vuelve a agregar ese mismo contacto, `TeamService.add` encuentra la cuenta con `removed_at` y la reactiva con `rejoin`. La persona regresa con su mismo id, así que sus pedidos viejos siguen siendo suyos.
 
-### Nunca sin dueña: el bloqueo de la pastelería
+### Nunca sin admin: el bloqueo de la pastelería
 
 ```java
 private void requireAnotherOwner(CurrentUser me) {
@@ -155,7 +155,7 @@ private void requireAnotherOwner(CurrentUser me) {
 }
 ```
 
-Contar y después cambiar tiene un hueco. Si Ana y Marta son dueñas y al mismo tiempo cada una le quita el rol a la otra, las dos cuentan 2 dueñas, las dos pasan la revisión y la pastelería se queda sin ninguna. Por eso `lockShop` corre antes de contar:
+Contar y después cambiar tiene un hueco. Si Ana y Marta son admins y al mismo tiempo cada una le quita el rol a la otra, las dos cuentan 2 admins, las dos pasan la revisión y la pastelería se queda sin ninguna. Por eso `lockShop` corre antes de contar:
 
 ```java
 @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -165,20 +165,20 @@ Optional<Shop> findByIdForUpdate(@Param("id") UUID id);
 
 `PESSIMISTIC_WRITE` hace que Hibernate mande `SELECT ... FOR UPDATE`. PostgreSQL bloquea esa fila hasta que la transacción termine, así que la segunda operación espera en esa línea. Cuando entra, la primera ya hizo commit y el conteo ya dice 1. Se bloquea la pastelería y no las personas porque la regla es sobre todo el equipo: bloquear solo a la persona que cambia no detendría a la otra operación, que cambia a otra persona.
 
-Los pedidos usan desde la Fase 8 un bloqueo optimista (`@Version`), que no espera: deja pasar a los dos y rechaza al segundo con 409. Aquí conviene el pesimista porque los cambios al equipo son raros y cortos; esperar unos milisegundos es mejor que pedirle a la dueña que lo intente otra vez.
+Los pedidos usan desde la Fase 8 un bloqueo optimista (`@Version`), que no espera: deja pasar a los dos y rechaza al segundo con 409. Aquí conviene el pesimista porque los cambios al equipo son raros y cortos; esperar unos milisegundos es mejor que pedirle al admin que lo intente otra vez.
 
-### Los contactos solo para la dueña
+### Los contactos solo para el admin
 
-`TeamMemberResponse` tiene `contact`, y `TeamService` lo llena solo si quien pregunta es dueña. Todo el equipo necesita ver quién trabaja ahí, pero no el correo o el teléfono de cada quien. La regla vive en la API: esconderlos solo en la pantalla dejaría los datos en la respuesta, visibles para cualquiera que abra las herramientas del navegador.
+`TeamMemberResponse` tiene `contact`, y `TeamService` lo llena solo si quien pregunta es admin. Todo el equipo necesita ver quién trabaja ahí, pero no el correo o el teléfono de cada quien. La regla vive en la API: esconderlos solo en la pantalla dejaría los datos en la respuesta, visibles para cualquiera que abra las herramientas del navegador.
 
 ## En la app
 
 La sesión ahora trae `role` (`SessionUser`). Con eso:
 
-- `SettingsScreen` no muestra Personalizar al equipo, y la lista de precios dice "Solo la dueña la cambia".
+- `SettingsScreen` no muestra Personalizar al equipo, y la lista de precios dice "Solo el admin la cambia".
 - `PricesScreen` envuelve el formulario en un `<fieldset disabled>`, que apaga todos los campos de una vez, y esconde el botón de guardar.
-- `TeamScreen` muestra los botones de cambiar el rol y quitar, y el formulario para agregar, solo a la dueña.
-- Si la dueña cambia su propio rol, `refreshUser` vuelve a pedir `GET /api/auth/me` y la app se actualiza sin cerrar sesión.
+- `TeamScreen` muestra los botones de cambiar el rol y quitar, y el formulario para agregar, solo al admin.
+- Si el admin cambia su propio rol, `refreshUser` vuelve a pedir `GET /api/auth/me` y la app se actualiza sin cerrar sesión.
 
 Esconder botones hace que la app sea más clara. Los datos los protege la API. El modo muestra repite las mismas reglas con `requireOwner()`, que lee el rol de las cuentas guardadas en `localStorage`, para poder probar todo sin servidor.
 

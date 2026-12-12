@@ -2,7 +2,7 @@
 
 ## Qué problema resuelve
 
-Cuando alguien crea su cuenta, la API le crea una pastelería con el color por defecto, sin logo y con precios de ejemplo. Si la dueña entra directo a "Pedidos de hoy", es fácil que nunca cambie los precios, y entonces el precio sugerido de cada pedido sale mal.
+Cuando alguien crea su cuenta, la API le crea una pastelería con el color por defecto, sin logo y con precios de ejemplo. Si el admin entra directo a "Pedidos de hoy", es fácil que nunca cambie los precios, y entonces el precio sugerido de cada pedido sale mal.
 
 La configuración inicial la lleva por los pasos importantes la primera vez que entra. Para eso la app necesita saber una cosa: ¿esta pastelería ya pasó por ahí?
 
@@ -19,7 +19,7 @@ UPDATE shops SET setup_completed_at = now();
 
 La columna acepta `NULL`. Una pastelería nueva no la llena, así que queda en `NULL`, que significa "falta configurar". El `UPDATE` corre una sola vez, cuando Flyway aplica V10, y marca como configuradas las pastelerías que ya existían. Las que se creen después ya no pasan por ese `UPDATE`.
 
-¿Por qué una fecha y no un `boolean`? Con `NULL` o una fecha se sabe lo mismo que con `false` o `true`, y además cuándo pasó. Si un día quieres saber cuánto tardan las dueñas en terminar, ya está el dato.
+¿Por qué una fecha y no un `boolean`? Con `NULL` o una fecha se sabe lo mismo que con `false` o `true`, y además cuándo pasó. Si un día quieres saber cuánto tardan los admins en terminar, ya está el dato.
 
 ### La entidad
 
@@ -111,7 +111,7 @@ Es la misma idea que pasar un *callback* en Java: el formulario sabe guardar, y 
 
 ### Los pasos
 
-`SetupScreen` guarda en qué paso va con un `useState<Step>`. No usa rutas del `#`, porque no tiene sentido entrar directo al paso 3 con un link, y el botón de regresar del navegador sacaría a la dueña de la configuración.
+`SetupScreen` guarda en qué paso va con un `useState<Step>`. No usa rutas del `#`, porque no tiene sentido entrar directo al paso 3 con un link, y el botón de regresar del navegador sacaría al admin de la configuración.
 
 "Lo hago después" y "Ir a mis pedidos" llaman a `completeSetup()`. Si falla, se queda en la pantalla con el error para reintentar; si sale bien, avisa a `BrandProvider` con `finishSetup()` y navega a "Pedidos de hoy".
 
@@ -121,6 +121,6 @@ Es la misma idea que pasar un *callback* en Java: el formulario sabe guardar, y 
 - **Métodos con reglas en la entidad** en lugar de *setters* públicos.
 - **`Clock` inyectado** para que la hora se pueda controlar en pruebas.
 - **Dirty checking** de Hibernate dentro de `@Transactional`, y por qué `readOnly` lo apaga.
-- **`@PreAuthorize`** para que solo la dueña llame el endpoint.
+- **`@PreAuthorize`** para que solo el admin llame el endpoint.
 - **Idempotencia**: repetir una petición no cambia el resultado.
 - **Componentes con callbacks** en React para reusar un formulario en dos pantallas.

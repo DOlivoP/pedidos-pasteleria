@@ -280,7 +280,7 @@ Una pestaña "Precios" en la barra de abajo. La lista se cambia pocas veces y no
 
 Si alguien manipula la app y manda un precio total más bajo, ¿el backend debe rechazarlo?
 
-No, porque el precio acordado puede ser distinto del sugerido. Lo que sí hace el backend es recalcular el sugerido con su propia copia de la lista de precios, guardarlo junto al pedido y, cuando haya roles, dejar que solo la dueña guarde un precio por debajo del sugerido o ver un reporte de pedidos con descuento. El sugerido que vale es el que calcula el servidor, no el que mandó la app.
+No, porque el precio acordado puede ser distinto del sugerido. Lo que sí hace el backend es recalcular el sugerido con su propia copia de la lista de precios, guardarlo junto al pedido y, cuando haya roles, dejar que solo el admin guarde un precio por debajo del sugerido o ver un reporte de pedidos con descuento. El sugerido que vale es el que calcula el servidor, no el que mandó la app.
 
 ## 11. Link público y bandeja de solicitudes
 
@@ -672,9 +672,9 @@ Un endpoint propio para el logo. Duplicaría la validación y el almacenamiento 
 
 Solo los ocho colores, sin selector libre. Es más simple y no necesita la cuenta de contraste, pero deja fuera a la pastelería cuyo color de marca no está en la lista.
 
-Aceptar cualquier color y oscurecerlo hasta que pase. Le cambia el color a la dueña sin preguntarle, y el que ve en la app ya no es el que escogió.
+Aceptar cualquier color y oscurecerlo hasta que pase. Le cambia el color al admin sin preguntarle, y el que ve en la app ya no es el que escogió.
 
-Dejar el slug fijo. Evita links rotos, pero obliga a pedir soporte para algo que la dueña puede decidir sola.
+Dejar el slug fijo. Evita links rotos, pero obliga a pedir soporte para algo que el admin puede decidir solo.
 
 ### Pregunta de entrevista
 
@@ -682,30 +682,30 @@ Dejar el slug fijo. Evita links rotos, pero obliga a pedir soporte para algo que
 
 Porque la app no es el único cliente de la API. Cualquiera con un token puede mandar el `PUT` con curl, y una versión vieja de la app que alguien tenga abierta en su celular no conoce la regla. El servidor es el único lugar por el que pasan todas las escrituras. La validación de la app sirve para que la persona vea el problema antes de presionar Guardar; la del servidor es la que garantiza la regla. Es el mismo motivo por el que el precio de una solicitud se recalcula en la API.
 
-## 20. Roles de dueña y equipo, leídos de la base en cada petición
+## 20. Roles de admin y equipo, leídos de la base en cada petición
 
 10 de diciembre de 2026, Fase 14.
 
 ### Decisión
 
-Cada persona de una pastelería tiene un rol: `OWNER` (la dueña) o `STAFF` (el resto del equipo). Cuatro decisiones:
+Cada persona de una pastelería tiene un rol: `OWNER` (el admin) o `STAFF` (el resto del equipo). Cuatro decisiones:
 
-1. **Una columna `role` en `users`.** La migración V7 la agrega con un `CHECK` que solo acepta esos dos valores, y en Java es el enum `Role`, guardado como texto con `@Enumerated(EnumType.STRING)`. La misma migración nombra dueña a la persona más antigua de cada pastelería, porque quien crea la cuenta llega primero.
+1. **Una columna `role` en `users`.** La migración V7 la agrega con un `CHECK` que solo acepta esos dos valores, y en Java es el enum `Role`, guardado como texto con `@Enumerated(EnumType.STRING)`. La misma migración nombra admin a la persona más antigua de cada pastelería, porque quien crea la cuenta llega primero.
 2. **El rol se lee de la base, no del token.** `UserAuthenticationConverter` corre en cada petición con token: busca al usuario por el `sub` del JWT y le da la autoridad `ROLE_OWNER` o `ROLE_STAFF`. Si la persona ya no está en el equipo, responde 401.
-3. **Solo la dueña cambia precios, marca y equipo.** Esos endpoints llevan `@PreAuthorize("hasRole('OWNER')")` y responden 403 al resto. Pedidos, pagos, solicitudes, fotos y catálogo siguen abiertos a todo el equipo.
-4. **La dueña agrega a alguien con nombre y correo o teléfono.** Esa persona entra con el código de siempre. Si el contacto ya tiene cuenta, 409. Quitar a alguien es una baja suave (`removed_at`), y la pastelería nunca se queda sin dueña: quitarle el rol o dar de baja a la última responde 409.
+3. **Solo el admin cambia precios, marca y equipo.** Esos endpoints llevan `@PreAuthorize("hasRole('OWNER')")` y responden 403 al resto. Pedidos, pagos, solicitudes, fotos y catálogo siguen abiertos a todo el equipo.
+4. **El admin agrega a alguien con nombre y correo o teléfono.** Esa persona entra con el código de siempre. Si el contacto ya tiene cuenta, 409. Quitar a alguien es una baja suave (`removed_at`), y la pastelería nunca se queda sin admin: quitarle el rol o dar de baja a la última responde 409.
 
-La app esconde lo que no le toca a cada quien: el equipo ve la lista de precios en solo lectura y no ve Personalizar. La pantalla Equipo la ven todos, pero los contactos solo le llegan a la dueña. Los pedidos y los pagos ya decían quién los registró, y lo siguen diciendo aunque esa persona ya no esté.
+La app esconde lo que no le toca a cada quien: el equipo ve la lista de precios en solo lectura y no ve Personalizar. La pantalla Equipo la ven todos, pero los contactos solo le llegan al admin. Los pedidos y los pagos ya decían quién los registró, y lo siguen diciendo aunque esa persona ya no esté.
 
 ### Por qué
 
-El JWT dura 30 días. Si el rol viajara dentro del token, una dueña que le quita el rol a alguien tendría que esperar hasta un mes para que el cambio contara, y alguien dado de baja seguiría entrando con su token viejo. Leerlo de la base cuesta una consulta por petición, por llave primaria, que PostgreSQL resuelve en menos de un milisegundo. A cambio, un cambio de rol o una baja cuentan desde la siguiente petición. La prueba `elRolNuevoCuentaDesdeLaSiguientePeticion` lo comprueba con el mismo token antes y después del cambio.
+El JWT dura 30 días. Si el rol viajara dentro del token, un admin que le quita el rol a alguien tendría que esperar hasta un mes para que el cambio contara, y alguien dado de baja seguiría entrando con su token viejo. Leerlo de la base cuesta una consulta por petición, por llave primaria, que PostgreSQL resuelve en menos de un milisegundo. A cambio, un cambio de rol o una baja cuentan desde la siguiente petición. La prueba `elRolNuevoCuentaDesdeLaSiguientePeticion` lo comprueba con el mismo token antes y después del cambio.
 
 `@PreAuthorize` deja la regla escrita junto al endpoint que protege. La otra forma, una lista de rutas en `SecurityConfig`, separa la regla del código y es fácil olvidar agregar una ruta nueva. La regla corre antes de entrar al método, así que con un 403 el código del servicio nunca se ejecuta.
 
-La baja es suave porque los pedidos (`created_by`) y los pagos (`received_by`) apuntan a la persona con una llave foránea. Borrar la fila obligaría a borrar o reasignar esos registros, y el historial perdería quién cobró cada anticipo. Con `removed_at`, la persona desaparece del equipo y de la entrada, y su nombre se queda en lo que hizo. Si la dueña la vuelve a agregar, regresa con su misma cuenta.
+La baja es suave porque los pedidos (`created_by`) y los pagos (`received_by`) apuntan a la persona con una llave foránea. Borrar la fila obligaría a borrar o reasignar esos registros, y el historial perdería quién cobró cada anticipo. Con `removed_at`, la persona desaparece del equipo y de la entrada, y su nombre se queda en lo que hizo. Si el admin la vuelve a agregar, regresa con su misma cuenta.
 
-Para que nunca falte una dueña, contar las dueñas y luego cambiar el rol no basta: dos dueñas podrían quitarse el rol una a la otra al mismo tiempo, cada una vería que queda otra, y la pastelería se quedaría sin ninguna. Por eso cada cambio al equipo bloquea primero la fila de la pastelería con `SELECT ... FOR UPDATE` (`@Lock(PESSIMISTIC_WRITE)`). La segunda operación espera a que termine la primera y cuenta con el dato ya actualizado.
+Para que nunca falte un admin, contar los admins y luego cambiar el rol no basta: dos admins podrían quitarse el rol uno al otro al mismo tiempo, cada uno vería que queda otro, y la pastelería se quedaría sin ninguno. Por eso cada cambio al equipo bloquea primero la fila de la pastelería con `SELECT ... FOR UPDATE` (`@Lock(PESSIMISTIC_WRITE)`). La segunda operación espera a que termine la primera y cuenta con el dato ya actualizado.
 
 ### Otras opciones
 
@@ -715,13 +715,13 @@ Una tabla de permisos (`permissions`, `role_permissions`). Sirve cuando cada pas
 
 Borrar a la persona de verdad. Es más simple, pero rompe el historial de pedidos y pagos o obliga a dejar `created_by` en `NULL`.
 
-Invitaciones con un link que la persona acepta. Es lo que hacen las apps grandes, pero necesita mandar correos o mensajes, y el proyecto todavía no manda ninguno. Con el código de siempre, la dueña solo le avisa a la persona que ya puede entrar.
+Invitaciones con un link que la persona acepta. Es lo que hacen las apps grandes, pero necesita mandar correos o mensajes, y el proyecto todavía no manda ninguno. Con el código de siempre, el admin solo le avisa a la persona que ya puede entrar.
 
 ### Pregunta de entrevista
 
 ¿Qué diferencia hay entre 401 y 403, y en qué caso de este proyecto sale cada uno?
 
-401 (Unauthorized) quiere decir que el servidor no sabe quién eres: no mandaste token, venció o la firma no es válida. Aquí también sale cuando el token está bien pero la persona ya no está en el equipo, porque para la API esa sesión ya no existe y la app debe mandarla a la pantalla de entrada. 403 (Forbidden) quiere decir que el servidor sí sabe quién eres, pero no te deja hacer eso: Luis, con su sesión válida, intenta cambiar la lista de precios. La app los trata distinto: con 401 cierra la sesión; con 403 muestra "Solo la dueña de la pastelería puede hacer esto" y deja a la persona donde estaba.
+401 (Unauthorized) quiere decir que el servidor no sabe quién eres: no mandaste token, venció o la firma no es válida. Aquí también sale cuando el token está bien pero la persona ya no está en el equipo, porque para la API esa sesión ya no existe y la app debe mandarla a la pantalla de entrada. 403 (Forbidden) quiere decir que el servidor sí sabe quién eres, pero no te deja hacer eso: Luis, con su sesión válida, intenta cambiar la lista de precios. La app los trata distinto: con 401 cierra la sesión; con 403 muestra "Solo el admin de la pastelería puede hacer esto" y deja a la persona donde estaba.
 
 ## 21. El código para entrar se manda por correo con SMTP, y el teléfono deja de servir para entrar
 
@@ -896,13 +896,13 @@ Subir la foto antes de crear el pedido, como hace el formulario público. Ahí s
 
 Con una migración nueva, versionada, que corre sola al arrancar la API. Antes de escribirla, reviso qué datos toca: aquí, que solicitudes y modelos guardan productos en JSON, y que una solicitud aceptada necesita su pedido. El orden importa: primero se borran los datos que dependen de otros y al final las columnas. La pruebo con datos de cada caso en un PostgreSQL de verdad con Testcontainers, no en H2, porque usa funciones de JSON de PostgreSQL. Y la API y la app se publican juntas, porque la forma del JSON cambió: una app vieja mandaría `decoration` y una API vieja lo pediría.
 
-## 25. Configuración inicial para la dueña de una pastelería nueva
+## 25. Configuración inicial para el admin de una pastelería nueva
 
 11 de diciembre de 2026, Fase 19.
 
 ### Decisión
 
-La primera vez que la dueña entra a una pastelería recién creada, la app le muestra unos pasos antes de "Pedidos de hoy":
+La primera vez que el admin entra a una pastelería recién creada, la app le muestra unos pasos antes de "Pedidos de hoy":
 
 1. Bienvenida, con "Empezar" y "Lo hago después".
 2. Tu pastelería: nombre, logo, color y link.
@@ -912,13 +912,13 @@ La primera vez que la dueña entra a una pastelería recién creada, la app le m
 
 Cada paso guarda por su cuenta y se puede saltar. Las personas del equipo no ven estos pasos.
 
-Que la pastelería ya está configurada se guarda en la base. La migración `V10__add_shop_setup_completed.sql` agrega `shops.setup_completed_at`, una fecha que se queda vacía mientras falte la configuración, y la llena para las pastelerías que ya existían. `GET /api/shop` regresa `setupCompleted`, y `POST /api/shop/setup-complete` lo marca. Ese endpoint solo lo puede llamar la dueña, y llamarlo dos veces no cambia la fecha.
+Que la pastelería ya está configurada se guarda en la base. La migración `V10__add_shop_setup_completed.sql` agrega `shops.setup_completed_at`, una fecha que se queda vacía mientras falte la configuración, y la llena para las pastelerías que ya existían. `GET /api/shop` regresa `setupCompleted`, y `POST /api/shop/setup-complete` lo marca. Ese endpoint solo lo puede llamar el admin, y llamarlo dos veces no cambia la fecha.
 
 Los formularios de marca y de precios, y la tarjeta del link, salieron de sus pantallas a componentes (`BrandForm`, `PricesForm`, `ShareLink`). Ajustes y la configuración inicial usan los mismos.
 
 ### Por qué
 
-Una pastelería recién creada tiene el color por defecto, sin logo, y precios de ejemplo que no son los suyos. Si la dueña no los cambia, el precio sugerido de cada pedido sale mal y el link para clientes se ve genérico. Llevarla por esos pasos al entrar es lo que hacen casi todas las apps de este tipo.
+Una pastelería recién creada tiene el color por defecto, sin logo, y precios de ejemplo que no son los suyos. Si el admin no los cambia, el precio sugerido de cada pedido sale mal y el link para clientes se ve genérico. Llevarla por esos pasos al entrar es lo que hacen casi todas las apps de este tipo.
 
 Guardarlo en la base y no en el navegador hace que la configuración se vea una sola vez por pastelería. Con `localStorage` volvería a salir en cada celular nuevo y al borrar los datos del navegador.
 
@@ -965,13 +965,13 @@ Solo `create_order` escribe, y lo declara en sus anotaciones (`readOnlyHint = fa
 
 Se usa el starter de Spring AI (`spring-ai-starter-mcp-server-webmvc`, versión 2.1.0) con el protocolo `STATELESS`. Las herramientas son métodos con `@McpTool` en `mcp/BakeryTools`, que llaman a los mismos servicios que los controladores.
 
-Para entrar se usa una llave de conexión. La dueña la crea en Ajustes, "Conectar con IA", y la pega en su cliente de IA, que la manda como `Authorization: Bearer pa_...`. La API guarda el SHA-256 de la llave (tabla `connection_keys`, migración V11), nunca la llave. Cada persona tiene a lo más una; crear otra reemplaza la anterior, y borrarla corta el acceso.
+Para entrar se usa una llave de conexión. El admin la crea en Ajustes, "Conectar con IA", y la pega en su cliente de IA, que la manda como `Authorization: Bearer pa_...`. La API guarda el SHA-256 de la llave (tabla `connection_keys`, migración V11), nunca la llave. Cada persona tiene a lo más una; crear otra reemplaza la anterior, y borrarla corta el acceso.
 
-`/mcp` tiene su propia cadena de Spring Security (`@Order(1)`), con un filtro que busca la llave en la base y deja a su dueña en el `SecurityContext`. A partir de ahí, `CurrentUserProvider` funciona igual que con el JWT, así que cada llave solo ve su pastelería.
+`/mcp` tiene su propia cadena de Spring Security (`@Order(1)`), con un filtro que busca la llave en la base y deja a la persona dueña de la llave en el `SecurityContext`. A partir de ahí, `CurrentUserProvider` funciona igual que con el JWT, así que cada llave solo ve su pastelería.
 
 ### Por qué
 
-El proyecto se llama "pedidos automáticos" y le faltaba IA. Un servidor MCP la agrega sin costo para la pastelería ni para el proyecto: el modelo lo pone el cliente que se conecta, con la cuenta de IA de la dueña. Un chat propio con la API de Anthropic cobraría cada mensaje a quien tiene la llave de la API.
+El proyecto se llama "pedidos automáticos" y le faltaba IA. Un servidor MCP la agrega sin costo para la pastelería ni para el proyecto: el modelo lo pone el cliente que se conecta, con la cuenta de IA del admin. Un chat propio con la API de Anthropic cobraría cada mensaje a quien tiene la llave de la API.
 
 MCP es un estándar abierto. El mismo servidor sirve para Claude, Claude Desktop y otros clientes, sin escribir una integración para cada uno.
 
@@ -987,13 +987,13 @@ La llave usa SHA-256 y no BCrypt. BCrypt es lento a propósito para proteger sec
 
 ### Otras opciones
 
-OAuth 2.1, en el que se basa la parte de autorización de la especificación de MCP. La dueña entraría con su correo desde Claude, sin copiar ninguna llave. Pide montar un servidor de autorización completo (registro de clientes, códigos, tokens que se renuevan), y daba para una fase entera. claude.ai acepta servidores con llave en los encabezados, así que se deja como mejora.
+OAuth 2.1, en el que se basa la parte de autorización de la especificación de MCP. El admin entraría con su correo desde Claude, sin copiar ninguna llave. Pide montar un servidor de autorización completo (registro de clientes, códigos, tokens que se renuevan), y daba para una fase entera. claude.ai acepta servidores con llave en los encabezados, así que se deja como mejora.
 
-Usar el JWT de la app como llave. Vence a los 30 días y la dueña tendría que pegar uno nuevo en Claude cada mes. Además no se puede cortar el acceso del asistente sin cerrar la sesión de la app.
+Usar el JWT de la app como llave. Vence a los 30 días y el admin tendría que pegar uno nuevo en Claude cada mes. Además no se puede cortar el acceso del asistente sin cerrar la sesión de la app.
 
 El SDK oficial de MCP para Java sin Spring AI. Funciona, pero hay que registrar cada herramienta y escribir su esquema JSON a mano. Spring AI los saca de los métodos y sus parámetros.
 
-Un servidor MCP local (stdio) que corre en la computadora de la dueña. No sirve en claude.ai ni en el celular, y ella tendría que instalar Java.
+Un servidor MCP local (stdio) que corre en la computadora del admin. No sirve en claude.ai ni en el celular, y ella tendría que instalar Java.
 
 El protocolo `STREAMABLE` con sesión. Permite que el servidor mande avisos al cliente, que estas herramientas no necesitan.
 

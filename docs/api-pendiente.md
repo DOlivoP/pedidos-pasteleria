@@ -14,7 +14,7 @@ Cada función de `src/services/` corresponde a un endpoint. Cuando la API exista
 |---|---|---|
 | `invalid` | 400 | Falta un dato o no cumple una regla |
 | `unauthorized` | 401 | No hay sesión o el token venció |
-| `forbidden` | 403 | La persona tiene sesión, pero solo la dueña puede hacer eso (precios, marca, equipo) |
+| `forbidden` | 403 | La persona tiene sesión, pero solo el admin puede hacer eso (precios, marca, equipo) |
 | `not-found` | 404 | El pedido, modelo, foto o pastelería no existe |
 | `conflict` | 409 | Alguien más cambió el pedido, la solicitud ya se revisó o la cuenta ya existe |
 | `invalid` | 413 | La foto pesa más de 2 MB |
@@ -57,7 +57,7 @@ Todos piden sesión desde la Fase 10, y cada uno ve solo los pedidos de la paste
 | Método y ruta | Estado | Qué hace |
 |---|---|---|
 | `GET /api/price-list` | Hecho (Fase 11) | La lista. Si la pastelería no ha guardado una, la de ejemplo |
-| `PUT /api/price-list` | Hecho (Fase 11) | La reemplaza completa, con las mismas reglas y mensajes que la app. Solo la dueña (Fase 14) |
+| `PUT /api/price-list` | Hecho (Fase 11) | La reemplaza completa, con las mismas reglas y mensajes que la app. Solo el admin (Fase 14) |
 
 El resto del equipo ve la lista en solo lectura y recibe 403 si manda el `PUT`.
 
@@ -65,10 +65,10 @@ El resto del equipo ve la lista en solo lectura y recibe 403 si manda el `PUT`.
 
 | Método y ruta | Estado | Qué hace |
 |---|---|---|
-| `GET /api/team` | Hecho (Fase 14) | El equipo. Los correos solo le llegan a la dueña |
-| `POST /api/team` `{ name, email, role }` | Hecho (Fase 14) | Solo la dueña. Agrega a alguien, que entra con el código de siempre. 409 si el correo ya tiene cuenta |
-| `PUT /api/team/{id}/role` `{ role }` | Hecho (Fase 14) | Solo la dueña. Cambia el rol. 409 si la pastelería se quedaría sin dueña |
-| `DELETE /api/team/{id}` | Hecho (Fase 14) | Solo la dueña. Baja suave: sus pedidos y pagos conservan su nombre. 409 si es ella misma o la última dueña |
+| `GET /api/team` | Hecho (Fase 14) | El equipo. Los correos solo le llegan al admin |
+| `POST /api/team` `{ name, email, role }` | Hecho (Fase 14) | Solo el admin. Agrega a alguien, que entra con el código de siempre. 409 si el correo ya tiene cuenta |
+| `PUT /api/team/{id}/role` `{ role }` | Hecho (Fase 14) | Solo el admin. Cambia el rol. 409 si la pastelería se quedaría sin admin |
+| `DELETE /api/team/{id}` | Hecho (Fase 14) | Solo el admin. Baja suave: sus pedidos y pagos conservan su nombre. 409 si es ella misma o el último admin |
 
 El rol se lee de la base en cada petición, así que un cambio o una baja cuentan de inmediato (decisión 20).
 
@@ -107,7 +107,7 @@ Las fotos de modelos visibles las ve cualquiera, porque salen en el link. Las de
 | `GET /api/requests` | Sí | Hecho (Fase 11) | La bandeja, con las nuevas primero |
 | `POST /api/requests/{id}/reject` | Sí | Hecho (Fase 11) | Rechaza la solicitud. 409 si ya se revisó |
 | `GET /api/shop` | Sí | Hecho (Fase 11) | La pastelería de quien entró, con su marca y el slug de su link |
-| `PUT /api/shop/brand` | Sí | Hecho (Fase 13) | Solo la dueña. Cambia nombre, link, color y logo. 400 si el color no pasa AA, 409 si otra pastelería ya usa el link |
+| `PUT /api/shop/brand` | Sí | Hecho (Fase 13) | Solo el admin. Cambia nombre, link, color y logo. 400 si el color no pasa AA, 409 si otra pastelería ya usa el link |
 
 Los endpoints públicos y los de pedir código tienen un límite por hora: 5 solicitudes por IP, 3 por teléfono y 10 códigos por IP. Los contadores viven en memoria (decisión 17). Al publicar la API detrás de un proxy hay que configurar `server.forward-headers-strategy` para que el límite use la IP del cliente. Aceptar no tiene endpoint propio: es `POST /api/orders` con `requestId`.
 
@@ -115,7 +115,7 @@ Los endpoints públicos y los de pedir código tienen un límite por hora: 5 sol
 
 **Varias pastelerías.** En la API ya hay varias: cada tabla lleva `shop_id`, cada consulta filtra por la pastelería del token y el `slug` es único. Desde la Fase 13, cada pastelería guarda su nombre, link, color y logo, y la app los usa en todas las pantallas (decisión 19). `brand.ts` solo tiene los valores con los que arranca una pastelería nueva. El ícono y el nombre de la app instalada se generan al compilar y son iguales para todas; hacerlos por pastelería necesitaría un manifest servido por la API.
 
-**Roles.** Desde la Fase 14 hay dos: dueña y equipo. Solo la dueña cambia precios, marca y equipo; lo del día a día lo hace todo el equipo (decisión 20). Si algún día cada pastelería necesita roles propios, harían falta tablas de permisos.
+**Roles.** Desde la Fase 14 hay dos: admin y equipo. Solo el admin cambia precios, marca y equipo; lo del día a día lo hace todo el equipo (decisión 20). Si algún día cada pastelería necesita roles propios, harían falta tablas de permisos.
 
 **Fotos sin usar.** Una foto recién subida queda sin usar hasta que un modelo, pedido o solicitud la toma. Si el cliente sube su foto y la solicitud falla, o un modelo no se guarda, nadie la toma. `PhotoCleanupJob` (con `@Scheduled`) borra cada noche las que siguen sin usar un día después. Las de una solicitud rechazada se quedan, porque la bandeja todavía la muestra.
 
