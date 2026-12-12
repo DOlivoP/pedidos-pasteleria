@@ -6,16 +6,17 @@ import { BackHeader, Card } from '../components/ui'
 import { getMyShop, type Shop } from '../services/shopService'
 import { useSession } from '../store/context'
 
-/** Ajustes: la cuenta, el link para clientes, la marca, la lista de precios, el equipo y cerrar sesión. */
+/** Ajustes: la cuenta, el link para clientes, la marca, la lista de precios, el equipo, la conexión con IA y cerrar sesión. */
 export function SettingsScreen() {
   const { user, logout } = useSession()
   const isOwner = user?.role === 'owner'
-  // Personalizar es solo de la dueña. Los precios y el equipo los ve todo el equipo, aunque solo ella los cambia.
+  // Personalizar y Conectar con IA son solo de la dueña. Los precios y el equipo los ve todo el equipo, aunque solo ella los cambia.
   const links = [
     ...(isOwner ? [{ to: '/ajustes/marca', title: 'Personalizar', description: 'Nombre, logo, color y link de tu pastelería' }] : []),
     { to: '/ajustes/precios', title: 'Lista de precios', description: isOwner ? 'Lo que usa el precio sugerido de cada pedido' : 'Solo la dueña la cambia' },
     { to: '/ajustes/catalogo', title: 'Catálogo', description: 'Fotos de tus pasteles para que los clientes escojan' },
     { to: '/ajustes/equipo', title: 'Equipo', description: isOwner ? 'Quién trabaja contigo y qué puede hacer' : 'Quién trabaja en la pastelería' },
+    ...(isOwner ? [{ to: '/ajustes/ia', title: 'Conectar con IA', description: 'Pregúntale a Claude por tus pedidos o pídele que los capture' }] : []),
   ]
 
   return (

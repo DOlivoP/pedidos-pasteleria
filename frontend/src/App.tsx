@@ -15,6 +15,7 @@ import { PublicOrderScreen } from './screens/PublicOrderScreen'
 import { RequestDetailScreen } from './screens/RequestDetailScreen'
 import { RequestsScreen } from './screens/RequestsScreen'
 import { SearchScreen } from './screens/SearchScreen'
+import { AiConnectionScreen } from './screens/AiConnectionScreen'
 import { BrandScreen } from './screens/BrandScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
 import { SetupScreen } from './screens/SetupScreen'
@@ -51,6 +52,8 @@ function CurrentScreen() {
       return <BrandScreen />
     case 'team':
       return <TeamScreen />
+    case 'ai':
+      return <AiConnectionScreen />
     case 'catalog':
       return <CatalogScreen />
     case 'model':

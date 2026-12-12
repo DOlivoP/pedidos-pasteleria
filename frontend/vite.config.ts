@@ -24,9 +24,10 @@ function brandHtml(): Plugin {
 
 export default defineConfig({
   // En desarrollo, las peticiones a /api van a Spring Boot. Así la app y la API parecen del
-  // mismo origen y el navegador no pide permisos de CORS.
+  // mismo origen y el navegador no pide permisos de CORS. /mcp también, para que la dirección del
+  // servidor MCP que muestra "Conectar con IA" funcione en desarrollo.
   server: {
-    proxy: { '/api': 'http://localhost:8080' },
+    proxy: { '/api': 'http://localhost:8080', '/mcp': 'http://localhost:8080' },
   },
   plugins: [
     react(),
