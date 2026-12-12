@@ -1,5 +1,4 @@
 import type { OrderItem } from './order'
-import type { DecorationLevel } from './prices'
 
 /**
  * Un modelo del catálogo: un pastel que la pastelería ya hizo, con su foto y lo
@@ -12,7 +11,6 @@ export type CatalogModel = {
   description: string
   photoId: string
   items: OrderItem[]
-  decoration: DecorationLevel
   extras: string[]
   /** Si se muestra en el link para clientes. */
   visible: boolean

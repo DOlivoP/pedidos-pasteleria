@@ -16,8 +16,6 @@ export function describeItem(item: OrderItem): string {
     }
     case 'cupcake':
       return `${item.quantity} ${item.quantity === 1 ? 'cupcake' : 'cupcakes'} · ${withFilling(item.flavor, item.filling).toLocaleLowerCase('es-MX')}`
-    case 'individual':
-      return `${item.quantity} ${item.quantity === 1 ? 'pastel individual' : 'pasteles individuales'} · ${withFilling(item.flavor, item.filling).toLocaleLowerCase('es-MX')}`
   }
 }
 

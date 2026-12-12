@@ -68,7 +68,6 @@ function validate(input: OrderInput): void {
   if (!input.customer.name.trim()) throw new ServiceError('invalid', 'Falta el nombre del cliente.')
   if (input.items.length === 0) throw new ServiceError('invalid', 'El pedido necesita al menos un producto.')
   if (!(input.totalPrice > 0)) throw new ServiceError('invalid', 'El precio debe ser mayor a cero.')
-  if (!['simple', 'medium', 'elaborate'].includes(input.decoration)) throw new ServiceError('invalid', 'Escoge el nivel de decoración.')
   if (Number.isNaN(input.deliveryAt.getTime())) throw new ServiceError('invalid', 'Revisa la fecha de entrega.')
   if (input.delivery.method === 'delivery' && !input.delivery.address.trim()) throw new ServiceError('invalid', 'Falta la dirección de entrega.')
 }

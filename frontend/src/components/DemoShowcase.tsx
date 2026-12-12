@@ -13,7 +13,7 @@ const FEATURES = [
   'Los pedidos del día, con los atrasados primero.',
   'Anticipos y lo que falta por cobrar de cada pedido.',
   'Calendario del mes para ver la carga de trabajo.',
-  'Precio sugerido según tamaño, sabor y decoración.',
+  'Precio sugerido según tamaño, sabor y extras.',
   'Un link para que los clientes manden su pedido.',
   'Catálogo con fotos para que el cliente pida uno así.',
   'Funciona sin internet y se instala como una app.',

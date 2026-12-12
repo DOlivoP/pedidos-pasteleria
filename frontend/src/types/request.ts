@@ -1,6 +1,6 @@
 import type { CatalogModel } from './catalog'
 import type { Customer, DeliveryMethod, OrderItem } from './order'
-import type { DecorationLevel, PriceList } from './prices'
+import type { PriceList } from './prices'
 import type { User } from './user'
 
 /*
@@ -15,7 +15,6 @@ export type OrderRequest = {
   id: string
   customer: Pick<Customer, 'name' | 'phone'>
   items: OrderItem[]
-  decoration: DecorationLevel
   extras: string[]
   design: string
   deliveryAt: Date
@@ -39,7 +38,7 @@ export type OrderRequest = {
 /** Lo que manda el formulario público. El servidor pone el id, el precio y el estado. */
 export type OrderRequestInput = Pick<
   OrderRequest,
-  'customer' | 'items' | 'decoration' | 'extras' | 'design' | 'deliveryAt' | 'delivery' | 'modelId' | 'referencePhotoId'
+  'customer' | 'items' | 'extras' | 'design' | 'deliveryAt' | 'delivery' | 'modelId' | 'referencePhotoId'
 >
 
 /** Lo que el formulario público necesita saber de la pastelería. */

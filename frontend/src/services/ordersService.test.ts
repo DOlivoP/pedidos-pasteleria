@@ -9,7 +9,6 @@ function sampleInput(overrides: Partial<CreateOrderInput> = {}): CreateOrderInpu
   return {
     customer: { name: 'Cliente de prueba', phone: '55 123 4567', channel: 'whatsapp' },
     items: [{ kind: 'cake', people: 20, shape: 'round', tiers: [{ flavor: 'Vainilla', filling: 'Fresa' }] }],
-    decoration: 'simple',
     extras: [],
     design: 'Letrero "Feliz cumpleaños"',
     deliveryAt: new Date('2030-05-10T18:00:00Z'),

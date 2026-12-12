@@ -1,5 +1,5 @@
 import type { DeliveryMethod, OrderItem } from '../types/order'
-import type { DecorationLevel, FlavorOption, PriceList } from '../types/prices'
+import type { FlavorOption, PriceList } from '../types/prices'
 
 /*
   El cotizador: calcula el precio sugerido de un pedido con la lista de precios.
@@ -16,15 +16,8 @@ export type Quote = {
 
 export type QuoteInput = {
   items: OrderItem[]
-  decoration: DecorationLevel
   extras: string[]
   delivery: DeliveryMethod
-}
-
-export const DECORATION_LABELS: Record<DecorationLevel, string> = {
-  simple: 'Sencilla',
-  medium: 'Media',
-  elaborate: 'Elaborada',
 }
 
 /**
@@ -53,13 +46,11 @@ export function quoteOrder(input: QuoteInput, prices: PriceList): Quote {
       const share = item.people / item.tiers.length
       item.tiers.forEach((tier) => addFlavor(tier.flavor, tier.filling, share))
     } else {
-      const unit = item.kind === 'cupcake' ? prices.cupcake : prices.individual
-      add(item.kind === 'cupcake' ? `${item.quantity} cupcakes` : `${item.quantity} pasteles individuales`, item.quantity * unit)
+      add(`${item.quantity} cupcakes`, item.quantity * prices.cupcake)
       addFlavor(item.flavor, item.filling, item.quantity)
     }
   }
 
-  add(`Decoración ${DECORATION_LABELS[input.decoration].toLocaleLowerCase('es-MX')}`, prices.decoration[input.decoration])
   for (const name of input.extras) {
     const extra = prices.extras.find((e) => normalize(e.name) === normalize(name))
     if (extra) add(extra.name, extra.price)

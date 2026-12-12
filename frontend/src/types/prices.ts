@@ -9,8 +9,6 @@ export type FlavorOption = {
   extraPerPortion: number
 }
 
-export type DecorationLevel = 'simple' | 'medium' | 'elaborate'
-
 /** Algo que se agrega al pedido con un precio fijo: topper, letrero, flores naturales… */
 export type ExtraOption = {
   name: string
@@ -24,11 +22,8 @@ export type PriceList = {
   extraTier: number
   /** Precio por pieza. */
   cupcake: number
-  individual: number
   flavors: FlavorOption[]
   fillings: FlavorOption[]
-  /** Cargo fijo por nivel de decoración. */
-  decoration: Record<DecorationLevel, number>
   extras: ExtraOption[]
   /** Envío a domicilio. Recoger en el local no cuesta. */
   delivery: number

@@ -14,7 +14,6 @@ async function input(overrides: Partial<CatalogModelInput> = {}): Promise<Catalo
     description: 'Betún blanco con flores.',
     photoId: await uploadPhoto(jpeg()),
     items: [{ kind: 'cake', people: 20, shape: 'round', tiers: [{ flavor: 'Vainilla', filling: 'Fresa' }] }],
-    decoration: 'medium',
     extras: [],
     visible: true,
     ...overrides,
@@ -86,7 +85,6 @@ describe('catalogService con la API', () => {
       description: '',
       photoId: 'f1',
       items: [{ kind: 'cupcake', quantity: 12, flavor: 'Chocolate', filling: '' }],
-      decoration: 'simple',
       extras: [],
       visible: true,
     }

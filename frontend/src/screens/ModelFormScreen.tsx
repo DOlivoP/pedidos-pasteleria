@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { CameraIcon } from '../components/icons'
-import { DecorationField, ExtrasPicker, FormSection, ProductsFields } from '../components/OrderFields'
+import { ExtrasPicker, FormSection, ProductsFields } from '../components/OrderFields'
 import { BlobPhoto, PhotoPicker, StoredPhoto } from '../components/photos'
 import { ListSkeleton, LoadError, StateMessage } from '../components/states'
 import { BackHeader, Field, inputClass, PrimaryButton, TextInput } from '../components/ui'
@@ -8,7 +8,6 @@ import { goBack, navigate } from '../router'
 import { useCatalog, useOrders, usePrices, type PhotoDraft } from '../store/context'
 import type { CatalogModel } from '../types/catalog'
 import type { Order } from '../types/order'
-import type { DecorationLevel } from '../types/prices'
 import { formatPrice } from '../utils/payments'
 import { emptyProduct, fromDraft, toDraft, type ProductDraft } from '../utils/productDraft'
 import { quoteOrder } from '../utils/quote'
@@ -17,7 +16,6 @@ type Draft = {
   name: string
   description: string
   products: ProductDraft[]
-  decoration: DecorationLevel
   extras: string[]
   visible: boolean
   photo: PhotoDraft | undefined
@@ -29,7 +27,6 @@ function initialDraft(model: CatalogModel | undefined, order: Order | undefined,
       name: model.name,
       description: model.description,
       products: model.items.map(toDraft),
-      decoration: model.decoration,
       extras: [...model.extras],
       visible: model.visible,
       photo: { kind: 'stored', id: model.photoId, copy: false },
@@ -39,7 +36,6 @@ function initialDraft(model: CatalogModel | undefined, order: Order | undefined,
     name: '',
     description: '',
     products: order ? order.items.map(toDraft) : [emptyProduct()],
-    decoration: order?.decoration ?? 'simple',
     extras: order ? [...order.extras] : [],
     visible: true,
     // La foto de un pedido se copia al guardar, para que borrarla del pedido no la quite del catálogo.
@@ -91,7 +87,7 @@ function ModelForm({ model, initial }: { model: CatalogModel | undefined; initia
   }
 
   const items = useMemo(() => draft.products.map(fromDraft), [draft.products])
-  const price = priceList ? quoteOrder({ items, decoration: draft.decoration, extras: draft.extras, delivery: { method: 'pickup' } }, priceList).total : undefined
+  const price = priceList ? quoteOrder({ items, extras: draft.extras, delivery: { method: 'pickup' } }, priceList).total : undefined
 
   async function submit() {
     if (saving) return
@@ -102,7 +98,7 @@ function ModelForm({ model, initial }: { model: CatalogModel | undefined; initia
       return
     }
     setSaving(true)
-    const saved = await save(model?.id, { name: draft.name, description: draft.description, items, decoration: draft.decoration, extras: draft.extras, visible: draft.visible }, draft.photo)
+    const saved = await save(model?.id, { name: draft.name, description: draft.description, items, extras: draft.extras, visible: draft.visible }, draft.photo)
     setSaving(false)
     if (saved) {
       if (model) goBack('/ajustes/catalogo')
@@ -185,7 +181,6 @@ function ModelForm({ model, initial }: { model: CatalogModel | undefined; initia
 
           <FormSection title="Qué lleva">
             <ProductsFields products={draft.products} priceList={priceList} onChange={(products) => set('products', products)} />
-            <DecorationField value={draft.decoration} priceList={priceList} onChange={(v) => set('decoration', v)} />
             <ExtrasPicker priceList={priceList} selected={draft.extras} onChange={(extras) => set('extras', extras)} />
           </FormSection>
 

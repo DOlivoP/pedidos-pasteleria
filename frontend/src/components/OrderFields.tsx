@@ -1,15 +1,15 @@
 import { useId, useState, type ReactNode } from 'react'
 import type { Tier } from '../types/order'
-import type { DecorationLevel, FlavorOption, PriceList } from '../types/prices'
+import type { FlavorOption, PriceList } from '../types/prices'
 import { formatPrice } from '../utils/payments'
 import { emptyProduct, type ProductDraft } from '../utils/productDraft'
-import { DECORATION_LABELS, findOption } from '../utils/quote'
+import { findOption } from '../utils/quote'
 import { PlusIcon, TrashIcon } from './icons'
 import { Choice, Field, inputClass, SecondaryButton, Stepper, TextInput } from './ui'
 
 /*
   Las partes del pedido que comparten el formulario de la pastelería y el
-  formulario público para clientes: productos, sabores, decoración y extras.
+  formulario público para clientes: productos, sabores y extras.
 */
 
 /* ---------- Campos ---------- */
@@ -162,21 +162,6 @@ export function ProductsFields({ products, priceList, onChange }: { products: Pr
   )
 }
 
-/** Sencilla, media o elaborada, con el cargo de cada una si la lista ya cargó. */
-export function DecorationField({ value, priceList, onChange }: { value: DecorationLevel; priceList: PriceList | undefined; onChange: (value: DecorationLevel) => void }) {
-  return (
-    <Choice
-      label="Decoración"
-      value={value}
-      onChange={onChange}
-      options={(['simple', 'medium', 'elaborate'] as const).map((level) => ({
-        value: level,
-        label: priceList && priceList.decoration[level] > 0 ? `${DECORATION_LABELS[level]} +${formatPrice(priceList.decoration[level])}` : DECORATION_LABELS[level],
-      }))}
-    />
-  )
-}
-
 export function ProductEditor({
   product,
   index,
@@ -214,26 +199,14 @@ export function ProductEditor({
       <Choice
         label="Tipo"
         value={product.kind}
-        onChange={(kind) => onChange({ kind, quantity: kind === 'cupcake' ? 12 : 6 })}
+        onChange={(kind) => onChange({ kind })}
         options={[
           { value: 'cake', label: 'Pastel' },
           { value: 'cupcake', label: 'Cupcakes' },
         ]}
       />
 
-      {product.kind === 'cake' && (
-        <Choice
-          label="Tamaño"
-          value={product.cakeSize}
-          onChange={(cakeSize) => onChange({ cakeSize, quantity: 6 })}
-          options={[
-            { value: 'people', label: 'Por personas' },
-            { value: 'individual', label: 'Individual' },
-          ]}
-        />
-      )}
-
-      {product.kind === 'cake' && product.cakeSize === 'people' ? (
+      {product.kind === 'cake' ? (
         <>
           <Stepper id={`${id}-personas`} label="Personas" value={product.people} min={5} max={250} step={5} hint="De 5 en 5, hasta 250." onChange={(people) => onChange({ people })} />
           <Choice
@@ -266,8 +239,8 @@ export function ProductEditor({
             value={product.quantity}
             min={1}
             max={500}
-            step={product.kind === 'cupcake' ? 6 : 1}
-            hint={product.kind === 'cupcake' ? 'Los botones van de 6 en 6.' : undefined}
+            step={6}
+            hint="Los botones van de 6 en 6."
             onChange={(quantity) => onChange({ quantity })}
           />
           <FlavorFields idPrefix={id} unit="pieza" priceList={priceList} flavor={product.flavor} filling={product.filling} onChange={onChange} />

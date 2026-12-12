@@ -15,7 +15,6 @@ function sampleInput(overrides: Partial<OrderRequestInput> = {}): OrderRequestIn
   return {
     customer: { name: ' Cliente del link ', phone: '55 1111 2222' },
     items: [{ kind: 'cupcake', quantity: 12, flavor: 'Chocolate', filling: '' }],
-    decoration: 'simple',
     extras: [],
     design: '',
     deliveryAt,
@@ -108,7 +107,7 @@ describe('requestsService con catálogo y fotos', () => {
 
   async function model(visible = true) {
     const photoId = await uploadPhoto(new Blob([new Uint8Array(3)], { type: 'image/jpeg' }))
-    return createModel({ name: 'Flores', description: '', photoId, items: sampleInput().items, decoration: 'medium', extras: [], visible })
+    return createModel({ name: 'Flores', description: '', photoId, items: sampleInput().items, extras: [], visible })
   }
 
   it('el link muestra solo los modelos visibles', async () => {

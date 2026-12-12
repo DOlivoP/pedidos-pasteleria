@@ -11,7 +11,6 @@ import type { OrderRequest } from '../types/request'
 import { capitalize, formatLongDate, timeAgo, whenLabel } from '../utils/dates'
 import { formatPrice, totalPaid } from '../utils/payments'
 import { whatsappUrl } from '../utils/phone'
-import { DECORATION_LABELS } from '../utils/quote'
 import { acceptedMessage, rejectedMessage } from '../utils/requestMessages'
 import { useNow } from '../utils/useNow'
 
@@ -115,7 +114,6 @@ function RequestDetail({ request }: { request: OrderRequest }) {
             <ItemBlock key={i} item={item} separated={i > 0} />
           ))}
           <div className="h-px bg-line" />
-          <Line label="Decoración" value={DECORATION_LABELS[request.decoration]} />
           {request.extras.length > 0 && <Line label="Extras" value={request.extras.join(', ')} />}
           <div>
             <div className="text-label">Lo que pidió del diseño</div>

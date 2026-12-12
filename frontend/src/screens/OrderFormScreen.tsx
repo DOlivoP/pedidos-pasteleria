@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
 import { InboxIcon } from '../components/icons'
-import { DecorationField, ExtrasPicker, FormSection, ProductsFields } from '../components/OrderFields'
+import { ExtrasPicker, FormSection, ProductsFields } from '../components/OrderFields'
+import { PhotoField } from '../components/photos'
 import { ListSkeleton, MissingOrder, StateMessage } from '../components/states'
 import { BackHeader, Choice, Field, inputClass, MoneyInput, PrimaryButton, TextInput } from '../components/ui'
 import { goBack, navigate } from '../router'
 import { useOrders, usePrices, useRequests } from '../store/context'
 import type { Channel, Order, OrderInput } from '../types/order'
-import type { DecorationLevel } from '../types/prices'
 import type { OrderRequest } from '../types/request'
 import { combineDateTime, dateKey, timeKey } from '../utils/dates'
 import { emptyProduct, fromDraft, toDraft, type ProductDraft } from '../utils/productDraft'
@@ -20,9 +20,10 @@ type Draft = {
   phone: string
   channel: Channel
   products: ProductDraft[]
-  decoration: DecorationLevel
   extras: string[]
   design: string
+  /** Foto de referencia para un pedido nuevo. Se sube después de crear el pedido. */
+  photo: Blob | undefined
   day: string
   time: string
   method: 'delivery' | 'pickup'
@@ -45,7 +46,6 @@ function initialDraft(order: Order | undefined, day: string | undefined, request
       phone: request.customer.phone,
       channel: 'link',
       products: request.items.map(toDraft),
-      decoration: request.decoration,
       extras: [...request.extras],
       // El nombre del modelo queda escrito en el diseño para que el equipo sepa de cuál se trata.
       design: request.modelName ? `Como el modelo "${request.modelName}". ${request.design}`.trim() : request.design,
@@ -57,11 +57,12 @@ function initialDraft(order: Order | undefined, day: string | undefined, request
       total: String(request.estimatedPrice),
       priceTouched: true,
       deposit: '',
+      photo: undefined,
     }
   }
   if (!order) {
     return {
-      name: '', phone: '', channel: 'whatsapp', products: [emptyProduct()], decoration: 'simple', extras: [], design: '',
+      name: '', phone: '', channel: 'whatsapp', products: [emptyProduct()], extras: [], design: '', photo: undefined,
       day: day ?? dateKey(new Date()), time: '', method: 'delivery', address: '', total: '', priceTouched: false, deposit: '',
     }
   }
@@ -70,7 +71,6 @@ function initialDraft(order: Order | undefined, day: string | undefined, request
     phone: order.customer.phone,
     channel: order.customer.channel,
     products: order.items.map(toDraft),
-    decoration: order.decoration,
     extras: [...order.extras],
     design: order.design,
     day: dateKey(order.deliveryAt),
@@ -81,6 +81,7 @@ function initialDraft(order: Order | undefined, day: string | undefined, request
     // Al editar se respeta el precio acordado; el sugerido solo se muestra.
     priceTouched: true,
     deposit: '',
+    photo: undefined,
   }
 }
 
@@ -135,8 +136,8 @@ function OrderForm({ existing, day, request }: { existing: Order | undefined; da
 
   const items = useMemo(() => draft.products.map(fromDraft), [draft.products])
   const quote = useMemo(
-    () => (prices.priceList ? quoteOrder({ items, decoration: draft.decoration, extras: draft.extras, delivery: draft.method === 'delivery' ? { method: 'delivery', address: '' } : { method: 'pickup' } }, prices.priceList) : undefined),
-    [items, draft.decoration, draft.extras, draft.method, prices.priceList],
+    () => (prices.priceList ? quoteOrder({ items, extras: draft.extras, delivery: draft.method === 'delivery' ? { method: 'delivery', address: '' } : { method: 'pickup' } }, prices.priceList) : undefined),
+    [items, draft.extras, draft.method, prices.priceList],
   )
   const totalText = !draft.priceTouched && quote ? String(quote.total) : draft.total
   const total = toNumber(totalText)
@@ -165,7 +166,6 @@ function OrderForm({ existing, day, request }: { existing: Order | undefined; da
     const input: OrderInput = {
       customer: { name: draft.name.trim(), phone: draft.phone.trim(), channel: draft.channel },
       items,
-      decoration: draft.decoration,
       extras: draft.extras,
       design: draft.design.trim(),
       deliveryAt,
@@ -175,7 +175,7 @@ function OrderForm({ existing, day, request }: { existing: Order | undefined; da
 
     // Si falla, el aviso de error aparece arriba y el formulario se queda como estaba.
     setSaving(true)
-    const saved = existing ? await updateOrder(existing.id, input, existing.version) : await createOrder({ ...input, deposit: toNumber(draft.deposit), requestId: request?.id })
+    const saved = existing ? await updateOrder(existing.id, input, existing.version) : await createOrder({ ...input, deposit: toNumber(draft.deposit), requestId: request?.id }, draft.photo)
     if (!saved) {
       setSaving(false)
       return
@@ -230,7 +230,17 @@ function OrderForm({ existing, day, request }: { existing: Order | undefined; da
         </FormSection>
 
         <FormSection title="Diseño">
-          <DecorationField value={draft.decoration} priceList={prices.priceList} onChange={(v) => set('decoration', v)} />
+          {existing ? (
+            <p className="text-caption text-ink-muted">Las fotos se agregan y se quitan desde el detalle del pedido.</p>
+          ) : (
+            <PhotoField
+              label="Foto de referencia (opcional)"
+              alt="Foto de referencia del pedido"
+              hint={request?.referencePhotoId ? 'La foto que mandó el cliente ya se incluye en el pedido.' : undefined}
+              photo={draft.photo}
+              onChange={(photo) => set('photo', photo)}
+            />
+          )}
           <ExtrasPicker priceList={prices.priceList} selected={draft.extras} onChange={(extras) => set('extras', extras)} />
           <Field label="Diseño y detalles extra" htmlFor="diseno">
             <textarea
@@ -302,7 +312,7 @@ function OrderForm({ existing, day, request }: { existing: Order | undefined; da
             }}
           />
           <div className="flex items-center justify-between rounded-md border border-line bg-surface px-4 py-3">
-            <span>Falta cobrar</span>
+            <span>Por cobrar</span>
             <span className="text-amount">{formatPrice(remaining)}</span>
           </div>
           {existing && <div className="-mt-2 text-caption text-ink-muted">Los pagos nuevos se registran desde el detalle del pedido.</div>}
@@ -357,7 +367,7 @@ function SuggestedPrice({
         </button>
       )}
       <details className="text-caption">
-        <summary className="cursor-pointer py-1 font-bold">Ver cómo se calcula</summary>
+        <summary className="cursor-pointer py-1 font-bold">Desglose</summary>
         <ul className="mt-1 flex flex-col gap-0.5">
           {quote.lines.map((line, i) => (
             <li key={i} className="flex justify-between gap-3">

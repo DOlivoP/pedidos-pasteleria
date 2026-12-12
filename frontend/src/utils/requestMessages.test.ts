@@ -7,7 +7,6 @@ const request: OrderRequest = {
   id: 'r1',
   customer: { name: 'Valeria Fuentes', phone: '55 2345 6789' },
   items: [{ kind: 'cupcake', quantity: 12, flavor: 'Chocolate', filling: 'Cajeta' }],
-  decoration: 'simple',
   extras: [],
   design: '',
   deliveryAt: new Date(2026, 11, 12, 17, 0),

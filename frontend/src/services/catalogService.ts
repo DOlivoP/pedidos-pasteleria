@@ -37,7 +37,6 @@ function clean(input: CatalogModelInput): CatalogModelInput {
   if (!name) throw new ServiceError('invalid', 'Escribe el nombre del modelo.')
   if (!input.photoId) throw new ServiceError('invalid', 'Agrega una foto del modelo.')
   if (input.items.length === 0) throw new ServiceError('invalid', 'El modelo necesita al menos un producto.')
-  if (!['simple', 'medium', 'elaborate'].includes(input.decoration)) throw new ServiceError('invalid', 'Escoge el nivel de decoración.')
   return { ...input, name, description: input.description.trim() }
 }
 

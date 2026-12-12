@@ -1,4 +1,3 @@
-import type { DecorationLevel } from './prices'
 import type { User } from './user'
 
 /*
@@ -36,15 +35,8 @@ export type Cupcake = {
   filling: string
 }
 
-export type IndividualCake = {
-  kind: 'individual'
-  quantity: number
-  flavor: string
-  filling: string
-}
-
 /** Una línea del pedido. `kind` dice de qué tipo es (unión discriminada). */
-export type OrderItem = Cake | Cupcake | IndividualCake
+export type OrderItem = Cake | Cupcake
 
 export type HomeDelivery = {
   method: 'delivery'
@@ -77,7 +69,6 @@ export type Order = {
   id: string
   customer: Customer
   items: OrderItem[]
-  decoration: DecorationLevel
   /** Nombres de los extras elegidos de la lista de precios (topper, letrero…). */
   extras: string[]
   design: string
@@ -105,7 +96,6 @@ export type Order = {
 export type OrderInput = {
   customer: Customer
   items: OrderItem[]
-  decoration: DecorationLevel
   extras: string[]
   design: string
   deliveryAt: Date

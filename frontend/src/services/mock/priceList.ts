@@ -6,7 +6,6 @@ export function createDefaultPriceList(): PriceList {
     cakePerPerson: { round: 45, sheet: 40 },
     extraTier: 250,
     cupcake: 30,
-    individual: 60,
     flavors: [
       { name: 'Vainilla', extraPerPortion: 0 },
       { name: 'Chocolate', extraPerPortion: 0 },
@@ -23,7 +22,6 @@ export function createDefaultPriceList(): PriceList {
       { name: 'Nuez', extraPerPortion: 6 },
       { name: 'Nutella', extraPerPortion: 8 },
     ],
-    decoration: { simple: 0, medium: 200, elaborate: 450 },
     extras: [
       { name: 'Topper', price: 80 },
       { name: 'Letrero de chocolate', price: 60 },

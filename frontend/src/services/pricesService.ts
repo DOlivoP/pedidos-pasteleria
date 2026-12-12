@@ -51,15 +51,13 @@ function validate(list: PriceList): void {
     list.cakePerPerson.sheet,
     list.extraTier,
     list.cupcake,
-    list.individual,
     list.delivery,
-    ...Object.values(list.decoration),
     ...list.flavors.map((f) => f.extraPerPortion),
     ...list.fillings.map((f) => f.extraPerPortion),
     ...list.extras.map((e) => e.price),
   ]
   if (amounts.some((n) => !Number.isInteger(n) || n < 0)) throw new ServiceError('invalid', 'Los precios deben ser pesos enteros, sin negativos.')
-  if (!(list.cakePerPerson.round > 0 && list.cakePerPerson.sheet > 0 && list.cupcake > 0 && list.individual > 0)) {
+  if (!(list.cakePerPerson.round > 0 && list.cakePerPerson.sheet > 0 && list.cupcake > 0)) {
     throw new ServiceError('invalid', 'El precio por persona y por pieza debe ser mayor a cero.')
   }
   for (const [rows, what] of [[list.flavors, 'sabor'], [list.fillings, 'relleno'], [list.extras, 'extra']] as const) {

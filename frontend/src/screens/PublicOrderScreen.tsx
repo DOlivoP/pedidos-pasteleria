@@ -1,17 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertIcon, BackIcon, CameraIcon, CheckIcon, TrashIcon } from '../components/icons'
+import { AlertIcon, BackIcon, CheckIcon } from '../components/icons'
 import { LogoBadge } from '../components/Logo'
 import { applyBrand } from '../config/applyBrand'
-import { BlobPhoto, PhotoPicker, StoredPhoto } from '../components/photos'
-import { DecorationField, ExtrasPicker, FormSection, ProductsFields } from '../components/OrderFields'
+import { PhotoField, StoredPhoto } from '../components/photos'
+import { ExtrasPicker, FormSection, ProductsFields } from '../components/OrderFields'
 import { ListSkeleton, LoadError, StateMessage } from '../components/states'
 import { Choice, Field, inputClass, PrimaryButton, SecondaryButton, TextInput } from '../components/ui'
 import { errorMessage, ServiceError } from '../services/errors'
 import * as requestsService from '../services/requestsService'
-import type { DecorationLevel } from '../types/prices'
 import type { CatalogModel } from '../types/catalog'
 import type { OrderRequestInput, PublicShop } from '../types/request'
-import { DECORATION_LABELS } from '../utils/quote'
 import { describeItem, flavorLabel, tierLabel } from '../utils/orders'
 import * as photosService from '../services/photosService'
 import { addDays, combineDateTime, dateKey, formatLongDate, startOfDay } from '../utils/dates'
@@ -32,7 +30,6 @@ type Draft = {
   name: string
   phone: string
   products: ProductDraft[]
-  decoration: DecorationLevel
   extras: string[]
   design: string
   day: string
@@ -107,7 +104,6 @@ function emptyDraft(model?: CatalogModel): Draft {
   return {
     name: '', phone: '',
     products: model ? model.items.map(toDraft) : [emptyProduct()],
-    decoration: model?.decoration ?? 'simple',
     extras: model ? [...model.extras] : [],
     design: '', day: '', time: '', method: 'pickup', address: '', photo: undefined,
   }
@@ -153,7 +149,7 @@ function PublicCatalog({ shop, onOpen, onCustom }: { shop: PublicShop; onOpen: (
     <div className="flex h-full min-h-0 flex-col">
       <ShopHeader shop={shop} title="Escoge tu pastel" />
       <main className="min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-6">
-        <p className="mb-3 text-label font-normal text-ink-muted">Toca un modelo para ver qué lleva. Después puedes cambiar sabores, tamaño o decoración.</p>
+        <p className="mb-3 text-label font-normal text-ink-muted">Toca un modelo para ver qué lleva. Después puedes cambiar sabores, tamaño o extras.</p>
         <ul className="grid grid-cols-2 gap-3">
           {shop.catalog.map((model) => (
             <li key={model.id}>
@@ -204,7 +200,6 @@ function ModelSheet({ shop, model, onBack, onPick }: { shop: PublicShop; model: 
                 )}
             </div>
           ))}
-          <div>Decoración {DECORATION_LABELS[model.decoration].toLocaleLowerCase('es-MX')}</div>
           {model.extras.length > 0 && <div>Con {model.extras.join(', ').toLocaleLowerCase('es-MX')}</div>}
         </div>
       </main>
@@ -246,7 +241,7 @@ function PublicForm({
 
   const items = useMemo(() => draft.products.map(fromDraft), [draft.products])
   const delivery = draft.method === 'delivery' ? { method: 'delivery' as const, address: draft.address.trim() } : { method: 'pickup' as const }
-  const estimate = quoteOrder({ items, decoration: draft.decoration, extras: draft.extras, delivery }, shop.priceList).total
+  const estimate = quoteOrder({ items, extras: draft.extras, delivery }, shop.priceList).total
   const tomorrow = dateKey(addDays(startOfDay(new Date()), 1))
 
   async function submit() {
@@ -268,7 +263,6 @@ function PublicForm({
     const input: OrderRequestInput = {
       customer: { name: draft.name, phone: draft.phone },
       items,
-      decoration: draft.decoration,
       extras: draft.extras,
       design: draft.design,
       deliveryAt,
@@ -357,10 +351,15 @@ function PublicForm({
             <ProductsFields products={draft.products} priceList={shop.priceList} onChange={(products) => set('products', products)} />
           </FormSection>
 
-          <FormSection title="Decoración">
-            <DecorationField value={draft.decoration} priceList={shop.priceList} onChange={(v) => set('decoration', v)} />
+          <FormSection title="Diseño">
             <ExtrasPicker priceList={shop.priceList} selected={draft.extras} onChange={(extras) => set('extras', extras)} />
-            <ReferencePhoto photo={draft.photo} onChange={(photo) => set('photo', photo)} />
+            <PhotoField
+              label="Foto de referencia (opcional)"
+              alt="Tu foto de referencia"
+              hint="Si viste un pastel que te gustó, súbelo aquí."
+              photo={draft.photo}
+              onChange={(photo) => set('photo', photo)}
+            />
             <Field label="Cuéntanos el diseño" htmlFor="p-diseno" hint="Colores, temática, qué dice el letrero…">
               <textarea id="p-diseno" rows={3} value={draft.design} onChange={(e) => set('design', e.target.value)} className={`${inputClass} h-auto resize-none py-3`} />
             </Field>
@@ -408,24 +407,3 @@ function PublicForm({
   )
 }
 
-/** La foto de referencia del cliente ("quiero uno como este"), con vista previa antes de mandarla. */
-function ReferencePhoto({ photo, onChange }: { photo: Blob | undefined; onChange: (photo: Blob | undefined) => void }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <div className="text-label">Foto de referencia (opcional)</div>
-      {photo ? (
-        <div className="flex items-center gap-3">
-          <BlobPhoto blob={photo} alt="Tu foto de referencia" className="size-24 shrink-0 rounded-md" />
-          <button type="button" onClick={() => onChange(undefined)} className="inline-flex h-11 items-center gap-1 px-2 text-label text-unpaid">
-            <TrashIcon size={18} /> Quitar
-          </button>
-        </div>
-      ) : (
-        <PhotoPicker onPick={onChange} className="flex h-12 items-center justify-center gap-2 rounded-md border-[1.5px] border-dashed border-line-strong bg-surface text-label">
-          <CameraIcon size={20} /> Agregar una foto
-        </PhotoPicker>
-      )}
-      <p className="text-caption text-ink-muted">Si viste un pastel que te gustó, súbelo aquí.</p>
-    </div>
-  )
-}

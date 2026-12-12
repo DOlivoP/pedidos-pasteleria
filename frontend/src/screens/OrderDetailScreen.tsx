@@ -11,7 +11,6 @@ import { useOrders } from '../store/context'
 import type { Order, OrderPhoto } from '../types/order'
 import { capitalize, formatDayMonth, formatLongDate, formatShortDate, whenLabel } from '../utils/dates'
 import { channelSentence } from '../utils/orders'
-import { DECORATION_LABELS } from '../utils/quote'
 import { formatPrice, getPaymentSummary, totalPaid } from '../utils/payments'
 import { useNow } from '../utils/useNow'
 
@@ -71,7 +70,6 @@ export function OrderDetailScreen({ id }: { id: string }) {
             <ItemBlock key={i} item={item} separated={i > 0} />
           ))}
           <div className="h-px bg-line" />
-          <Line label="Decoración" value={DECORATION_LABELS[order.decoration]} />
           {order.extras.length > 0 && <Line label="Extras" value={order.extras.join(', ')} />}
           <div>
             <div className="text-label">Diseño y detalles extra</div>
@@ -169,7 +167,7 @@ function PaymentCard({ order }: { order: Order }) {
         </ul>
       )}
       <div className="h-px bg-line" />
-      <Line label="Falta cobrar" value={formatPrice(remaining)} strong />
+      <Line label="Por cobrar" value={formatPrice(remaining)} strong />
 
       {remaining > 0 && order.status !== 'cancelled' && !open && (
         <SecondaryButton

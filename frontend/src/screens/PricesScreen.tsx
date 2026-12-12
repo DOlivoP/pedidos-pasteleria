@@ -5,7 +5,6 @@ import { BackHeader, Field, MoneyInput, PrimaryButton, SecondaryButton, TextInpu
 import { errorMessage } from '../services/errors'
 import { usePrices, useSession } from '../store/context'
 import type { PriceList } from '../types/prices'
-import { DECORATION_LABELS } from '../utils/quote'
 
 /*
   Pantalla para que la pastelería configure sus precios. Todo el equipo la ve;
@@ -91,11 +90,8 @@ function PricesForm({ initial }: { initial: PriceList }) {
           {money('piso', 'Cada piso extra', list.extraTier, (d, n) => ({ ...d, extraTier: n }))}
         </Section>
 
-        <Section title="Por pieza">
-          <div className="flex gap-3">
-            {money('cupcake', 'Cupcake', list.cupcake, (d, n) => ({ ...d, cupcake: n }))}
-            {money('individual', 'Pastel individual', list.individual, (d, n) => ({ ...d, individual: n }))}
-          </div>
+        <Section title="Cupcakes">
+          {money('cupcake', 'Precio por pieza', list.cupcake, (d, n) => ({ ...d, cupcake: n }))}
         </Section>
 
         <Section title="Sabores" note="Cuánto cuesta de más por persona o por pieza. Escribe 0 si no cuesta de más.">
@@ -112,16 +108,6 @@ function PricesForm({ initial }: { initial: PriceList }) {
             rows={list.fillings.map((f) => ({ name: f.name, amount: f.extraPerPortion }))}
             onChange={(rows) => update((d) => ({ ...d, fillings: rows.map((r) => ({ name: r.name, extraPerPortion: r.amount })) }))}
           />
-        </Section>
-
-        <Section title="Decoración" note="Un cargo fijo por pedido.">
-          <div className="flex gap-3">
-            {(['simple', 'medium', 'elaborate'] as const).map((level) => (
-              <div key={level} className="contents">
-                {money(`deco-${level}`, DECORATION_LABELS[level], list.decoration[level], (d, n) => ({ ...d, decoration: { ...d.decoration, [level]: n } }))}
-              </div>
-            ))}
-          </div>
         </Section>
 
         <Section title="Extras" note="Cosas que se agregan con un precio fijo.">
@@ -158,9 +144,7 @@ function hasEmptyAmount(list: PriceList): boolean {
     list.cakePerPerson.sheet,
     list.extraTier,
     list.cupcake,
-    list.individual,
     list.delivery,
-    ...Object.values(list.decoration),
     ...list.flavors.filter((f) => f.name.trim()).map((f) => f.extraPerPortion),
     ...list.fillings.filter((f) => f.name.trim()).map((f) => f.extraPerPortion),
     ...list.extras.filter((e) => e.name.trim()).map((e) => e.price),

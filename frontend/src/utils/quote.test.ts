@@ -6,7 +6,7 @@ import { findOption, quoteOrder, type QuoteInput } from './quote'
 const prices = createDefaultPriceList()
 
 function input(items: OrderItem[], overrides: Partial<QuoteInput> = {}): QuoteInput {
-  return { items, decoration: 'simple', extras: [], delivery: { method: 'pickup' }, ...overrides }
+  return { items, extras: [], delivery: { method: 'pickup' }, ...overrides }
 }
 
 describe('quoteOrder', () => {
@@ -32,27 +32,26 @@ describe('quoteOrder', () => {
     expect(quote.total).toBe(40 * 45 + 250 + 20 * 8)
   })
 
-  it('cobra cupcakes e individuales por pieza', () => {
+  it('cobra los cupcakes por pieza', () => {
     const quote = quoteOrder(
       input([
         { kind: 'cupcake', quantity: 24, flavor: 'Chocolate', filling: 'Cajeta' },
-        { kind: 'individual', quantity: 6, flavor: 'Red velvet', filling: '' },
+        { kind: 'cupcake', quantity: 6, flavor: 'Red velvet', filling: '' },
       ]),
       prices,
     )
-    expect(quote.total).toBe(24 * 30 + 6 * 60 + 6 * 5)
+    expect(quote.total).toBe(30 * 30 + 6 * 5)
   })
 
-  it('suma decoración, extras y envío', () => {
+  it('suma extras y envío', () => {
     const quote = quoteOrder(
       input([{ kind: 'cupcake', quantity: 12, flavor: '', filling: '' }], {
-        decoration: 'medium',
         extras: ['Topper', 'Velas'],
         delivery: { method: 'delivery', address: 'Calle 1' },
       }),
       prices,
     )
-    expect(quote.total).toBe(12 * 30 + 200 + 80 + 30 + 80)
+    expect(quote.total).toBe(12 * 30 + 80 + 30 + 80)
   })
 
   it('no cobra un sabor o extra que no está en la lista', () => {

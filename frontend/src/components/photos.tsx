@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { compressImage } from '../utils/images'
 import { usePhotoUrl } from '../utils/usePhotoUrl'
-import { CloseIcon, ImageIcon } from './icons'
+import { CameraIcon, CloseIcon, ImageIcon, TrashIcon } from './icons'
 
 /** Una foto guardada, por su id. Mientras carga se ve un bloque gris. isPublic es para el link de clientes. */
 export function StoredPhoto({ id, alt, className = '', isPublic = false }: { id: string; alt: string; className?: string; isPublic?: boolean }) {
@@ -83,6 +83,43 @@ export function PhotoPicker({
           {error}
         </p>
       )}
+    </div>
+  )
+}
+
+/**
+ * Una foto que se escoge dentro de un formulario y se sube al guardarlo. Muestra la vista previa
+ * y un botón para quitarla. La usan el formulario público y el de nuevo pedido.
+ */
+export function PhotoField({
+  label,
+  alt,
+  hint,
+  photo,
+  onChange,
+}: {
+  label: string
+  alt: string
+  hint?: string
+  photo: Blob | undefined
+  onChange: (photo: Blob | undefined) => void
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="text-label">{label}</div>
+      {photo ? (
+        <div className="flex items-center gap-3">
+          <BlobPhoto blob={photo} alt={alt} className="size-24 shrink-0 rounded-md" />
+          <button type="button" onClick={() => onChange(undefined)} className="inline-flex h-11 items-center gap-1 px-2 text-label text-unpaid">
+            <TrashIcon size={18} /> Quitar
+          </button>
+        </div>
+      ) : (
+        <PhotoPicker onPick={onChange} className="flex h-12 items-center justify-center gap-2 rounded-md border-[1.5px] border-dashed border-line-strong bg-surface text-label">
+          <CameraIcon size={20} /> Agregar una foto
+        </PhotoPicker>
+      )}
+      {hint && <p className="text-caption text-ink-muted">{hint}</p>}
     </div>
   )
 }

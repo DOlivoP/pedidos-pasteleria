@@ -33,7 +33,8 @@ export type OrdersStore = {
     Cada cambio regresa el pedido como quedó, o undefined si falló
     (en ese caso el aviso de error ya se muestra; quien llama no tiene que hacer nada).
   */
-  createOrder: (input: CreateOrderInput) => Promise<Order | undefined>
+  /** Con foto, la sube después de crear el pedido. Si solo falla la foto, el pedido queda guardado. */
+  createOrder: (input: CreateOrderInput, photo?: Blob) => Promise<Order | undefined>
   /** version: la que tenía el pedido cuando se abrió el formulario. */
   updateOrder: (orderId: string, input: OrderInput, version: number) => Promise<Order | undefined>
   addPayment: (orderId: string, amount: number) => Promise<Order | undefined>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { errorMessage, ServiceError } from '../services/errors'
 import * as ordersService from '../services/ordersService'
-import type { Order, OrderStatus } from '../types/order'
+import type { CreateOrderInput, Order, OrderStatus } from '../types/order'
 import { OrdersContext, type LoadStatus, type Notice, type OrdersStore } from './context'
 
 /*
@@ -102,6 +102,31 @@ export function OrdersProvider({ children, onUnauthorized }: { children: ReactNo
     [showNotice, onUnauthorized],
   )
 
+  /*
+    La foto se sube con el id del pedido, así que va en un segundo paso. Si ese paso falla, el
+    pedido ya existe: se regresa igual y el aviso dice que falta la foto, para que no lo vuelvan
+    a capturar.
+  */
+  const createOrder = useCallback(
+    async (input: CreateOrderInput, photo?: Blob) => {
+      let photoFailed = false
+      const saved = await run(undefined, 'Pedido guardado', async () => {
+        const order = await ordersService.createOrder(input)
+        if (!photo) return order
+        try {
+          return await ordersService.addOrderPhoto(order.id, photo, 'reference')
+        } catch (error) {
+          console.error('No se pudo subir la foto del pedido nuevo', error)
+          photoFailed = true
+          return order
+        }
+      })
+      if (saved && photoFailed) showNotice('error', 'El pedido se guardó, pero la foto no. Agrégala desde aquí.')
+      return saved
+    },
+    [run, showNotice],
+  )
+
   const store = useMemo<OrdersStore>(
     () => ({
       status,
@@ -116,14 +141,14 @@ export function OrdersProvider({ children, onUnauthorized }: { children: ReactNo
       showSuccess: (message) => showNotice('success', message),
       showError,
       getOrder: (id) => orders.find((o) => o.id === id),
-      createOrder: (input) => run(undefined, 'Pedido guardado', () => ordersService.createOrder(input)),
+      createOrder,
       updateOrder: (id, input, version) => run(id, 'Cambios guardados', () => ordersService.updateOrder(id, input, version)),
       addPayment: (id, amount) => run(id, 'Pago registrado', () => ordersService.addPayment(id, amount)),
       setStatus: (id, newStatus) => run(id, STATUS_MESSAGES[newStatus], () => ordersService.updateOrderStatus(id, newStatus)),
       addPhoto: (id, blob, kind) => run(id, 'Foto agregada', () => ordersService.addOrderPhoto(id, blob, kind)),
       removePhoto: (id, photoId) => run(id, 'Foto quitada', () => ordersService.removeOrderPhoto(id, photoId)),
     }),
-    [orders, status, savingIds, notice, run, showNotice, showError],
+    [orders, status, savingIds, notice, run, showNotice, showError, createOrder],
   )
 
   return <OrdersContext.Provider value={store}>{children}</OrdersContext.Provider>
