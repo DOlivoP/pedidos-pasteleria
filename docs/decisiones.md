@@ -943,3 +943,62 @@ Incluir el catálogo en los pasos. Subir fotos lleva tiempo y haría la configur
 ¿Por qué tu endpoint para terminar la configuración es idempotente y por qué importa?
 
 Porque una petición puede llegar a la API, guardarse, y perderse la respuesta en el camino. La app no sabe si se guardó y lo intenta otra vez. Si la segunda llamada cambiara algo, por ejemplo la fecha, el resultado dependería de cuántas veces se reintentó. Aquí `completeSetup` solo llena la fecha si está vacía, así que una o diez llamadas dejan la base igual. La prueba de integración llama dos veces al endpoint y revisa que la fecha sea la de la primera.
+
+## 26. Servidor MCP para que un asistente de IA use los pedidos
+
+12 de diciembre de 2026, Fase 21.
+
+### Decisión
+
+La API publica un servidor MCP (Model Context Protocol) en `/mcp`. Con él, Claude o cualquier cliente compatible con MCP puede usar seis herramientas sobre los pedidos de una pastelería:
+
+| Herramienta | Qué hace |
+|---|---|
+| `list_orders` | Los pedidos con entrega entre dos fechas |
+| `search_orders` | Busca por nombre del cliente o parte de su teléfono |
+| `pending_payments` | Lo que falta cobrar, pedido por pedido y en total |
+| `pending_requests` | Las solicitudes del link público que nadie ha revisado |
+| `quote_order` | El precio sugerido con la lista de precios de la pastelería |
+| `create_order` | Crea un pedido con las mismas validaciones que la app |
+
+Solo `create_order` escribe, y lo declara en sus anotaciones (`readOnlyHint = false`). Las otras cinco se marcan como de solo lectura.
+
+Se usa el starter de Spring AI (`spring-ai-starter-mcp-server-webmvc`, versión 2.1.0) con el protocolo `STATELESS`. Las herramientas son métodos con `@McpTool` en `mcp/BakeryTools`, que llaman a los mismos servicios que los controladores.
+
+Para entrar se usa una llave de conexión. La dueña la crea en Ajustes, "Conectar con IA", y la pega en su cliente de IA, que la manda como `Authorization: Bearer pa_...`. La API guarda el SHA-256 de la llave (tabla `connection_keys`, migración V11), nunca la llave. Cada persona tiene a lo más una; crear otra reemplaza la anterior, y borrarla corta el acceso.
+
+`/mcp` tiene su propia cadena de Spring Security (`@Order(1)`), con un filtro que busca la llave en la base y deja a su dueña en el `SecurityContext`. A partir de ahí, `CurrentUserProvider` funciona igual que con el JWT, así que cada llave solo ve su pastelería.
+
+### Por qué
+
+El proyecto se llama "pedidos automáticos" y le faltaba IA. Un servidor MCP la agrega sin costo para la pastelería ni para el proyecto: el modelo lo pone el cliente que se conecta, con la cuenta de IA de la dueña. Un chat propio con la API de Anthropic cobraría cada mensaje a quien tiene la llave de la API.
+
+MCP es un estándar abierto. El mismo servidor sirve para Claude, Claude Desktop y otros clientes, sin escribir una integración para cada uno.
+
+Las herramientas llaman a los servicios y no a los repositorios. Así valen las mismas reglas que en la app: validaciones, roles, transacciones y el filtro por pastelería. El servidor MCP es otra puerta a la misma lógica, como un controlador.
+
+`STATELESS` porque Render duerme la API y la reinicia. Una sesión MCP guardada en memoria se perdería en cada reinicio, y el cliente tendría que volver a empezar. Sin estado, cada petición se atiende sola.
+
+Las herramientas no regresan los DTOs de la app. Regresan resúmenes con la cuenta ya hecha (cuánto falta pagar), la hora en la zona de la pastelería y los productos en una línea de texto. Un modelo se equivoca menos si no tiene que sumar pagos ni convertir zonas horarias.
+
+Los productos se piden como dos listas, `cakes` y `cupcakes`, en lugar de una lista con el campo `kind`. El esquema JSON que ve el modelo queda sin campos que dependen de otro.
+
+La llave usa SHA-256 y no BCrypt. BCrypt es lento a propósito para proteger secretos que se pueden adivinar, como un código de 6 dígitos. La llave son 32 bytes al azar: nadie la adivina, y un hash sin sal deja buscarla con un índice en cada petición.
+
+### Otras opciones
+
+OAuth 2.1, en el que se basa la parte de autorización de la especificación de MCP. La dueña entraría con su correo desde Claude, sin copiar ninguna llave. Pide montar un servidor de autorización completo (registro de clientes, códigos, tokens que se renuevan), y daba para una fase entera. claude.ai acepta servidores con llave en los encabezados, así que se deja como mejora.
+
+Usar el JWT de la app como llave. Vence a los 30 días y la dueña tendría que pegar uno nuevo en Claude cada mes. Además no se puede cortar el acceso del asistente sin cerrar la sesión de la app.
+
+El SDK oficial de MCP para Java sin Spring AI. Funciona, pero hay que registrar cada herramienta y escribir su esquema JSON a mano. Spring AI los saca de los métodos y sus parámetros.
+
+Un servidor MCP local (stdio) que corre en la computadora de la dueña. No sirve en claude.ai ni en el celular, y ella tendría que instalar Java.
+
+El protocolo `STREAMABLE` con sesión. Permite que el servidor mande avisos al cliente, que estas herramientas no necesitan.
+
+### Pregunta de entrevista
+
+¿Cómo te aseguras de que un asistente de IA conectado a tu API no vea los datos de otra pastelería?
+
+El asistente no elige de qué pastelería lee. Las herramientas no reciben el id de la pastelería como parámetro: lo saca `CurrentUserProvider` de la llave que llegó en el header, igual que con el JWT en la app. Los servicios y los repositorios ya filtran todo por ese id. La prueba `McpServerIntegrationTest` conecta un cliente MCP real con la llave de Ana y otro con la de Bruno, crea un pedido con cada uno y revisa que cada uno solo vea el suyo.

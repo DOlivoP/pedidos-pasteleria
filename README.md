@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/DOlivoP/Pedidos-Automaticos/actions/workflows/ci.yml/badge.svg)](https://github.com/DOlivoP/Pedidos-Automaticos/actions/workflows/ci.yml)
 
-App web para que una pastelería lleve sus pedidos desde el celular: qué lleva cada pastel, cuándo se entrega y cuánto falta por cobrar. Los clientes también pueden mandar su pedido desde un link, y llega a una bandeja para que la pastelería lo revise.
+App web para que una pastelería lleve sus pedidos desde el celular: qué lleva cada pastel, cuándo se entrega y cuánto falta por cobrar. Los clientes también pueden mandar su pedido desde un link, y llega a una bandeja para que la pastelería lo revise. Y la dueña puede conectar Claude, u otro asistente de IA, para preguntarle por sus pedidos o pedirle que capture uno a partir de un chat con su cliente.
 
 Es una app full stack: React con TypeScript en el frontend y una API REST en Java 21 con Spring Boot y PostgreSQL.
 
@@ -38,7 +38,7 @@ Los nombres y pedidos de las capturas son inventados.
 - Guarda fotos de referencia y del pastel terminado en cada pedido.
 - Tiene roles: la dueña cambia precios, marca y equipo; el resto del equipo captura y consulta.
 - Cada pastelería pone su nombre, logo y color, y la app revisa que el color se lea bien con texto blanco.
-- Se instala como app en el celular y sigue abriendo sin internet.
+- Tiene un servidor MCP: la dueña conecta Claude con una llave y le pregunta qué entrega el sábado o quién le debe, o le pega un chat de WhatsApp para que cotice y cree el pedido. El modelo lo pone su asistente, así que a la pastelería no le cuesta nada.- Se instala como app en el celular y sigue abriendo sin internet.
 
 ## Arquitectura
 
@@ -46,6 +46,7 @@ Los nombres y pedidos de las capturas son inventados.
 flowchart LR
     equipo["Dueña y equipo<br/>(celular)"] --> app
     cliente["Clientes<br/>(link público)"] --> app
+    ia["Claude u otro<br/>asistente de IA"] -->|"MCP + llave"| api
     app["App React PWA<br/>Cloudflare Pages"] -->|"REST + JWT"| api["API Spring Boot<br/>Render, en Docker"]
     api --> db[("PostgreSQL<br/>Neon")]
     api --> fotos[("Fotos en S3<br/>Backblaze B2")]
@@ -68,6 +69,7 @@ Cada decisión está explicada en [`docs/decisiones.md`](docs/decisiones.md), co
 - **Pruebas contra servicios reales.** Las pruebas de integración levantan PostgreSQL y un almacenamiento S3 en Docker con Testcontainers, en lugar de una base en memoria. GitHub Actions corre las pruebas de los dos lados en cada push (decisión 22).
 - **El dinero es `BigDecimal`**, y el precio sugerido se calcula en el servidor con las mismas reglas que en la app (decisiones 10 y 17).
 - **Límite de peticiones en el link público**, para que nadie llene la bandeja de una pastelería con solicitudes falsas (decisión 17).
+- **Servidor MCP con Spring AI.** Seis herramientas que llaman a los mismos servicios que los controladores, así que valen las mismas validaciones y el mismo filtro por pastelería. La dueña entra con una llave que la API guarda como hash SHA-256, en una cadena de Spring Security aparte para `/mcp`. Una prueba conecta un cliente MCP real y revisa que cada llave vea solo su pastelería (decisión 26).
 
 ## Correrla en tu computadora
 
@@ -127,7 +129,7 @@ Para probar en Swagger, pide el código en `POST /api/auth/code`, confírmalo en
 
 **Frontend:** React 19, TypeScript, Vite, Tailwind CSS y PWA, con pruebas en Vitest.
 
-**Backend:** Java 21, Spring Boot 4.2, Spring Data JPA, Spring Security con JWT, Bean Validation, Flyway, PostgreSQL 18 y springdoc-openapi, con pruebas en JUnit 5, Mockito, MockMvc y Testcontainers.
+**Backend:** Java 21, Spring Boot 4.2, Spring Data JPA, Spring Security con JWT, Bean Validation, Flyway, PostgreSQL 18, Spring AI (servidor MCP) y springdoc-openapi, con pruebas en JUnit 5, Mockito, MockMvc y Testcontainers.
 
 **Infraestructura:** Docker, GitHub Actions, Render, Neon, Backblaze B2, Brevo y Cloudflare Pages.
 
