@@ -10,6 +10,7 @@ import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.repository.ShopRepository;
 import com.pedidosautomaticos.api.security.CurrentUserProvider;
 import java.time.Clock;
+import java.time.ZoneId;
 import java.util.Objects;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -37,6 +38,11 @@ public class ShopService {
     /** La pastelería de quien hace la petición. */
     public ShopResponse mine() {
         return toResponse(load());
+    }
+
+    /** La zona horaria de la pastelería de quien pregunta: con ella, "el sábado a las 4" es una hora exacta. */
+    public ZoneId timeZone() {
+        return load().getTimeZone();
     }
 
     /**

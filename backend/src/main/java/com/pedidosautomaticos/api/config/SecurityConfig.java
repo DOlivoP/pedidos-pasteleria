@@ -2,9 +2,11 @@ package com.pedidosautomaticos.api.config;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.pedidosautomaticos.api.security.AuthProperties;
+import com.pedidosautomaticos.api.security.ConnectionKeyFilter;
 import com.pedidosautomaticos.api.security.ProblemAuthenticationEntryPoint;
 import com.pedidosautomaticos.api.security.RateLimitProperties;
 import com.pedidosautomaticos.api.security.UserAuthenticationConverter;
+import com.pedidosautomaticos.api.service.ConnectionKeyService;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Base64;
@@ -15,6 +17,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -29,6 +32,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -39,12 +43,18 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  * Spring Security revisa cada petición con una cadena de filtros que corre antes de llegar al
  * controlador. Aquí se dice qué rutas están abiertas, que todas las demás piden un JWT válido
  * en el header Authorization, y qué responder cuando falta.
+ *
+ * Hay dos cadenas. La del servidor MCP atiende solo /mcp y pide una llave de conexión. La
+ * general atiende todo lo demás con el JWT de la app.
  */
 @Configuration
 // Activa @PreAuthorize: las reglas de rol se escriben junto al endpoint que protegen.
 @EnableMethodSecurity
 @EnableConfigurationProperties({AuthProperties.class, RateLimitProperties.class})
 public class SecurityConfig {
+
+    /** El servidor MCP (ver mcp/PedidosTools). */
+    private static final String[] MCP_PATHS = {"/mcp", "/mcp/**"};
 
     /** Rutas que se usan sin sesión: entrar, crear cuenta, la salud de la API y Swagger. */
     private static final String[] PUBLIC_PATHS = {
@@ -56,6 +66,25 @@ public class SecurityConfig {
         // Spring reenvía aquí algunos errores; sin abrirla, un error se volvería un 401.
         "/error",
     };
+
+    /**
+     * La cadena del servidor MCP. Corre antes que la general (@Order(1)) y solo para /mcp. Ahí no
+     * se usa el JWT de la app sino la llave de conexión, que dura hasta que la dueña la borra.
+     * Lo demás es igual: sin cookies, sin sesión en el servidor y el mismo 401.
+     */
+    @Bean
+    @Order(1)
+    SecurityFilterChain mcpFilterChain(
+            HttpSecurity http, ProblemAuthenticationEntryPoint entryPoint, ConnectionKeyService keys) throws Exception {
+        http
+                .securityMatcher(MCP_PATHS)
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
+                .addFilterBefore(new ConnectionKeyFilter(keys), AnonymousAuthenticationFilter.class)
+                .exceptionHandling(errors -> errors.authenticationEntryPoint(entryPoint));
+        return http.build();
+    }
 
     @Bean
     SecurityFilterChain securityFilterChain(

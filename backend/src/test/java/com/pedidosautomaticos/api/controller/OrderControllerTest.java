@@ -22,6 +22,7 @@ import com.pedidosautomaticos.api.exception.NotFoundException;
 import com.pedidosautomaticos.api.config.SecurityConfig;
 import com.pedidosautomaticos.api.security.ProblemAuthenticationEntryPoint;
 import com.pedidosautomaticos.api.security.UserAuthenticationConverter;
+import com.pedidosautomaticos.api.service.ConnectionKeyService;
 import com.pedidosautomaticos.api.service.OrderService;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -74,6 +75,10 @@ class OrderControllerTest {
     // alguien con sesión sin pasar por un JWT.
     @MockitoBean
     private UserAuthenticationConverter userConverter;
+
+    // También lo pide SecurityConfig, para la cadena del servidor MCP. Estas pruebas no llegan a /mcp.
+    @MockitoBean
+    private ConnectionKeyService connectionKeys;
 
     private OrderResponse sampleResponse(UUID id) {
         return new OrderResponse(

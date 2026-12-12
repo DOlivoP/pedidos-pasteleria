@@ -1,5 +1,6 @@
 package com.pedidosautomaticos.api.service;
 
+import com.pedidosautomaticos.api.dto.order.OrderItemDto;
 import com.pedidosautomaticos.api.dto.price.ExtraOptionDto;
 import com.pedidosautomaticos.api.dto.price.FlavorOptionDto;
 import com.pedidosautomaticos.api.dto.price.PriceListDto;
@@ -48,6 +49,15 @@ public class PriceListService {
     @Transactional(readOnly = true)
     public PriceList forShop(UUID shopId) {
         return priceLists.findById(shopId).orElseGet(() -> PriceList.defaults(shopId));
+    }
+
+    /**
+     * El precio sugerido con la lista de la pastelería de quien pregunta. Corre en una transacción
+     * porque las opciones de la lista (sabores, rellenos, extras) se leen de la base al usarlas.
+     */
+    @Transactional(readOnly = true)
+    public QuoteCalculator.Quote quote(List<OrderItemDto> items, List<String> extras, boolean homeDelivery) {
+        return QuoteCalculator.quote(items, extras, homeDelivery, forShop(currentUser.get().shopId()));
     }
 
     public PriceListDto update(PriceListDto request) {

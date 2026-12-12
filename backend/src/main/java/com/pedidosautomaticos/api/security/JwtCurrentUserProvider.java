@@ -12,12 +12,15 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.stereotype.Component;
 
 /**
- * Saca a la persona del JWT de la petición.
+ * Saca a la persona de la petición: de su JWT o de su llave de conexión.
  *
  * Cuando el token es válido, Spring Security lo deja en el SecurityContext antes de llamar al
  * controlador. El SecurityContext es de cada petición (vive en el hilo que la atiende), así
  * que dos peticiones al mismo tiempo no se mezclan. El rol no viene del token: lo puso
  * UserAuthenticationConverter después de leerlo de la base.
+ *
+ * Las peticiones al servidor MCP no traen JWT sino una llave de conexión. Para ellas,
+ * ConnectionKeyFilter deja una ConnectionKeyAuthentication con la persona ya armada.
  */
 @Component
 public class JwtCurrentUserProvider implements CurrentUserProvider {
@@ -30,6 +33,10 @@ public class JwtCurrentUserProvider implements CurrentUserProvider {
     @Override
     public Optional<CurrentUser> find() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        // Una petición al servidor MCP: el filtro de la llave ya dejó a la persona lista.
+        if (authentication instanceof ConnectionKeyAuthentication key) {
+            return Optional.of(key.getPrincipal());
+        }
         if (!(authentication instanceof JwtAuthenticationToken token)) {
             return Optional.empty();
         }

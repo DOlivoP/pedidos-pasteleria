@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.pedidosautomaticos.api.config.SecurityConfig;
 import com.pedidosautomaticos.api.security.ProblemAuthenticationEntryPoint;
 import com.pedidosautomaticos.api.security.UserAuthenticationConverter;
+import com.pedidosautomaticos.api.service.ConnectionKeyService;
 import com.pedidosautomaticos.api.service.HealthService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +36,10 @@ class HealthControllerTest {
     // SecurityConfig lo pide para leer el rol de la base; /api/health no lo usa.
     @MockitoBean
     private UserAuthenticationConverter userConverter;
+
+    // También lo pide SecurityConfig, para la cadena del servidor MCP.
+    @MockitoBean
+    private ConnectionKeyService connectionKeys;
 
     @Test
     void respondeOkCuandoLaBaseContesta() throws Exception {

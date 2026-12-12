@@ -29,6 +29,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -86,6 +87,19 @@ public class OrderService {
             throw new InvalidRequestException("Pide como máximo dos años de pedidos a la vez.");
         }
         return orders.findDeliveriesBetween(currentUser.get().shopId(), from, to).stream()
+                .map(mapper::toResponse)
+                .toList();
+    }
+
+    /** Los pedidos de un cliente, buscado por nombre o teléfono. Los más recientes primero. */
+    @Transactional(readOnly = true)
+    public List<OrderResponse> searchByCustomer(String text, int limit) {
+        String clean = text == null ? "" : text.trim();
+        if (clean.length() < 2) {
+            throw new InvalidRequestException("Escribe al menos dos letras o números para buscar.");
+        }
+        String digits = clean.replaceAll("[^0-9]", "");
+        return orders.searchByCustomer(currentUser.get().shopId(), clean, digits, PageRequest.of(0, limit)).stream()
                 .map(mapper::toResponse)
                 .toList();
     }
