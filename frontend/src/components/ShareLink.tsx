@@ -1,0 +1,72 @@
+import { useState } from 'react'
+import type { Shop } from '../services/shopService'
+import { ChatIcon, CopyIcon, ShareIcon } from './icons'
+import { Card } from './ui'
+
+/**
+ * La dirección del formulario para clientes de una pastelería.
+ * TODO backend: con un dominio propio sería algo como pedidos.app/mi-pasteleria.
+ */
+function shopLink(slug: string): string {
+  return `${window.location.origin}${window.location.pathname}#/p/${slug}`
+}
+
+/**
+ * El link que la pastelería pega en su WhatsApp, Facebook o Instagram, con botones para copiarlo,
+ * compartirlo y abrirlo. Con whatsapp, agrega uno para mandarlo directo por WhatsApp.
+ */
+export function ShareLink({ shop, whatsapp = false }: { shop: Shop; whatsapp?: boolean }) {
+  const [copied, setCopied] = useState(false)
+  const url = shopLink(shop.slug)
+  const message = `Haz tu pedido en ${shop.name}`
+  const canShare = typeof navigator.share === 'function'
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2500)
+    } catch {
+      // Sin permiso para el portapapeles: el link queda a la vista para copiarlo a mano.
+      window.prompt('Copia el link:', url)
+    }
+  }
+
+  const buttonClass = 'flex h-11 flex-1 basis-0 items-center justify-center gap-2 rounded-md border-[1.5px] border-line-strong bg-surface text-label text-ink'
+  return (
+    <Card>
+      <div>
+        <div className="font-bold">Link para clientes</div>
+        <div className="text-caption text-ink-muted">Con este link tus clientes te mandan su pedido. Llega a Solicitudes.</div>
+      </div>
+      <div className="rounded-md bg-muted px-3 py-2 text-label font-normal break-all">{url}</div>
+      <div className="flex gap-2">
+        <button type="button" onClick={() => void copy()} className={buttonClass}>
+          <CopyIcon size={18} />
+          <span aria-live="polite">{copied ? 'Copiado' : 'Copiar'}</span>
+        </button>
+        {canShare && (
+          <button type="button" onClick={() => void navigator.share({ title: shop.name, text: message, url }).catch(() => {})} className={buttonClass}>
+            <ShareIcon size={18} />
+            Compartir
+          </button>
+        )}
+        <a href={url} target="_blank" rel="noreferrer" className={`${buttonClass} no-underline`}>
+          Abrir
+        </a>
+      </div>
+      {whatsapp && (
+        // Sin número, WhatsApp deja escoger a quién mandarlo.
+        <a
+          href={`https://wa.me/?text=${encodeURIComponent(`${message}: ${url}`)}`}
+          target="_blank"
+          rel="noreferrer"
+          className="flex h-11 items-center justify-center gap-2 rounded-md bg-primary text-label font-bold text-white no-underline"
+        >
+          <ChatIcon size={18} />
+          Mandar por WhatsApp
+        </a>
+      )}
+    </Card>
+  )
+}

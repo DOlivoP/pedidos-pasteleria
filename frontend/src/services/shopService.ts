@@ -15,14 +15,17 @@ export type Shop = {
   primaryColor: string
   /** La foto del logo. Sin logo, la app dibuja la inicial del nombre. */
   logoPhotoId: string | null
+  /** Si la dueña ya terminó o saltó la configuración inicial. Mientras sea false, la app se la muestra al entrar. */
+  setupCompleted: boolean
 }
 
-export type BrandInput = Omit<Shop, 'id'>
+export type BrandInput = Omit<Shop, 'id' | 'setupCompleted'>
 
 /*
   Con la API:
     GET /api/shop         -> la pastelería y su marca
     PUT /api/shop/brand   -> cambia nombre, link, color y logo. Solo la dueña (403); 409 si otra pastelería ya usa el link
+    POST /api/shop/setup-complete -> marca la configuración inicial como terminada. Solo la dueña (403)
   En modo muestra solo hay una pastelería: la de brand.ts, con los cambios guardados en localStorage.
 */
 
@@ -30,7 +33,7 @@ const KEY = 'shop.v1'
 
 /** La pastelería del modo muestra. La usan también el link público y sus fotos. */
 export function readStoredShop(): Shop {
-  const defaults: Shop = { id: brand.slug, name: brand.name, slug: brand.slug, primaryColor: brand.primaryColor, logoPhotoId: null }
+  const defaults: Shop = { id: brand.slug, name: brand.name, slug: brand.slug, primaryColor: brand.primaryColor, logoPhotoId: null, setupCompleted: true }
   return { ...defaults, ...readJson<Partial<Shop>>(KEY) }
 }
 
@@ -65,6 +68,7 @@ export async function updateBrand(input: BrandInput): Promise<Shop> {
     slug: input.slug.trim(),
     primaryColor: normalizeColor(input.primaryColor)!,
     logoPhotoId: input.logoPhotoId,
+    setupCompleted: previous.setupCompleted,
   }
   writeJson(KEY, saved)
   // Igual que en la API: el logo anterior se borra cuando el nuevo ya quedó guardado.
@@ -87,4 +91,21 @@ export function readCachedBrand(): CachedBrand {
 
 export function cacheBrand(value: CachedBrand): void {
   writeJson(CACHE_KEY, { name: value.name, primaryColor: value.primaryColor, logoPhotoId: value.logoPhotoId })
+}
+
+export async function completeSetup(): Promise<Shop> {
+  if (isApiEnabled()) return apiRequest<Shop>('POST', '/shop/setup-complete')
+  await simulateNetwork()
+  requireOwner()
+  const saved: Shop = { ...readStoredShop(), setupCompleted: true }
+  writeJson(KEY, saved)
+  return saved
+}
+
+/**
+ * Solo modo muestra: al crear una cuenta, la pastelería queda sin configurar para que se vean
+ * los pasos iniciales. Con la API, cada cuenta nueva trae su propia pastelería sin configurar.
+ */
+export function resetSetupForNewAccount(): void {
+  writeJson(KEY, { ...readStoredShop(), setupCompleted: false })
 }

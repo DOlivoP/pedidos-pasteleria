@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { CopyIcon, ForwardIcon, ShareIcon } from '../components/icons'
+import { ForwardIcon } from '../components/icons'
 import { Link } from '../components/Link'
+import { ShareLink } from '../components/ShareLink'
 import { BackHeader, Card } from '../components/ui'
 import { getMyShop, type Shop } from '../services/shopService'
 import { useSession } from '../store/context'
@@ -53,14 +54,10 @@ export function SettingsScreen() {
   )
 }
 
-/**
- * El link que la pastelería pega en su WhatsApp, Facebook o Instagram.
- * TODO backend: con un dominio propio sería algo como pedidos.app/mi-pasteleria.
- */
+/** La tarjeta del link para clientes, con sus estados de carga y error. */
 function ShareLinkCard() {
   const [shop, setShop] = useState<Shop>()
   const [failed, setFailed] = useState(false)
-  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -86,47 +83,5 @@ function ShareLinkCard() {
       </Card>
     )
   }
-  return <ShareLink shop={shop} copied={copied} onCopied={setCopied} />
-}
-
-function ShareLink({ shop, copied, onCopied: setCopied }: { shop: Shop; copied: boolean; onCopied: (copied: boolean) => void }) {
-  const url = `${window.location.origin}${window.location.pathname}#/p/${shop.slug}`
-  const canShare = typeof navigator.share === 'function'
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(url)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 2500)
-    } catch {
-      // Sin permiso para el portapapeles: el link queda a la vista para copiarlo a mano.
-      window.prompt('Copia el link:', url)
-    }
-  }
-
-  const buttonClass = 'flex h-11 flex-1 basis-0 items-center justify-center gap-2 rounded-md border-[1.5px] border-line-strong bg-surface text-label text-ink'
-  return (
-    <Card>
-      <div>
-        <div className="font-bold">Link para clientes</div>
-        <div className="text-caption text-ink-muted">Con este link tus clientes te mandan su pedido. Llega a Solicitudes.</div>
-      </div>
-      <div className="rounded-md bg-muted px-3 py-2 text-label font-normal break-all">{url}</div>
-      <div className="flex gap-2">
-        <button type="button" onClick={() => void copy()} className={buttonClass}>
-          <CopyIcon size={18} />
-          <span aria-live="polite">{copied ? 'Copiado' : 'Copiar'}</span>
-        </button>
-        {canShare && (
-          <button type="button" onClick={() => void navigator.share({ title: shop.name, text: `Haz tu pedido en ${shop.name}`, url }).catch(() => {})} className={buttonClass}>
-            <ShareIcon size={18} />
-            Compartir
-          </button>
-        )}
-        <a href={url} target="_blank" rel="noreferrer" className={`${buttonClass} no-underline`}>
-          Abrir
-        </a>
-      </div>
-    </Card>
-  )
+  return <ShareLink shop={shop} />
 }

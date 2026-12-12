@@ -155,7 +155,16 @@ export type BrandStore = {
   setBrand: (brand: CurrentBrand) => void
   /** Pide la marca a la API. Se llama al entrar a la cuenta. */
   refresh: () => void
+  /**
+   * Si falta la configuración inicial. "unknown" mientras llega la pastelería; si no se pudo
+   * cargar queda en "done", para no detener la app por eso.
+   */
+  setup: SetupStatus
+  /** Después de terminar o saltar la configuración inicial. */
+  finishSetup: () => void
 }
+
+export type SetupStatus = 'unknown' | 'pending' | 'done'
 
 export const BrandContext = createContext<BrandStore | null>(null)
 

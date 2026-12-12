@@ -5,6 +5,7 @@ import { apiRequest, isApiEnabled } from './http'
 import { newId, readJson, simulateNetwork, writeJson } from './mock/network'
 import { DEMO_ACCOUNTS, type Account } from './mock/users'
 import { clearSession, readSession, writeSession } from './session'
+import { resetSetupForNewAccount } from './shopService'
 
 /*
   Inicio de sesión con código, sin contraseñas. La persona escribe su correo,
@@ -123,6 +124,7 @@ export async function verifyCode(emailText: string, code: string): Promise<AuthS
       role: 'owner',
     }
     writeAccounts([...readAccounts(), account])
+    resetSetupForNewAccount()
   }
   if (account.removedAt) throw new ServiceError('not-found', REMOVED_MESSAGE)
 

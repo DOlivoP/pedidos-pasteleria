@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { brand } from '../config/brand'
-import { requestLoginCode, verifyCode } from './authService'
+import { requestLoginCode, requestSignupCode, verifyCode } from './authService'
 import { getBlob } from './mock/photoStore'
 import { uploadPhoto } from './photosService'
 import { getPublicShop } from './requestsService'
-import { cacheBrand, getMyShop, readCachedBrand, updateBrand, type BrandInput } from './shopService'
+import { cacheBrand, completeSetup, getMyShop, readCachedBrand, updateBrand, type BrandInput } from './shopService'
 
 const png = () => new Blob([new Uint8Array(4)], { type: 'image/png' })
 
@@ -51,6 +51,26 @@ describe('shopService', () => {
     expect(await getBlob(second)).toBeDefined()
   })
 
+  it('una cuenta nueva ve la configuración inicial hasta que la termina', async () => {
+    expect((await getMyShop()).setupCompleted).toBe(true)
+
+    const { demoCode } = await requestSignupCode('Marta', 'Dulce Marta', 'marta@ejemplo.com')
+    await verifyCode('marta@ejemplo.com', demoCode!)
+    expect((await getMyShop()).setupCompleted).toBe(false)
+
+    // Guardar la marca no la da por terminada; eso solo lo hace completeSetup.
+    await updateBrand(input())
+    expect((await getMyShop()).setupCompleted).toBe(false)
+    expect((await completeSetup()).setupCompleted).toBe(true)
+    expect(await getMyShop()).toMatchObject({ name: 'Dulce Lupe', setupCompleted: true })
+  })
+
+  it('solo la dueña termina la configuración inicial', async () => {
+    const { demoCode } = await requestLoginCode('luis@ejemplo.com')
+    await verifyCode('luis@ejemplo.com', demoCode!)
+    await expect(completeSetup()).rejects.toMatchObject({ code: 'forbidden' })
+  })
+
   it('recuerda la última marca en el dispositivo', () => {
     expect(readCachedBrand()).toEqual({ name: brand.name, primaryColor: brand.primaryColor, logoPhotoId: null })
     cacheBrand({ name: 'Dulce Lupe', primaryColor: '#9d174d', logoPhotoId: 'logo-1' })
@@ -82,5 +102,15 @@ describe('shopService con la API', () => {
     expect(JSON.parse(init.body)).toEqual(input())
 
     await expect(updateBrand(input({ slug: 'otra' }))).rejects.toMatchObject({ code: 'conflict', message: 'Otra pastelería ya usa ese link. Prueba con otro.' })
+  })
+
+  it('termina la configuración inicial con POST', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ id: 's1', ...input(), setupCompleted: true }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    expect(await completeSetup()).toMatchObject({ setupCompleted: true })
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/shop/setup-complete')
+    expect(init.method).toBe('POST')
   })
 })

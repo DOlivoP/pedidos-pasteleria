@@ -17,6 +17,7 @@ import { RequestsScreen } from './screens/RequestsScreen'
 import { SearchScreen } from './screens/SearchScreen'
 import { BrandScreen } from './screens/BrandScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
+import { SetupScreen } from './screens/SetupScreen'
 import { TeamScreen } from './screens/TeamScreen'
 import { TodayScreen } from './screens/TodayScreen'
 import { BrandProvider } from './store/BrandProvider'
@@ -64,6 +65,26 @@ function CurrentScreen() {
   }
 }
 
+/**
+ * La pantalla de la ruta, o la configuración inicial si la dueña todavía no la hace. Mientras
+ * llega la pastelería se muestra el logo, para que no aparezca Hoy y luego cambie de golpe.
+ */
+function Main() {
+  const { user } = useSession()
+  const { setup } = useBrand()
+  if (user?.role === 'owner') {
+    if (setup === 'unknown') {
+      return (
+        <div className="flex h-full items-center justify-center" aria-busy="true">
+          <LogoFull />
+        </div>
+      )
+    }
+    if (setup === 'pending') return <SetupScreen />
+  }
+  return <CurrentScreen />
+}
+
 function Shell() {
   const { status, expire } = useSession()
   const { refresh: refreshBrand } = useBrand()
@@ -92,7 +113,7 @@ function Shell() {
       <PricesProvider>
         <RequestsProvider onUnauthorized={expire}>
           <CatalogProvider>
-            <CurrentScreen />
+            <Main />
             <Toast />
           </CatalogProvider>
         </RequestsProvider>
