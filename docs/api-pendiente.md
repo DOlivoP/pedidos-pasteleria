@@ -108,6 +108,7 @@ Las fotos de modelos visibles las ve cualquiera, porque salen en el link. Las de
 | `POST /api/requests/{id}/reject` | Sí | Hecho (Fase 11) | Rechaza la solicitud. 409 si ya se revisó |
 | `GET /api/shop` | Sí | Hecho (Fase 11) | La pastelería de quien entró, con su marca y el slug de su link |
 | `PUT /api/shop/brand` | Sí | Hecho (Fase 13) | Solo el admin. Cambia nombre, link, color y logo. 400 si el color no pasa AA, 409 si otra pastelería ya usa el link |
+| `DELETE /api/shop` | Sí | Hecho (Fase 22) | Solo el admin. Borra la pastelería con sus pedidos, fotos y equipo. No se puede deshacer |
 
 Los endpoints públicos y los de pedir código tienen un límite por hora: 5 solicitudes por IP, 3 por teléfono y 10 códigos por IP. Los contadores viven en memoria (decisión 17). Al publicar la API detrás de un proxy hay que configurar `server.forward-headers-strategy` para que el límite use la IP del cliente. Aceptar no tiene endpoint propio: es `POST /api/orders` con `requestId`.
 

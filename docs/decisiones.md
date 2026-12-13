@@ -1002,3 +1002,41 @@ El protocolo `STREAMABLE` con sesión. Permite que el servidor mande avisos al c
 ¿Cómo te aseguras de que un asistente de IA conectado a tu API no vea los datos de otra pastelería?
 
 El asistente no elige de qué pastelería lee. Las herramientas no reciben el id de la pastelería como parámetro: lo saca `CurrentUserProvider` de la llave que llegó en el header, igual que con el JWT en la app. Los servicios y los repositorios ya filtran todo por ese id. La prueba `McpServerIntegrationTest` conecta un cliente MCP real con la llave de Ana y otro con la de Bruno, crea un pedido con cada uno y revisa que cada uno solo vea el suyo.
+
+## 27. Borrar la pastelería
+
+12 de diciembre de 2026, Fase 22.
+
+### Decisión
+
+Al final de Ajustes, solo para el admin, hay una tarjeta "Borrar pastelería" con un botón rojo. Al tocarlo, el navegador pide confirmarlo con `window.confirm`, igual que al borrar un modelo del catálogo. Si la persona acepta, la app llama a `DELETE /api/shop` y, al terminar, regresa a la pantalla de entrada con el aviso "Borramos tu pastelería con todos sus datos."
+
+El borrado es real, no una baja suave. `ShopDeletionService` borra con SQL directo (`JdbcTemplate`), tabla por tabla y en una sola transacción: solicitudes, catálogo, pedidos (con sus productos, pisos, extras, pagos y fotos por `ON DELETE CASCADE`), fotos, lista de precios, códigos de entrada pendientes, personas (con sus llaves de conexión por cascada) y al final la pastelería. Los archivos de las fotos se borran del almacenamiento hasta que la transacción se confirma, con el mismo aviso `PhotoFileEvents.Discarded` que ya usaba `PhotoService`.
+
+En modo muestra solo hay una pastelería, así que borrarla limpia todo lo que la muestra guardó en el navegador (localStorage e IndexedDB) y la muestra vuelve a empezar con sus datos de ejemplo.
+
+### Por qué
+
+Quien prueba la demo desde el portafolio crea una pastelería con su correo y luego no tenía forma de borrarla. Además, la ley mexicana de datos personales da derecho a pedir que se borren tus datos (la cancelación de los derechos ARCO). Sin este botón, habría que hacerlo a mano en la base.
+
+Borrado real porque ya nadie de la pastelería sigue. La baja suave de una persona del equipo existe para que su nombre se quede en los pedidos y pagos que hizo; aquí esos pedidos también se van, así que no hay historial que cuidar. Y los datos de los clientes de la pastelería (nombres y teléfonos) no tienen por qué quedarse.
+
+SQL directo porque con JPA habría que cargar cada pedido con sus productos y fotos solo para borrarlo, y cuidar el orden en que Hibernate manda cada `DELETE`. Con SQL, cada tabla se vacía con una sentencia y el orden queda escrito en el código, de la tabla que apunta a la tabla apuntada.
+
+Solo una confirmación, sin escribir el nombre de la pastelería. Cada persona tiene una sola pastelería, así que no hay riesgo de borrar la equivocada, y el botón está al final de Ajustes, separado de lo demás.
+
+### Otras opciones
+
+Pedir que se escriba el nombre de la pastelería antes de borrar, como GitHub al borrar un repositorio. Protege mejor contra un toque por error, pero aquí agregaba un paso sin evitar un error real.
+
+Pedir un código nuevo por correo antes de borrar. Protege si alguien deja la sesión abierta en un celular prestado. Se puede agregar después reutilizando el flujo de los códigos de entrada.
+
+Borrado suave de la pastelería (una columna `deleted_at`) con un plazo para arrepentirse antes de borrar de verdad. Necesita un trabajo programado que borre al vencer el plazo, y mientras tanto los datos se quedan.
+
+`ON DELETE CASCADE` en todas las llaves foráneas hacia `shops`, para que un solo `DELETE FROM shops` se llevara todo. Habría que cambiar varias migraciones con una nueva, y un `DELETE` mal puesto en otra parte del código podría llevarse más de lo esperado.
+
+### Pregunta de entrevista
+
+Si el borrado de las filas sale bien pero falla el borrado de un archivo en S3, ¿qué pasa?
+
+La base y el almacenamiento son dos sistemas, y una transacción de PostgreSQL no puede deshacer un archivo de S3. Por eso los archivos se borran después del commit, con `@TransactionalEventListener(phase = AFTER_COMMIT)`. Si la base falla, se deshace todo y las fotos siguen completas. Si la base se confirma y falla S3, queda un archivo sin fila: ocupa espacio pero nadie lo puede ver, y se anota en el log. Ese es el lado seguro: nunca queda una fila apuntando a un archivo que ya no existe.
