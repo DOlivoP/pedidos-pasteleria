@@ -1,6 +1,7 @@
 package com.pedidosautomaticos.api.controller;
 
 import com.pedidosautomaticos.api.dto.shop.ShopResponse;
+import com.pedidosautomaticos.api.service.ShopDeletionService;
 import com.pedidosautomaticos.api.service.ShopService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -8,12 +9,15 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import com.pedidosautomaticos.api.dto.shop.BrandInput;
 import jakarta.validation.Valid;
 import com.pedidosautomaticos.api.security.Roles;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -23,9 +27,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class ShopController {
 
     private final ShopService shops;
+    private final ShopDeletionService deletion;
 
-    public ShopController(ShopService shops) {
+    public ShopController(ShopService shops, ShopDeletionService deletion) {
         this.shops = shops;
+        this.deletion = deletion;
     }
 
     @GetMapping
@@ -46,5 +52,13 @@ public class ShopController {
     @Operation(summary = "Marca la configuración inicial como terminada. Solo admin (403 si no). Repetirla no cambia nada")
     public ShopResponse completeSetup() {
         return shops.completeSetup();
+    }
+
+    @PreAuthorize(Roles.OWNER_ONLY)
+    @DeleteMapping
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Borra la pastelería con sus pedidos, fotos y equipo. Solo admin (403 si no). No se puede deshacer")
+    public void delete() {
+        deletion.deleteMine();
     }
 }
