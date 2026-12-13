@@ -99,7 +99,7 @@ Si el remitente es de Gmail y lo manda Brevo, algunos correos pueden caer en spa
    - Language o Runtime: Docker. Render encuentra el `Dockerfile` solo.
    - Instance Type: **Free**. Render deja marcado por defecto el plan de $7 al mes; revisa que abajo diga `$0 / month` antes de crear.
 4. En Environment Variables, toca "Add from .env" y pega tu lista completa. Para `CORS_ALLOWED_ORIGINS` pon la dirección que tendrá la app, `https://NOMBRE-DEL-PROYECTO.pages.dev`, con el nombre que vas a usar en Cloudflare (la API no arranca si esa variable falta). Después revisa que `MAIL_FROM` haya quedado completa: es la única con un espacio.
-5. En la configuración avanzada, pon `/api/health` como Health Check Path. Si aparece la opción Auto-Deploy con "After CI Checks Pass", escógela: así solo se publica lo que pasó el CI.
+5. En la configuración avanzada, pon `/api/health` como Health Check Path. En Auto-Deploy deja "On Commit". La opción "After CI Checks Pass" suena más segura, pero aquí Render dejó de desplegar push con el CI en verde y no dejó ningún aviso. Con "On Commit" el CI te sigue avisando en GitHub si algo se rompe, y si la API nueva no arranca, Render deja corriendo la anterior.
 6. Crea el servicio. La primera vez tarda varios minutos: construye la imagen y Flyway crea las tablas.
 7. Abre `https://TU-API.onrender.com/api/health`. Debe responder `{"status":"ok","database":"ok"}`.
 
