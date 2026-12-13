@@ -1040,3 +1040,50 @@ Borrado suave de la pastelería (una columna `deleted_at`) con un plazo para arr
 Si el borrado de las filas sale bien pero falla el borrado de un archivo en S3, ¿qué pasa?
 
 La base y el almacenamiento son dos sistemas, y una transacción de PostgreSQL no puede deshacer un archivo de S3. Por eso los archivos se borran después del commit, con `@TransactionalEventListener(phase = AFTER_COMMIT)`. Si la base falla, se deshace todo y las fotos siguen completas. Si la base se confirma y falla S3, queda un archivo sin fila: ocupa espacio pero nadie lo puede ver, y se anota en el log. Ese es el lado seguro: nunca queda una fila apuntando a un archivo que ya no existe.
+
+## 28. Rediseño del flujo: menos pantallas y productos con opciones
+
+13 de diciembre de 2026, bocetos del rediseño.
+
+### Decisión
+
+Antes de agregar las estadísticas se rehízo el flujo de lo que ya existía. Los bocetos de 27 pantallas de celular cambian la app así:
+
+- Hoy y Búsqueda se juntan en Pedidos, con las pestañas Hoy, Próximos y Por cobrar. La barra de abajo queda en Pedidos, Calendario, Solicitudes y Ajustes.
+- Lista de precios, Catálogo y Modelo se juntan en Productos. Cada producto tiene grupos de opciones, y cada grupo dice si es obligatorio, si se elige una o varias opciones y si define el precio o suma al precio.
+- El catálogo vive dentro de cada producto. Un modelo guarda sus fotos y las opciones que lleva, y su precio se calcula con esas opciones.
+- Las solicitudes se vuelven pedido con el mismo formulario de pedido, ya lleno, en lugar de tener su propio formulario.
+- El link para clientes usa los mismos productos. El cliente elige un modelo, ve cómo es y puede editarlo. Arriba tiene un botón para escribirle a la pastelería por WhatsApp.
+- Ajustes suma "Tu link": recibir solicitudes sí o no, WhatsApp, horario, días de anticipación, dirección y costo del envío.
+- La configuración inicial pregunta qué vende la pastelería y crea esos productos con precios de ejemplo.
+- Los textos de ayuda se pueden cerrar.
+- No hay estado "Listo" entre Por entregar y Entregado.
+- El pedido no guarda la forma de pago.
+
+### Por qué
+
+La app nació para una pastelería que solo vendía pasteles y cupcakes. Por eso los precios estaban fijos en el código: tanto por persona y tanto por pieza. Con productos y opciones definidos por cada pastelería, la misma app sirve para una que vende galletas, pays o mesas de postres.
+
+Juntar pantallas quita pasos. Antes, para cambiar un precio y ver cómo se veía en el catálogo, había que entrar a dos pantallas distintas de Ajustes. Ahora todo lo de un producto está en un solo lugar.
+
+Las solicitudes usan el mismo formulario porque al aceptar una hay que hacer lo mismo que al crear un pedido: revisar el precio y anotar el anticipo. Un segundo formulario se habría separado del primero con el tiempo.
+
+El estado "Listo" se descartó porque la pastelería no lo necesita: lo que importa es si ya se entregó. La forma de pago tampoco se guarda, porque un mismo pedido se paga de varias formas (el anticipo por transferencia y el resto en efectivo). Preguntarla en cada pago era un paso extra para un dato que nadie consulta.
+
+Las ayudas se cierran porque quien usa la app a diario ya sabe para qué sirve cada pantalla, y un letrero fijo se vuelve ruido.
+
+### Otras opciones
+
+Rediseñar solo lo visual y conservar las pantallas. Era más rápido, pero los problemas de flujo de la crítica de diseño, como la búsqueda separada o los precios y el catálogo en pantallas distintas, se habrían quedado.
+
+Un catálogo general, aparte de los productos. Es más simple de programar, pero el cliente tendría que buscar entre todos los modelos y la pastelería tendría que repetir las opciones en cada uno.
+
+Precio guardado en cada modelo. Es más fácil de entender, pero cada vez que sube un precio habría que actualizar el catálogo a mano.
+
+Un límite de pedidos por día que bloquee el link. Se dejó para después: por ahora el detalle de la solicitud solo avisa cuántas entregas hay ese día.
+
+### Pregunta de entrevista
+
+¿Por qué el precio de un modelo del catálogo se calcula en lugar de guardarse?
+
+Porque si se guarda, hay dos fuentes del mismo dato: el precio de las opciones y el precio del modelo. Cuando la pastelería sube el precio del tamaño mediano, los modelos medianos quedarían con el precio viejo hasta que alguien los edite. Calculado, el modelo solo guarda qué opciones lleva, y el precio siempre sale de la lista actual. El precio que sí se guarda es el del pedido, porque ese es un acuerdo con el cliente y no debe cambiar cuando cambian los precios.

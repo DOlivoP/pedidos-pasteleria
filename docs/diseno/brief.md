@@ -40,13 +40,44 @@ No se separa en dos apps porque las dos partes comparten servicios, tipos, sesi�
 
 Se rehace el flujo, no solo lo visual: qué ve primero quien abre la app, cómo se navega, cómo se crea un pedido y dónde viven los cobros y las estadísticas. La capa de servicios y la API se mantienen mientras no haga falta cambiarlas.
 
-Orden de los bocetos:
+Antes de agregar cosas nuevas se mejoró lo que ya existía, así que el orden cambió. Bocetos terminados, todos en celular:
 
-1. El formulario de pedido, en celular.
-2. El panel de estadísticas, en computadora.
-3. Hoy y el detalle del pedido, en celular.
-4. La lista de pedidos y el catálogo de productos, en computadora.
-5. La portada de muestra del portafolio y el resto.
+1. El formulario de pedido.
+2. Pedidos y el detalle del pedido.
+3. Calendario.
+4. Productos y su catálogo.
+5. Solicitudes y el link para clientes.
+6. Ajustes, Personalizar y Tu link.
+7. Entrar y la configuración inicial.
+
+Faltan, en este orden:
+
+1. El panel de estadísticas, en computadora.
+2. La lista de pedidos y los productos, en computadora.
+3. La portada de muestra del portafolio.
+
+## El mapa de la app
+
+La navegación de abajo tiene cuatro secciones: Pedidos, Calendario, Solicitudes y Ajustes.
+
+- **Pedidos** junta lo que antes eran Hoy y Búsqueda. Arriba está el buscador, y debajo las pestañas Hoy, Próximos y Por cobrar. El botón de nuevo pedido está siempre a la vista.
+- **El detalle del pedido** muestra primero el estado y cuánto falta para la entrega. Tiene botones para llamar y escribir por WhatsApp, registra pagos en una hoja que sube desde abajo y deja marcar el pedido como entregado con un botón fijo.
+- **Calendario** usa el mismo calendario que el formulario. Cada día muestra cuántos pedidos tiene, y el botón de nuevo pedido lleva la fecha del día elegido.
+- **Productos** junta la lista de precios, el catálogo y los modelos. Cada producto tiene grupos de opciones y su propio catálogo de fotos.
+- **Solicitudes** se vuelven pedido con el mismo formulario, ya lleno. El detalle avisa si ese día ya hay muchas entregas.
+- **El link para clientes** usa los mismos productos y opciones que la app. Arriba tiene un botón para escribirle a la pastelería por WhatsApp.
+- **Ajustes** es una lista corta: la pastelería (nombre, logo y paleta), Productos, Tu link, Equipo y Conectar con IA.
+- **La configuración inicial** tiene tres pasos: nombre, paleta y qué vende. Cada producto que se marca se crea con opciones y precios de ejemplo.
+
+Reglas que valen para todas las pantallas:
+
+- Los textos de ayuda se cierran con una equis y vuelven con el botón de información del encabezado. Quien usa la app todos los días no necesita leerlos siempre.
+- Los estados vacíos sí son fijos, porque desaparecen solos cuando hay datos.
+- Un pedido es Por entregar o Entregado. No hay un estado intermedio "Listo".
+- La app no registra la forma de pago. Un cliente puede dejar el anticipo por transferencia y pagar el resto en efectivo, y eso se resuelve en el mostrador.
+- Ningún texto se corta ni se parte en dos renglones donde no debe. Los botones miden al menos 44 px. Cada boceto se mide antes de darlo por bueno.
+
+Los bocetos están en el lienzo "Pedidos y detalle" de claude.ai. El formulario de pedido está en su propio lienzo.
 
 ## El formulario de pedido, desde cero
 
@@ -65,6 +96,14 @@ Principios:
 Cada pastelería define sus propios productos. Hoy `Cake` y `Cupcake` están fijos en los tipos del frontend, en las tablas de PostgreSQL, en la API y en las herramientas del MCP. Eso se reemplaza por una tabla de productos con sus opciones y precios, y un pedido con renglones que apuntan a esos productos.
 
 El cambio toca la base (migración de Flyway), la API, el MCP y los datos de muestra. Los bocetos del formulario se hacen ya con este modelo, y el cambio de backend va en su propia fase, después de los bocetos.
+
+Con los bocetos de Productos, el modelo quedó así:
+
+- Un producto tiene nombre, categoría, foto, descripción y si se muestra en el link.
+- Sus opciones van en grupos (Tamaño, Sabor del pan, Relleno, Decoración). Cada grupo dice si es obligatorio y si se elige una opción o varias.
+- Un grupo puede definir el precio: cada opción lleva el precio completo, como el tamaño. En los demás grupos, cada opción suma una cantidad, que puede ser cero.
+- Cada producto tiene su catálogo de modelos: fotos de trabajos que ya se hicieron, con las opciones que llevan. El precio de un modelo no se guarda: se calcula con sus opciones, así que cambia solo cuando cambian los precios del producto.
+- En el link, el cliente elige un modelo y ve cómo es. Si quiere, lo edita, y el precio se recalcula.
 
 La otra opción era conservar pastel y cupcakes y rediseñar solo la pantalla. Era más rápida, pero el formulario seguiría pensado para un solo tipo de pastelería.
 
