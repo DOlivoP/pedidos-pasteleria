@@ -3,7 +3,8 @@ import { isValidSlug, normalizeColor, readableWithWhite } from '../utils/brandRu
 import { requireCurrentUser, requireOwner } from './authService'
 import { ServiceError } from './errors'
 import { apiRequest, isApiEnabled } from './http'
-import { readJson, simulateNetwork, writeJson } from './mock/network'
+import { readJson, removeAll, simulateNetwork, writeJson } from './mock/network'
+import { clearBlobs } from './mock/photoStore'
 import { deletePhoto } from './photosService'
 
 /** La pastelería de quien entró, con su marca. El slug arma su link para clientes. */
@@ -26,6 +27,7 @@ export type BrandInput = Omit<Shop, 'id' | 'setupCompleted'>
     GET /api/shop         -> la pastelería y su marca
     PUT /api/shop/brand   -> cambia nombre, link, color y logo. Solo la dueña (403); 409 si otra pastelería ya usa el link
     POST /api/shop/setup-complete -> marca la configuración inicial como terminada. Solo la dueña (403)
+    DELETE /api/shop      -> borra la pastelería con todos sus datos. Solo un admin (403)
   En modo muestra solo hay una pastelería: la de brand.ts, con los cambios guardados en localStorage.
 */
 
@@ -108,4 +110,19 @@ export async function completeSetup(): Promise<Shop> {
  */
 export function resetSetupForNewAccount(): void {
   writeJson(KEY, { ...readStoredShop(), setupCompleted: false })
+}
+
+/**
+ * Borra la pastelería con sus pedidos, fotos, precios, catálogo y equipo. No se puede deshacer.
+ * Después la sesión ya no sirve: quien llama debe sacar a la persona de la app.
+ *
+ * En modo muestra solo hay una pastelería, así que se borra todo lo guardado en este navegador
+ * y la muestra vuelve a empezar con sus datos de ejemplo.
+ */
+export async function deleteMyShop(): Promise<void> {
+  if (isApiEnabled()) return apiRequest<void>('DELETE', '/shop')
+  await simulateNetwork()
+  requireOwner()
+  removeAll()
+  await clearBlobs()
 }

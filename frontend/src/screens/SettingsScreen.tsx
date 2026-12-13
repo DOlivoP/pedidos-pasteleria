@@ -3,10 +3,11 @@ import { ForwardIcon } from '../components/icons'
 import { Link } from '../components/Link'
 import { ShareLink } from '../components/ShareLink'
 import { BackHeader, Card } from '../components/ui'
-import { getMyShop, type Shop } from '../services/shopService'
+import { errorMessage } from '../services/errors'
+import { deleteMyShop, getMyShop, type Shop } from '../services/shopService'
 import { useSession } from '../store/context'
 
-/** Ajustes: la cuenta, el link para clientes, la marca, la lista de precios, el equipo, la conexión con IA y cerrar sesión. */
+/** Ajustes: la cuenta, el link para clientes, la marca, la lista de precios, el equipo, la conexión con IA, cerrar sesión y borrar la pastelería. */
 export function SettingsScreen() {
   const { user, logout } = useSession()
   const isOwner = user?.role === 'owner'
@@ -50,6 +51,8 @@ export function SettingsScreen() {
         <button type="button" onClick={logout} className="h-12 rounded-md border-[1.5px] border-line-strong bg-surface font-bold text-unpaid">
           Cerrar sesión
         </button>
+
+        {isOwner && <DeleteShopCard />}
       </main>
     </div>
   )
@@ -85,4 +88,49 @@ function ShareLinkCard() {
     )
   }
   return <ShareLink shop={shop} />
+}
+
+/**
+ * Borrar la pastelería, al final de Ajustes y separado de lo demás para no tocarlo por error.
+ * Antes de borrar, el navegador pide confirmarlo. Al terminar, la sesión ya no sirve y la app
+ * regresa a la pantalla de entrada con un aviso.
+ */
+function DeleteShopCard() {
+  const { expire } = useSession()
+  const [deleting, setDeleting] = useState(false)
+  const [error, setError] = useState<string>()
+
+  async function confirmDelete() {
+    if (!window.confirm('¿Borrar tu pastelería? Se borran sus pedidos, fotos, precios, catálogo y equipo, y nadie podrá volver a entrar a ella. No se puede deshacer.')) return
+    setDeleting(true)
+    setError(undefined)
+    try {
+      await deleteMyShop()
+      expire('Borramos tu pastelería con todos sus datos.')
+    } catch (e) {
+      console.error('No se pudo borrar la pastelería', e)
+      setError(errorMessage(e, 'No pudimos borrar la pastelería. Intenta otra vez.'))
+      setDeleting(false)
+    }
+  }
+
+  return (
+    <Card>
+      <div className="font-bold">Borrar pastelería</div>
+      <div className="text-caption text-ink-muted">Borra para siempre los pedidos, las fotos y el equipo. No se puede deshacer.</div>
+      {error && (
+        <p role="alert" className="mt-2 text-caption text-unpaid">
+          {error}
+        </p>
+      )}
+      <button
+        type="button"
+        onClick={() => void confirmDelete()}
+        disabled={deleting}
+        className="mt-3 h-12 w-full rounded-md bg-unpaid font-bold text-white disabled:opacity-60"
+      >
+        {deleting ? 'Borrando…' : 'Borrar pastelería'}
+      </button>
+    </Card>
+  )
 }

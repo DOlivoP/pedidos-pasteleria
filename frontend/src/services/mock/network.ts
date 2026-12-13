@@ -41,6 +41,17 @@ export function removeKey(key: string): void {
   }
 }
 
+/** Borra todo lo que el modo muestra guardó en este navegador. */
+export function removeAll(): void {
+  try {
+    Object.keys(window.localStorage)
+      .filter((key) => key.startsWith(PREFIX))
+      .forEach((key) => window.localStorage.removeItem(key))
+  } catch {
+    // Nada que hacer.
+  }
+}
+
 export function newId(): string {
   // crypto.randomUUID solo existe en páginas seguras (https o localhost).
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto && window.isSecureContext) return crypto.randomUUID()

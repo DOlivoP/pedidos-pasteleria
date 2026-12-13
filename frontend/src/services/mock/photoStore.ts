@@ -50,3 +50,8 @@ export async function getBlob(id: string): Promise<Blob | undefined> {
 export async function deleteBlob(id: string): Promise<void> {
   await run('readwrite', (store) => store.delete(id))
 }
+
+/** Borra todas las fotos del modo muestra. */
+export async function clearBlobs(): Promise<void> {
+  await run('readwrite', (store) => store.clear())
+}

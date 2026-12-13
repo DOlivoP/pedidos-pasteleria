@@ -4,7 +4,7 @@ import { requestLoginCode, requestSignupCode, verifyCode } from './authService'
 import { getBlob } from './mock/photoStore'
 import { uploadPhoto } from './photosService'
 import { getPublicShop } from './requestsService'
-import { cacheBrand, completeSetup, getMyShop, readCachedBrand, updateBrand, type BrandInput } from './shopService'
+import { cacheBrand, completeSetup, deleteMyShop, getMyShop, readCachedBrand, updateBrand, type BrandInput } from './shopService'
 
 const png = () => new Blob([new Uint8Array(4)], { type: 'image/png' })
 
@@ -76,6 +76,29 @@ describe('shopService', () => {
     cacheBrand({ name: 'Dulce Lupe', primaryColor: '#9d174d', logoPhotoId: 'logo-1' })
     expect(readCachedBrand()).toEqual({ name: 'Dulce Lupe', primaryColor: '#9d174d', logoPhotoId: 'logo-1' })
   })
+
+  it('al borrar la pastelería se va todo lo guardado y la sesión termina', async () => {
+    const logo = await uploadPhoto(png())
+    await updateBrand(input({ logoPhotoId: logo }))
+    cacheBrand({ name: 'Dulce Lupe', primaryColor: '#9d174d', logoPhotoId: logo })
+
+    await deleteMyShop()
+
+    await expect(getMyShop()).rejects.toMatchObject({ code: 'unauthorized' })
+    expect(await getBlob(logo)).toBeUndefined()
+    expect(readCachedBrand()).toEqual({ name: brand.name, primaryColor: brand.primaryColor, logoPhotoId: null })
+    // La muestra vuelve a empezar: se puede entrar otra vez con sus datos de ejemplo.
+    const { demoCode } = await requestLoginCode('ana@ejemplo.com')
+    await verifyCode('ana@ejemplo.com', demoCode!)
+    expect(await getMyShop()).toMatchObject({ name: brand.name })
+  })
+
+  it('solo un admin borra la pastelería', async () => {
+    const { demoCode } = await requestLoginCode('luis@ejemplo.com')
+    await verifyCode('luis@ejemplo.com', demoCode!)
+    await expect(deleteMyShop()).rejects.toMatchObject({ code: 'forbidden' })
+    expect(await getMyShop()).toMatchObject({ name: brand.name })
+  })
 })
 
 describe('shopService con la API', () => {
@@ -112,5 +135,15 @@ describe('shopService con la API', () => {
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/shop/setup-complete')
     expect(init.method).toBe('POST')
+  })
+
+  it('borra la pastelería con DELETE', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await deleteMyShop()
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/shop')
+    expect(init.method).toBe('DELETE')
   })
 })
