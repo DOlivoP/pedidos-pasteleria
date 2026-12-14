@@ -27,10 +27,10 @@ Hoy cada pastelería elige cualquier color principal y la app calcula los tonos 
 
 Es una sola app web (PWA) con dos diseños. El rol decide qué partes se ven y el tamaño de pantalla decide cómo se ven.
 
-- **Panel web, en computadora.** Para la admin. Estadísticas (ventas del día y del mes, lo que falta por cobrar, los productos que más salen), pedidos en tabla con filtros, calendario grande, catálogo de productos, precios, equipo y paleta.
-- **App de pedidos, en celular.** Para el equipo y también para la admin, que toma pedidos. Lo de hoy y lo que viene, crear y editar pedidos, registrar pagos y marcar entregado.
+- **Panel web, en computadora.** Para la admin. Estadísticas, pedidos en tabla con filtros, calendario grande, catálogo de productos, precios, equipo y paleta.
+- **App en celular.** Para el equipo y para la admin. Lo de hoy y lo que viene, crear y editar pedidos, registrar pagos y marcar entregado. La admin además tiene la pestaña Resumen, con las mismas estadísticas que en computadora.
 
-El equipo solo tiene la parte de pedidos. La admin tiene las dos.
+El equipo solo ve la parte de pedidos. La admin ve todo en los dos tamaños.
 
 Las pantallas se diseñan para cada tamaño, no se estiran. Los pedidos, por ejemplo, son una tabla en computadora y tarjetas en el celular, con los mismos datos debajo.
 
@@ -49,16 +49,17 @@ Antes de agregar cosas nuevas se mejoró lo que ya existía, así que el orden c
 5. Solicitudes y el link para clientes.
 6. Ajustes, Personalizar y Tu link.
 7. Entrar y la configuración inicial.
+8. Resumen, las estadísticas de la admin.
 
 Faltan, en este orden:
 
-1. El panel de estadísticas, en computadora.
+1. Resumen, en computadora.
 2. La lista de pedidos y los productos, en computadora.
 3. La portada de muestra del portafolio.
 
 ## El mapa de la app
 
-La navegación de abajo tiene cuatro secciones: Pedidos, Calendario, Solicitudes y Ajustes.
+La navegación de abajo tiene cuatro secciones para el equipo: Pedidos, Calendario, Solicitudes y Ajustes. La admin tiene una quinta, Resumen, entre Solicitudes y Ajustes.
 
 - **Pedidos** junta lo que antes eran Hoy y Búsqueda. Arriba está el buscador, y debajo las pestañas Hoy, Próximos y Por cobrar. El botón de nuevo pedido está siempre a la vista.
 - **El detalle del pedido** muestra primero el estado y cuánto falta para la entrega. Tiene botones para llamar y escribir por WhatsApp, registra pagos en una hoja que sube desde abajo y deja marcar el pedido como entregado con un botón fijo.
@@ -66,6 +67,7 @@ La navegación de abajo tiene cuatro secciones: Pedidos, Calendario, Solicitudes
 - **Productos** junta la lista de precios, el catálogo y los modelos. Cada producto tiene grupos de opciones y su propio catálogo de fotos.
 - **Solicitudes** se vuelven pedido con el mismo formulario, ya lleno. El detalle avisa si ese día ya hay muchas entregas.
 - **El link para clientes** usa los mismos productos y opciones que la app. Arriba tiene un botón para escribirle a la pastelería por WhatsApp.
+- **Resumen** responde seis preguntas: cuánto se vendió, cuánto dinero entró, qué se vende más, de dónde llegan los pedidos, quién compra y cuánto anotó y cobró cada persona del equipo. Arriba se elige el periodo: día, semana, mes o año. Son las mismas cuentas que hará la herramienta de estadísticas del MCP, así que la respuesta de la IA se puede comparar con la pantalla.
 - **Ajustes** es una lista corta: la pastelería (nombre, logo y paleta), Productos, Tu link, Equipo y Conectar con IA.
 - **La configuración inicial** tiene tres pasos: nombre, paleta y qué vende. Cada producto que se marca se crea con opciones y precios de ejemplo.
 
@@ -113,4 +115,5 @@ La otra opción era conservar pastel y cupcakes y rediseñar solo la pantalla. E
 - La pastelera conoce de memoria sus productos y precios; la app le ahorra hacer cuentas, no le enseña a vender.
 - Casi todos los clientes dejan anticipo y pagan el resto al recoger.
 - Se usa con una mano y con letra del tamaño que tenga configurado el celular.
-- Las estadísticas que importan son las del día y del mes: cuánto se vendió, cuánto falta por cobrar y qué productos salen más.
+- La admin revisa sobre todo el mes en curso, pero a veces quiere ver el día, la semana o el año.
+- La ganancia queda fuera porque la app no conoce los costos. La carga de los próximos días ya está en Calendario.
