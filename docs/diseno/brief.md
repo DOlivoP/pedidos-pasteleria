@@ -16,12 +16,12 @@ Es un solo estilo visual para toda la app. Lo que cambia entre pastelerías es l
 
 ## Paletas en lugar de color libre
 
-Hoy cada pastelería elige cualquier color principal y la app calcula los tonos con `color-mix`. Eso se reemplaza por un juego de paletas predefinidas, todas en tonos pastel y crema.
+Antes cada pastelería elegía cualquier color principal y la app calculaba los tonos con `color-mix`. Desde la decisión 29 hay cuatro paletas predefinidas, todas en tonos pastel y crema: Fresa con crema, Pistache, Mora y Caramelo.
 
 - Cada paleta define todo: fondo, tarjetas, texto, botones, bordes, gráficas y estados de pago. Cambiar de paleta es como cambiar entre modo claro y oscuro, con más opciones.
 - Todas cumplen contraste AA porque están diseñadas y medidas de antemano. Así se cierra el problema de un color de marca demasiado claro (decisión 8).
 - La pastelería elige una paleta en Ajustes. El logo y el nombre siguen siendo suyos.
-- Los colores de estado (pagado, anticipo, sin pagar) se ajustan a cada paleta, pero conservan su significado y siempre van con ícono y texto, nunca solo con color.
+- Los colores de estado (pagado, anticipo, sin pagar) son iguales en todas las paletas, para que conserven su significado. Siempre van con ícono y texto, nunca solo con color.
 
 ## Dos formas de usarla
 

@@ -1087,3 +1087,43 @@ Un límite de pedidos por día que bloquee el link. Se dejó para después: por 
 ¿Por qué el precio de un modelo del catálogo se calcula en lugar de guardarse?
 
 Porque si se guarda, hay dos fuentes del mismo dato: el precio de las opciones y el precio del modelo. Cuando la pastelería sube el precio del tamaño mediano, los modelos medianos quedarían con el precio viejo hasta que alguien los edite. Calculado, el modelo solo guarda qué opciones lleva, y el precio siempre sale de la lista actual. El precio que sí se guarda es el del pedido, porque ese es un acuerdo con el cliente y no debe cambiar cuando cambian los precios.
+
+## 29. Paletas de colores en lugar de un color libre
+
+14 de diciembre de 2026, primera pieza del rediseño en código.
+
+### Decisión
+
+Cada pastelería escoge una de cuatro paletas: Fresa con crema, Pistache, Mora y Caramelo. Antes escogía cualquier color principal y la app sacaba los demás tonos con `color-mix`.
+
+- La API guarda solo el nombre de la paleta, en la columna `palette` de `shops`, con un enum de Java (`Palette`) y una restricción `CHECK`. En el JSON va en minúsculas (`"fresa"`), como los demás enums.
+- La migración V12 pasa cada color guardado a la paleta de su mismo tono y borra la columna `primary_color`. El verde azulado de antes era el valor por defecto, así que quien lo tiene casi seguro nunca escogió uno: recibe Fresa, el nuevo valor por defecto.
+- Los colores de cada paleta viven en el frontend, en `config/palettes.ts`. `applyBrand` pone cada uno en su variable CSS (`--color-canvas`, `--color-primary`...).
+- Los colores de los estados de pago son iguales en las cuatro paletas.
+- Junto con las paletas llegan Fraunces para los títulos, esquinas más redondas y el ícono nuevo de la app: el pastel de Phosphor Icons (licencia MIT, en `public/LICENCIAS.txt`).
+
+### Por qué
+
+Con un color libre, la API tenía que revisar el contraste con texto blanco y rechazar los colores claros, y aun así solo cuidaba un par de colores: el fondo, los bordes y los textos secundarios eran grises para todas. Una paleta define todos los colores de la app y se mide una sola vez, al diseñarla. `palettes.test.ts` revisa cada par de texto y fondo de las cuatro con la fórmula de WCAG, así que una paleta que no pase AA no llega a la app.
+
+Se hizo de una vez como campo de la API, y no como un dato guardado solo en el navegador, porque el link público también se pinta con la marca: el cliente que abre el link no tiene el `localStorage` de la pastelería.
+
+Los colores viven en el frontend porque son diseño, no datos. Si la API guardara los dieciocho colores de cada pastelería, cambiar un tono de Mora significaría una migración que toque todas las filas.
+
+Los estados de pago no cambian entre paletas porque verde, ámbar y rojo ya significan "pagado", "anticipo" y "falta". Un rojo distinto en cada paleta haría más difícil reconocerlos y no aporta nada.
+
+### Otras opciones
+
+Guardar la paleta solo en el navegador y dejar la API para después. Era más rápido, pero el link público no la vería, y después habría que hacer la misma migración con más datos.
+
+Conservar el color libre y sumar las paletas como sugerencias. Le da más libertad a la pastelería, pero regresa el problema del contraste y obliga a calcular los demás tonos.
+
+Guardar los colores completos en la base, para que cada pastelería ajuste su paleta. Se descartó por lo mismo que arriba: más datos que mantener y otra vez revisar el contraste en el servidor.
+
+Mandar a todos a Fresa sin ver su color anterior. La migración es más corta, pero quien escogió un verde amanecería con una app rosa. Pasar cada color a la paleta de su tono respeta lo que eligió.
+
+### Pregunta de entrevista
+
+Durante el despliegue, por unos minutos puede haber una API nueva con un frontend viejo en algún celular. ¿Qué pasa y cómo lo manejarías?
+
+El frontend viejo manda `primaryColor` al guardar la marca y la API nueva lo rechaza con un 400 ("Escoge una paleta."), así que nada se guarda mal. Al leer, el frontend viejo no encuentra `primaryColor` y se queda con el color por defecto hasta que el service worker trae la versión nueva. Para una app de un solo equipo es aceptable. Con muchos usuarios se haría en dos despliegues: primero una API que acepta y regresa los dos campos, y cuando todos los clientes ya usan `palette`, una segunda migración que borra la columna vieja.

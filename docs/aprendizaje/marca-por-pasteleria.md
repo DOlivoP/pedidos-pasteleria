@@ -1,5 +1,7 @@
 # La marca de cada pastelería: nombre, link, color y logo
 
+> Desde la decisión 29, la pastelería escoge una paleta en lugar de un color. `BrandColors`, la columna `primary_color` y la revisión de contraste en la API ya no existen. Lo que esta guía dice del nombre, el link, el logo y `BrandProvider` sigue igual; para las paletas, lee `paletas.md`.
+
 Esta guía explica cómo cada pastelería cambia su marca y cómo la app la usa en todas sus pantallas. Del lado de la API, los archivos están en `backend/src/main/java/com/pedidosautomaticos/api/`, sobre todo en `service/ShopService.java`, `model/BrandColors.java` y `model/Shop.java`; la migración es `V6__add_shop_brand.sql`. Del lado de la app, en `frontend/src/`: `store/BrandProvider.tsx`, `screens/BrandScreen.tsx` y `utils/brandRules.ts`.
 
 ## Qué problema resuelve
