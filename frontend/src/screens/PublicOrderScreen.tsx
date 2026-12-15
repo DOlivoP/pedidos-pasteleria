@@ -85,7 +85,7 @@ export function PublicOrderScreen({ slug }: { slug: string }) {
 }
 
 /**
- * El link se pinta con el color de su pastelería. Al salir regresa el de la app, por si alguien
+ * El link se pinta con la paleta de su pastelería. Al salir regresa el de la app, por si alguien
  * del equipo abrió el link desde su propio celular.
  */
 function usePublicBrand(shop: PublicShop) {

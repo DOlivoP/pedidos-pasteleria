@@ -1,3 +1,4 @@
+import type { PaletteId } from '../config/palettes'
 import type { CatalogModel } from './catalog'
 import type { Customer, DeliveryMethod, OrderItem } from './order'
 import type { PriceList } from './prices'
@@ -45,8 +46,8 @@ export type OrderRequestInput = Pick<
 export type PublicShop = {
   slug: string
   name: string
-  /** El color y el logo de la pastelería, para pintar el link con su marca. */
-  primaryColor: string
+  /** La paleta y el logo de la pastelería, para pintar el link con su marca. */
+  palette: PaletteId
   logoPhotoId: string | null
   priceList: PriceList
   /** Solo los modelos visibles, en el orden del catálogo. */

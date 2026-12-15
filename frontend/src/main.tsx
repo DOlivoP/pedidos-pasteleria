@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import '@fontsource-variable/inter'
+import '@fontsource-variable/fraunces/soft.css'
 import { applyBrand } from './config/applyBrand'
 import { readCachedBrand } from './services/shopService'
 

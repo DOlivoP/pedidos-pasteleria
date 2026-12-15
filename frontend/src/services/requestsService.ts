@@ -50,7 +50,7 @@ export async function getPublicShop(slug: string): Promise<PublicShop> {
   await simulateNetwork()
   requireShop(slug)
   const shop = readStoredShop()
-  return { slug, name: shop.name, primaryColor: shop.primaryColor, logoPhotoId: shop.logoPhotoId, priceList: readStoredPriceList(), catalog: readVisibleCatalog() }
+  return { slug, name: shop.name, palette: shop.palette, logoPhotoId: shop.logoPhotoId, priceList: readStoredPriceList(), catalog: readVisibleCatalog() }
 }
 
 /**

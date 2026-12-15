@@ -1,24 +1,19 @@
 @import "tailwindcss";
 
 /*
-  Tokens del sistema de diseño "Mostrador".
+  Tokens del sistema de diseño.
   Cada variable de @theme genera clases de Tailwind:
     --color-primary  ->  bg-primary, text-primary, border-primary
     --text-amount    ->  text-amount
     --radius-lg      ->  rounded-lg
     --font-heading   ->  font-heading
 
-  El color principal sale de src/config/brand.ts: la app lo pone en
-  --brand-primary al arrancar (ver src/config/applyBrand.ts). Los tonos para
-  hover, fondos suaves y texto se calculan a partir de él con color-mix, así
-  que cambiar la marca es cambiar un solo valor.
-  Todos los pares de texto y fondo cumplen contraste AA (4.5:1 o más).
+  Los colores son los de la paleta Fresa con crema, la de por defecto. Al
+  arrancar, la app pone encima los de la paleta de la pastelería (ver
+  src/config/applyBrand.ts y src/config/palettes.ts); estos valores solo se ven
+  mientras carga el JavaScript. Si cambias Fresa, cámbiala en los dos lugares.
+  Todos los pares de texto y fondo cumplen contraste AA (palettes.test.ts).
 */
-
-:root {
-  /* Valor de respaldo mientras carga el JavaScript. Debe ser igual al de brand.ts. */
-  --brand-primary: #0f766e;
-}
 
 @theme {
   /* Quita la paleta y los radios por defecto de Tailwind:
@@ -28,31 +23,32 @@
 
   /* Base */
   --color-white: #ffffff;
-  --color-canvas: #f6f7f9; /* fondo de la app */
+  --color-canvas: #fbf5f2; /* fondo de la app */
   --color-surface: #ffffff; /* tarjetas y controles */
-  --color-ink: #111827; /* texto principal */
-  --color-ink-muted: #4b5563; /* texto secundario */
-  --color-line: #e5e7eb; /* bordes de tarjetas y separadores */
-  --color-line-strong: #868e99; /* bordes de controles: 3:1 contra el fondo */
-  --color-muted: #eef0f3; /* días que ya pasaron, fondos apagados */
-  --color-highlight: #fef3c7; /* letras que coinciden al buscar */
+  --color-ink: #2a1d22; /* texto principal */
+  --color-ink-muted: #6b5560; /* texto secundario */
+  --color-line: #eedfe0; /* bordes de tarjetas y separadores */
+  --color-line-strong: #9c8189; /* bordes de controles: 3:1 contra el fondo */
+  --color-muted: #f6ebe7; /* días que ya pasaron, fondos apagados */
+  --color-highlight: #fcefcc; /* letras que coinciden al buscar */
 
-  /* Color principal (de la marca) */
-  --color-primary: var(--brand-primary);
-  --color-primary-hover: color-mix(in oklab, var(--brand-primary) 82%, black);
-  --color-primary-soft: color-mix(in oklab, var(--brand-primary) 10%, white);
-  --color-primary-ink: color-mix(in oklab, var(--brand-primary) 78%, black);
+  /* Color principal */
+  --color-primary: #b0305a;
+  --color-primary-hover: #97264c;
+  --color-primary-soft: #fbe4ec;
+  --color-primary-ink: #8a2246;
 
-  /* Estados de pago (texto + fondo del chip) */
-  --color-paid: #065f46;
-  --color-paid-soft: #d1fae5;
-  --color-deposit: #92400e;
-  --color-deposit-soft: #fef3c7;
-  --color-unpaid: #b91c1c;
-  --color-unpaid-soft: #fee2e2;
+  /* Estados de pago (texto + fondo del chip), iguales en todas las paletas */
+  --color-paid: #1d6646;
+  --color-paid-soft: #dcf2e4;
+  --color-deposit: #7f5200;
+  --color-deposit-soft: #fcefcc;
+  --color-unpaid: #ae2230;
+  --color-unpaid-soft: #fde3e3;
 
-  /* Tipografía: Inter en todo. Los números van alineados (tabular-nums, en body). */
-  --font-heading: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Tipografía: Fraunces en los títulos e Inter en lo demás. Los números van
+     alineados (tabular-nums, en body). */
+  --font-heading: "Fraunces Variable", Georgia, "Times New Roman", serif;
   --font-body: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
   /* Estilos de texto: tamaño, interlineado y peso juntos.
@@ -81,10 +77,11 @@
   --text-caption: 0.8125rem; /* 13px, el tamaño mínimo de la app */
   --text-caption--line-height: 1.125rem;
 
-  /* Radios: esquinas medianas, sin exagerar */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  /* Radios: esquinas redondeadas y suaves, como en el rediseño.
+     lg en tarjetas, md en botones y campos, sm en piezas chicas. */
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
   --radius-pill: 999px;
 
   /*
@@ -105,6 +102,11 @@ body,
     outline: 3px solid var(--color-primary);
     outline-offset: 2px;
   }
+}
+
+/* SOFT redondea las puntas de Fraunces; con 60 se ve amable sin perder lo serio. */
+.font-heading {
+  font-variation-settings: "SOFT" 60;
 }
 
 body {

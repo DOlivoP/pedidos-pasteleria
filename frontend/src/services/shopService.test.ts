@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { brand } from '../config/brand'
 import { requestLoginCode, requestSignupCode, verifyCode } from './authService'
+import { writeJson } from './mock/network'
 import { getBlob } from './mock/photoStore'
 import { uploadPhoto } from './photosService'
 import { getPublicShop } from './requestsService'
@@ -11,7 +12,7 @@ const png = () => new Blob([new Uint8Array(4)], { type: 'image/png' })
 const input = (overrides: Partial<BrandInput> = {}): BrandInput => ({
   name: ' Dulce Lupe ',
   slug: 'dulce-lupe',
-  primaryColor: '#9D174D',
+  palette: 'mora',
   logoPhotoId: null,
   ...overrides,
 })
@@ -24,20 +25,20 @@ beforeEach(async () => {
 
 describe('shopService', () => {
   it('arranca con la marca de brand.ts', async () => {
-    expect(await getMyShop()).toMatchObject({ name: brand.name, slug: brand.slug, primaryColor: brand.primaryColor, logoPhotoId: null })
+    expect(await getMyShop()).toMatchObject({ name: brand.name, slug: brand.slug, palette: brand.palette, logoPhotoId: null })
   })
 
   it('guarda la marca y el link público usa el slug nuevo', async () => {
     const saved = await updateBrand(input())
-    expect(saved).toMatchObject({ name: 'Dulce Lupe', slug: 'dulce-lupe', primaryColor: '#9d174d' })
+    expect(saved).toMatchObject({ name: 'Dulce Lupe', slug: 'dulce-lupe', palette: 'mora' })
     expect(await getMyShop()).toEqual(saved)
 
     await expect(getPublicShop(brand.slug)).rejects.toMatchObject({ code: 'not-found' })
-    expect(await getPublicShop('dulce-lupe')).toMatchObject({ name: 'Dulce Lupe', primaryColor: '#9d174d' })
+    expect(await getPublicShop('dulce-lupe')).toMatchObject({ name: 'Dulce Lupe', palette: 'mora' })
   })
 
-  it('rechaza un color claro y un link con formato inválido', async () => {
-    await expect(updateBrand(input({ primaryColor: '#fbcfe8' }))).rejects.toMatchObject({ code: 'invalid', message: expect.stringContaining('muy claro') })
+  it('rechaza una paleta que no existe y un link con formato inválido', async () => {
+    await expect(updateBrand(input({ palette: 'limon' as never }))).rejects.toMatchObject({ code: 'invalid', message: expect.stringContaining('paletas') })
     await expect(updateBrand(input({ slug: 'Dulce Lupe' }))).rejects.toMatchObject({ code: 'invalid' })
     await expect(updateBrand(input({ name: ' ' }))).rejects.toMatchObject({ message: 'Escribe el nombre de la pastelería.' })
   })
@@ -71,22 +72,32 @@ describe('shopService', () => {
     await expect(completeSetup()).rejects.toMatchObject({ code: 'forbidden' })
   })
 
+  it('pasa a una paleta el color que este navegador guardaba antes', async () => {
+    writeJson('shop.v1', { name: 'Dulce Lupe', primaryColor: '#1d4ed8' })
+    writeJson('brand.v1', { name: 'Dulce Lupe', primaryColor: '#c2410c', logoPhotoId: null })
+
+    const shop = await getMyShop()
+    expect(shop.palette).toBe('mora')
+    expect(shop).not.toHaveProperty('primaryColor')
+    expect(readCachedBrand()).toEqual({ name: 'Dulce Lupe', palette: 'caramelo', logoPhotoId: null })
+  })
+
   it('recuerda la última marca en el dispositivo', () => {
-    expect(readCachedBrand()).toEqual({ name: brand.name, primaryColor: brand.primaryColor, logoPhotoId: null })
-    cacheBrand({ name: 'Dulce Lupe', primaryColor: '#9d174d', logoPhotoId: 'logo-1' })
-    expect(readCachedBrand()).toEqual({ name: 'Dulce Lupe', primaryColor: '#9d174d', logoPhotoId: 'logo-1' })
+    expect(readCachedBrand()).toEqual({ name: brand.name, palette: brand.palette, logoPhotoId: null })
+    cacheBrand({ name: 'Dulce Lupe', palette: 'mora', logoPhotoId: 'logo-1' })
+    expect(readCachedBrand()).toEqual({ name: 'Dulce Lupe', palette: 'mora', logoPhotoId: 'logo-1' })
   })
 
   it('al borrar la pastelería se va todo lo guardado y la sesión termina', async () => {
     const logo = await uploadPhoto(png())
     await updateBrand(input({ logoPhotoId: logo }))
-    cacheBrand({ name: 'Dulce Lupe', primaryColor: '#9d174d', logoPhotoId: logo })
+    cacheBrand({ name: 'Dulce Lupe', palette: 'mora', logoPhotoId: logo })
 
     await deleteMyShop()
 
     await expect(getMyShop()).rejects.toMatchObject({ code: 'unauthorized' })
     expect(await getBlob(logo)).toBeUndefined()
-    expect(readCachedBrand()).toEqual({ name: brand.name, primaryColor: brand.primaryColor, logoPhotoId: null })
+    expect(readCachedBrand()).toEqual({ name: brand.name, palette: brand.palette, logoPhotoId: null })
     // La muestra vuelve a empezar: se puede entrar otra vez con sus datos de ejemplo.
     const { demoCode } = await requestLoginCode('ana@ejemplo.com')
     await verifyCode('ana@ejemplo.com', demoCode!)
@@ -114,11 +125,11 @@ describe('shopService con la API', () => {
   it('manda la marca con PUT y regresa el 409 del link repetido', async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 's1', ...input(), primaryColor: '#9d174d' }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 's1', ...input(), palette: 'mora' }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'Otra pastelería ya usa ese link. Prueba con otro.' }), { status: 409 }))
     vi.stubGlobal('fetch', fetchMock)
 
-    expect(await updateBrand(input())).toMatchObject({ id: 's1', primaryColor: '#9d174d' })
+    expect(await updateBrand(input())).toMatchObject({ id: 's1', palette: 'mora' })
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/shop/brand')
     expect(init.method).toBe('PUT')

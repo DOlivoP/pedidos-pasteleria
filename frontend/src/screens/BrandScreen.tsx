@@ -6,7 +6,7 @@ import { getMyShop, type Shop } from '../services/shopService'
 import { goBack } from '../router'
 import { useOrders } from '../store/context'
 
-/** Personalizar: el nombre, el link, el color y el logo de la pastelería. */
+/** Personalizar: el nombre, el link, la paleta y el logo de la pastelería. */
 export function BrandScreen() {
   const { showSuccess } = useOrders()
   const [shop, setShop] = useState<Shop>()

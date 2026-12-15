@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { brandInitial } from '../config/brand'
+import { cssVariable, getPalette, PALETTES, type PaletteColors, type PaletteId } from '../config/palettes'
 import { errorMessage } from '../services/errors'
 import * as photosService from '../services/photosService'
 import { brandError, updateBrand, type Shop } from '../services/shopService'
 import { useBrand } from '../store/context'
-import { BRAND_PALETTE, contrastWithWhite, MIN_CONTRAST, normalizeColor, readableWithWhite } from '../utils/brandRules'
 import { usePhotoUrl } from '../utils/usePhotoUrl'
 import { CameraIcon, CheckIcon } from './icons'
 import { FormSection } from './OrderFields'
@@ -17,7 +17,7 @@ type LogoDraft = { kind: 'stored'; id: string } | { kind: 'new'; blob: Blob } | 
 type Draft = {
   name: string
   slug: string
-  primaryColor: string
+  palette: PaletteId
   logo: LogoDraft
 }
 
@@ -25,7 +25,7 @@ type Draft = {
 const LOGO_SIDE = 512
 
 /**
- * El nombre, el logo, el color y el link de la pastelería. Lo usan Personalizar y la
+ * El nombre, el logo, la paleta y el link de la pastelería. Lo usan Personalizar y la
  * configuración inicial; cada pantalla decide qué pasa después de guardar.
  */
 export function BrandForm({ shop, submitLabel, onSaved, secondary }: { shop: Shop; submitLabel: string; onSaved: (saved: Shop) => void; secondary?: ReactNode }) {
@@ -33,7 +33,7 @@ export function BrandForm({ shop, submitLabel, onSaved, secondary }: { shop: Sho
   const [draft, setDraft] = useState<Draft>({
     name: shop.name,
     slug: shop.slug,
-    primaryColor: shop.primaryColor,
+    palette: shop.palette,
     logo: shop.logoPhotoId ? { kind: 'stored', id: shop.logoPhotoId } : { kind: 'none' },
   })
   const [error, setError] = useState('')
@@ -44,14 +44,12 @@ export function BrandForm({ shop, submitLabel, onSaved, secondary }: { shop: Sho
     setError('')
   }
 
-  const color = normalizeColor(draft.primaryColor) ?? shop.primaryColor
-  const readable = readableWithWhite(color)
   const slugChanged = draft.slug.trim() !== shop.slug
 
   async function submit() {
     if (saving) return
     const logoPhotoId = draft.logo.kind === 'stored' ? draft.logo.id : null
-    const found = brandError({ name: draft.name, slug: draft.slug, primaryColor: draft.primaryColor, logoPhotoId })
+    const found = brandError({ name: draft.name, slug: draft.slug, palette: draft.palette, logoPhotoId })
     if (found) {
       setError(found)
       return
@@ -60,8 +58,8 @@ export function BrandForm({ shop, submitLabel, onSaved, secondary }: { shop: Sho
     let uploaded: string | undefined
     try {
       if (draft.logo.kind === 'new') uploaded = await photosService.uploadPhoto(draft.logo.blob)
-      const saved = await updateBrand({ name: draft.name, slug: draft.slug, primaryColor: draft.primaryColor, logoPhotoId: uploaded ?? logoPhotoId })
-      setBrand({ name: saved.name, primaryColor: saved.primaryColor, logoPhotoId: saved.logoPhotoId })
+      const saved = await updateBrand({ name: draft.name, slug: draft.slug, palette: draft.palette, logoPhotoId: uploaded ?? logoPhotoId })
+      setBrand({ name: saved.name, palette: saved.palette, logoPhotoId: saved.logoPhotoId })
       onSaved(saved)
     } catch (e) {
       // El logo nuevo ya se subió pero la marca no se guardó: se borra para no dejarlo sin usar.
@@ -81,7 +79,7 @@ export function BrandForm({ shop, submitLabel, onSaved, secondary }: { shop: Sho
       }}
     >
       <div className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto px-4 pt-2 pb-6 *:shrink-0">
-        <Preview name={draft.name.trim() || shop.name} color={color} logo={draft.logo} />
+        <Preview name={draft.name.trim() || shop.name} palette={draft.palette} logo={draft.logo} />
 
         <FormSection title="Nombre">
           <Field label="Nombre de la pastelería" htmlFor="marca-nombre" hint="Sale en la app, en el link y en los mensajes de WhatsApp.">
@@ -108,15 +106,9 @@ export function BrandForm({ shop, submitLabel, onSaved, secondary }: { shop: Sho
           </div>
         </FormSection>
 
-        <FormSection title="Color">
-          <ColorPicker value={draft.primaryColor} onChange={(value) => set('primaryColor', value)} />
-          {readable ? (
-            <p className="text-caption text-ink-muted">Se lee bien con texto blanco (contraste de {contrastWithWhite(color).toFixed(1)} a 1).</p>
-          ) : (
-            <p role="alert" className="text-label font-bold text-unpaid">
-              Ese color es muy claro: el texto blanco de los botones no se leería (contraste de {contrastWithWhite(color).toFixed(1)} a 1, se necesita {MIN_CONTRAST}). Escoge uno más oscuro.
-            </p>
-          )}
+        <FormSection title="Colores">
+          <PalettePicker value={draft.palette} onChange={(value) => set('palette', value)} />
+          <p className="text-caption text-ink-muted">Cambian los colores de toda la app y del link para clientes. Todas se leen bien en el celular.</p>
         </FormSection>
 
         <FormSection title="Link para clientes">
@@ -158,9 +150,10 @@ export function BrandForm({ shop, submitLabel, onSaved, secondary }: { shop: Sho
 }
 
 /** Cómo se verá la app con la marca que se está editando, antes de guardarla. */
-function Preview({ name, color, logo }: { name: string; color: string; logo: LogoDraft }) {
-  // Las clases bg-primary de adentro leen --color-primary; aquí se cambia solo para la vista previa.
-  const style = { '--color-primary': color } as CSSProperties
+function Preview({ name, palette, logo }: { name: string; palette: PaletteId; logo: LogoDraft }) {
+  // Las clases de adentro (bg-canvas, bg-primary...) leen las variables de color; aquí se
+  // cambian solo para la vista previa, así el resto de la pantalla no cambia antes de guardar.
+  const style = paletteStyle(getPalette(palette).colors)
   return (
     <section aria-label="Vista previa" style={style} className="flex flex-col gap-3 rounded-lg border border-line bg-canvas p-4">
       <div className="text-caption text-ink-muted">Vista previa</div>
@@ -209,36 +202,41 @@ function NewLogo({ blob }: { blob: Blob }) {
   )
 }
 
-/** Los colores probados y un selector libre para cualquier otro. */
-function ColorPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const current = normalizeColor(value)
-  const inPalette = BRAND_PALETTE.some((p) => p.color === current)
+/** Las variables de color de una paleta, para pintar solo un pedazo de la pantalla. */
+function paletteStyle(colors: PaletteColors): CSSProperties {
+  const style: Record<string, string> = {}
+  for (const token of Object.keys(colors) as (keyof PaletteColors)[]) style[cssVariable(token)] = colors[token]
+  return style as CSSProperties
+}
+
+/** Una tarjeta por paleta, con sus colores principales para compararlas. */
+function PalettePicker({ value, onChange }: { value: PaletteId; onChange: (value: PaletteId) => void }) {
   return (
-    <div className="flex flex-col gap-3">
-      <div role="radiogroup" aria-label="Colores sugeridos" className="grid grid-cols-4 gap-3">
-        {BRAND_PALETTE.map(({ color, name }) => {
-          const selected = color === current
-          return (
-            <button
-              key={color}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              aria-label={name}
-              onClick={() => onChange(color)}
-              style={{ backgroundColor: color }}
-              className={`flex h-12 items-center justify-center rounded-md text-white ${selected ? 'outline-3 outline-offset-2 outline-ink' : ''}`}
-            >
-              {selected && <CheckIcon size={22} />}
-            </button>
-          )
-        })}
-      </div>
-      <label className={`flex min-h-12 items-center gap-3 rounded-md border-[1.5px] bg-surface px-3 ${inPalette ? 'border-line-strong' : 'border-ink'}`}>
-        <input type="color" value={current ?? '#000000'} onChange={(e) => onChange(e.target.value)} className="size-8 shrink-0 cursor-pointer rounded border-0 bg-transparent p-0" />
-        <span className="grow text-label">Otro color</span>
-        {!inPalette && current && <span className="text-caption text-ink-muted">{current}</span>}
-      </label>
+    <div role="radiogroup" aria-label="Paleta de colores" className="grid grid-cols-2 gap-3">
+      {PALETTES.map(({ id, name, colors }) => {
+        const selected = id === value
+        return (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            onClick={() => onChange(id)}
+            style={{ backgroundColor: colors.canvas, color: colors.ink }}
+            className={`flex min-h-12 flex-col gap-2 rounded-md p-3 text-left ${selected ? 'outline-3 outline-offset-2 outline-ink' : 'border border-line'}`}
+          >
+            <span aria-hidden="true" className="flex gap-1">
+              {[colors.primary, colors.primarySoft, colors.surface].map((c, i) => (
+                <span key={i} style={{ backgroundColor: c, borderColor: colors.line }} className="size-6 rounded-pill border" />
+              ))}
+            </span>
+            <span className="flex items-center justify-between gap-1 text-label">
+              {name}
+              {selected && <CheckIcon size={18} />}
+            </span>
+          </button>
+        )
+      })}
     </div>
   )
 }

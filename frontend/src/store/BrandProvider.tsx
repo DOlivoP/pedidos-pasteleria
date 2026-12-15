@@ -5,7 +5,7 @@ import { BrandContext, type BrandStore, type CurrentBrand, type SetupStatus } fr
 
 /**
  * La marca de la pastelería para toda la app. Arranca con la última que vio este dispositivo y
- * se actualiza con la de la API al entrar a la cuenta. Cada cambio pinta el color y el título.
+ * se actualiza con la de la API al entrar a la cuenta. Cada cambio pinta la paleta y el título.
  * Con la misma petición se sabe si falta la configuración inicial.
  */
 export function BrandProvider({ children }: { children: ReactNode }) {
@@ -22,7 +22,7 @@ export function BrandProvider({ children }: { children: ReactNode }) {
     setSetup('unknown')
     getMyShop().then(
       (shop) => {
-        setBrand({ name: shop.name, primaryColor: shop.primaryColor, logoPhotoId: shop.logoPhotoId })
+        setBrand({ name: shop.name, palette: shop.palette, logoPhotoId: shop.logoPhotoId })
         setSetup(shop.setupCompleted ? 'done' : 'pending')
       },
       (error) => {

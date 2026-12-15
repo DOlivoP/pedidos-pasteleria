@@ -3,6 +3,7 @@ import type { CreateOrderInput, Order, OrderInput, OrderStatus, OrderPhoto } fro
 import type { CatalogModel, CatalogModelInput } from '../types/catalog'
 import type { PriceList } from '../types/prices'
 import type { OrderRequest } from '../types/request'
+import type { PaletteId } from '../config/palettes'
 import type { CodeChallenge, SessionUser } from '../types/user'
 
 export type LoadStatus = 'loading' | 'ready' | 'error'
@@ -145,7 +146,7 @@ export function useCatalog(): CatalogStore {
 /** La marca que se ve en la app: el nombre, el color de los botones y el logo. */
 export type CurrentBrand = {
   name: string
-  primaryColor: string
+  palette: PaletteId
   logoPhotoId: string | null
 }
 

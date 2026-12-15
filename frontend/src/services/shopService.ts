@@ -1,5 +1,6 @@
 import { brand } from '../config/brand'
-import { isValidSlug, normalizeColor, readableWithWhite } from '../utils/brandRules'
+import { isPaletteId, paletteFromLegacyColor, type PaletteId } from '../config/palettes'
+import { isValidSlug } from '../utils/brandRules'
 import { requireCurrentUser, requireOwner } from './authService'
 import { ServiceError } from './errors'
 import { apiRequest, isApiEnabled } from './http'
@@ -12,8 +13,8 @@ export type Shop = {
   id: string
   name: string
   slug: string
-  /** "#rrggbb". Con texto blanco encima pasa el contraste AA. */
-  primaryColor: string
+  /** La paleta de colores de la app (config/palettes.ts). */
+  palette: PaletteId
   /** La foto del logo. Sin logo, la app dibuja la inicial del nombre. */
   logoPhotoId: string | null
   /** Si la dueña ya terminó o saltó la configuración inicial. Mientras sea false, la app se la muestra al entrar. */
@@ -25,7 +26,7 @@ export type BrandInput = Omit<Shop, 'id' | 'setupCompleted'>
 /*
   Con la API:
     GET /api/shop         -> la pastelería y su marca
-    PUT /api/shop/brand   -> cambia nombre, link, color y logo. Solo la dueña (403); 409 si otra pastelería ya usa el link
+    PUT /api/shop/brand   -> cambia nombre, link, paleta y logo. Solo la dueña (403); 409 si otra pastelería ya usa el link
     POST /api/shop/setup-complete -> marca la configuración inicial como terminada. Solo la dueña (403)
     DELETE /api/shop      -> borra la pastelería con todos sus datos. Solo un admin (403)
   En modo muestra solo hay una pastelería: la de brand.ts, con los cambios guardados en localStorage.
@@ -33,10 +34,22 @@ export type BrandInput = Omit<Shop, 'id' | 'setupCompleted'>
 
 const KEY = 'shop.v1'
 
+/** Lo que guardaba este navegador antes de las paletas: un color en lugar de la paleta. */
+type Legacy = { primaryColor?: string }
+
+/** La paleta guardada, o la que corresponde al color que se guardaba antes. */
+function storedPalette(stored: { palette?: unknown } & Legacy): PaletteId {
+  return isPaletteId(stored.palette) ? stored.palette : paletteFromLegacyColor(stored.primaryColor)
+}
+
 /** La pastelería del modo muestra. La usan también el link público y sus fotos. */
 export function readStoredShop(): Shop {
-  const defaults: Shop = { id: brand.slug, name: brand.name, slug: brand.slug, primaryColor: brand.primaryColor, logoPhotoId: null, setupCompleted: true }
-  return { ...defaults, ...readJson<Partial<Shop>>(KEY) }
+  const defaults: Shop = { id: brand.slug, name: brand.name, slug: brand.slug, palette: brand.palette, logoPhotoId: null, setupCompleted: true }
+  const stored = readJson<Partial<Shop> & Legacy>(KEY)
+  if (!stored) return defaults
+  // El color viejo solo sirve para escoger la paleta; no se queda en la pastelería.
+  const { primaryColor, ...rest } = stored
+  return { ...defaults, ...rest, palette: storedPalette({ palette: rest.palette, primaryColor }) }
 }
 
 export async function getMyShop(): Promise<Shop> {
@@ -51,9 +64,7 @@ export function brandError(input: BrandInput): string | undefined {
   if (!input.name.trim()) return 'Escribe el nombre de la pastelería.'
   if (input.name.trim().length > 120) return 'El nombre es demasiado largo.'
   if (!isValidSlug(input.slug.trim())) return 'El link solo puede llevar minúsculas sin acentos, números y guiones, hasta 50 letras.'
-  const color = normalizeColor(input.primaryColor)
-  if (!color) return 'El color no es válido.'
-  if (!readableWithWhite(color)) return 'Ese color es muy claro: el texto blanco de los botones no se leería. Escoge uno más oscuro.'
+  if (!isPaletteId(input.palette)) return 'Escoge una de las paletas.'
   return undefined
 }
 
@@ -68,7 +79,7 @@ export async function updateBrand(input: BrandInput): Promise<Shop> {
     id: previous.id,
     name: input.name.trim(),
     slug: input.slug.trim(),
-    primaryColor: normalizeColor(input.primaryColor)!,
+    palette: input.palette,
     logoPhotoId: input.logoPhotoId,
     setupCompleted: previous.setupCompleted,
   }
@@ -80,19 +91,20 @@ export async function updateBrand(input: BrandInput): Promise<Shop> {
 
 const CACHE_KEY = 'brand.v1'
 
-type CachedBrand = Pick<Shop, 'name' | 'primaryColor' | 'logoPhotoId'>
+type CachedBrand = Pick<Shop, 'name' | 'palette' | 'logoPhotoId'>
 
 /**
  * La última marca que vio este dispositivo, en los dos modos. Sirve para pintar la pantalla de
  * entrada con la marca de la pastelería antes de saber quién va a entrar.
  */
 export function readCachedBrand(): CachedBrand {
-  const cached = readJson<CachedBrand>(CACHE_KEY)
-  return cached ?? { name: brand.name, primaryColor: brand.primaryColor, logoPhotoId: null }
+  const cached = readJson<Omit<CachedBrand, 'palette'> & { palette?: unknown } & Legacy>(CACHE_KEY)
+  if (!cached) return { name: brand.name, palette: brand.palette, logoPhotoId: null }
+  return { name: cached.name, palette: storedPalette(cached), logoPhotoId: cached.logoPhotoId }
 }
 
 export function cacheBrand(value: CachedBrand): void {
-  writeJson(CACHE_KEY, { name: value.name, primaryColor: value.primaryColor, logoPhotoId: value.logoPhotoId })
+  writeJson(CACHE_KEY, { name: value.name, palette: value.palette, logoPhotoId: value.logoPhotoId })
 }
 
 export async function completeSetup(): Promise<Shop> {

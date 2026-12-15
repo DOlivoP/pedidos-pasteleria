@@ -1,6 +1,8 @@
+import { DEFAULT_PALETTE, type PaletteId } from './palettes.ts'
+
 /*
   Los valores de la marca con los que arranca una pastelería nueva.
-  Cada pastelería cambia su nombre, link, color y logo en Ajustes > Personalizar; la app usa
+  Cada pastelería cambia su nombre, link, paleta y logo en Ajustes > Personalizar; la app usa
   esos valores en lugar de estos (store/BrandProvider.tsx).
   Este archivo también lo leen vite.config.ts (para el manifest de la PWA) y index.html, así
   que no debe importar nada de React. El ícono y el nombre de la app instalada salen de aquí y
@@ -14,9 +16,9 @@ export type Brand = {
   shortName: string
   /** Para el título de la pestaña y la descripción en buscadores. */
   description: string
-  /** Color principal: botones, selección y enlaces. Con texto blanco encima pasa el contraste AA. */
-  primaryColor: string
-  /** Color de la barra del navegador y del fondo al abrir la app instalada. */
+  /** La paleta de colores (config/palettes.ts). */
+  palette: PaletteId
+  /** Color de la barra del navegador y del fondo al abrir la app instalada: el fondo de la paleta. */
   themeColor: string
   /** La parte final del link público para clientes en el modo muestra: #/p/<slug>. */
   slug: string
@@ -26,8 +28,8 @@ export const brand: Brand = {
   name: 'Mi Pastelería',
   shortName: 'Pedidos',
   description: 'Los pedidos de la pastelería: hoy, calendario y cobros.',
-  primaryColor: '#0f766e',
-  themeColor: '#f6f7f9',
+  palette: DEFAULT_PALETTE,
+  themeColor: '#fbf5f2',
   slug: 'mi-pasteleria',
 }
 
