@@ -1127,3 +1127,49 @@ Mandar a todos a Fresa sin ver su color anterior. La migración es más corta, p
 Durante el despliegue, por unos minutos puede haber una API nueva con un frontend viejo en algún celular. ¿Qué pasa y cómo lo manejarías?
 
 El frontend viejo manda `primaryColor` al guardar la marca y la API nueva lo rechaza con un 400 ("Escoge una paleta."), así que nada se guarda mal. Al leer, el frontend viejo no encuentra `primaryColor` y se queda con el color por defecto hasta que el service worker trae la versión nueva. Para una app de un solo equipo es aceptable. Con muchos usuarios se haría en dos despliegues: primero una API que acepta y regresa los dos campos, y cuando todos los clientes ya usan `palette`, una segunda migración que borra la columna vieja.
+
+## 30. Productos con grupos de opciones en la API
+
+15 de diciembre de 2026, fase 24, en la rama `productos`.
+
+### Decisión
+
+La lista de precios fija (pastel por persona, cupcake por pieza, sabores, rellenos y extras) se reemplaza por productos que define cada pastelería, como se planeó en la decisión 28.
+
+- Tres tablas nuevas: `products`, `option_groups` y `product_options`. Un producto tiene un precio base y grupos en orden. Cada grupo dice si es obligatorio, si se escogen varias opciones y si define el precio. Solo un grupo por producto puede definir el precio, y tiene que ser obligatorio y de una sola opción.
+- El precio de una pieza es el de la opción del grupo que define el precio (como el tamaño) o, si no hay ese grupo, el precio base. Las opciones de los demás grupos se suman. Esa regla vive en una sola clase, `LinePricing`, que usan los pedidos, las solicitudes, el catálogo y el servidor MCP.
+- Los productos de un pedido pasan a ser renglones (`order_lines`), con las opciones escogidas en `order_line_options`. Cada renglón guarda una copia del nombre del producto, de cada opción y de sus precios, además del id del producto.
+- Al editar un pedido, un renglón que no cambió viaja solo con su id (`keepLineId`) y se queda con los precios de cuando se hizo. Un renglón nuevo o cambiado se arma con los precios de hoy.
+- Las solicitudes guardan sus renglones con la misma forma, dentro de su columna JSON. El envío a domicilio pasa a ser un dato de la pastelería (`shops.delivery_fee`).
+- Un modelo del catálogo apunta a un producto y guarda los ids de las opciones que lleva. Puede dejar grupos sin escoger, como el tamaño, para que el cliente lo elija.
+- La migración V13 convierte los datos que ya existían en lugar de borrarlos. Cada pastelería recibe "Pastel redondo", "Pastel de plancha" y "Cupcakes" con sus precios guardados; el pastel por persona se vuelve tamaños fijos de 10 a 50 personas. Los pedidos y solicitudes viejos quedan como renglones con su copia y sin precio por pieza, porque antes solo se guardaba el total.
+- Una pastelería nueva empieza con esos mismos tres productos y precios de ejemplo.
+- El servidor MCP suma `list_products`, y `quote_order` y `create_order` reciben los productos y opciones por nombre.
+
+### Por qué
+
+Con precios fijos en el código, la app solo servía para pasteles y cupcakes. Con productos y grupos, la misma API sirve para galletas, pays o mesas de postres sin cambiar código.
+
+La copia en cada renglón existe porque el pedido es un acuerdo con el cliente. Si la pastelería renombra el producto, borra una opción o sube un precio, el pedido de la semana pasada tiene que seguir diciendo lo que se acordó. El id del producto se guarda además de la copia para las estadísticas y para volver a abrir el producto al editar. Si el producto se borra, la base pone ese id en null (`ON DELETE SET NULL`) y la copia se queda.
+
+Las opciones van en tablas propias, y no en una columna JSON, porque tienen id: los modelos del catálogo y los renglones las apuntan, y al editar un producto la opción que se queda conserva su id. Por eso el formulario de productos manda los ids de los grupos y opciones que ya existían, y el servidor revisa que sean de ese mismo producto.
+
+La regla de "un solo grupo define el precio" se revisa en Java. En PostgreSQL, un índice único parcial no se puede diferir, así que al pasar el precio de un grupo a otro fallaría a la mitad de la transacción. Se podría con una restricción `EXCLUDE` diferible, pero casi nadie la conoce y su error no le diría nada a la pastelería. En Java el mensaje sale en español antes de tocar la base.
+
+Se migró en lugar de empezar de cero porque la app ya está publicada. Lo que no tiene equivalente se perdió a propósito y queda escrito en la migración: el recargo por porción de algunos sabores en los pasteles (dependía del tamaño) y el cobro por piso extra.
+
+### Otras opciones
+
+Guardar los renglones solo con el id del producto y calcular el precio al leer. Es menos espacio, pero un cambio de precio cambiaría los pedidos viejos.
+
+Guardar todo el producto como JSON en cada pastelería. Es una sola columna, pero las opciones no tendrían id propio y el catálogo tendría que apuntarlas por nombre, que se rompe al renombrar.
+
+Una tabla de herencia para cada tipo de producto, como antes con `CakeItem` y `CupcakeItem`. Cada tipo nuevo pediría una clase, una migración y un cambio en el frontend.
+
+Borrar los datos y empezar con productos vacíos. Más simple, pero las pastelerías que ya usan la app perderían sus pedidos.
+
+### Pregunta de entrevista
+
+Un cliente pidió hace un mes un pastel de 20 personas a $900. Hoy la pastelería subió ese tamaño a $1,000 y abre el pedido para cambiar la hora de entrega. ¿Qué precio debe quedar en el renglón y cómo lo garantizas?
+
+Debe quedar $900. Al abrir el pedido, la app manda ese renglón con `keepLineId` y sin producto ni opciones. `OrderService` busca el renglón dentro del mismo pedido y lo conserva tal cual, con su copia del nombre y de los precios. Solo los renglones nuevos o cambiados pasan por `LinePricing` con los precios actuales. Además, el servidor revisa que el renglón sea de ese pedido, para que nadie copie un renglón de otro pedido con precios viejos.

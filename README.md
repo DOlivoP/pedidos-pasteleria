@@ -33,10 +33,10 @@ Los nombres y pedidos de las capturas son inventados.
 
 - Muestra los pedidos del día, con los atrasados primero, y un calendario del mes con la carga de trabajo.
 - Lleva el anticipo y lo que falta por cobrar de cada pedido.
-- Sugiere el precio según tamaño, sabor, relleno y extras, a partir de la lista de precios de cada pastelería.
+- Cada pastelería da de alta sus productos con grupos de opciones (tamaño, sabor, extras) y la app calcula el precio de cada renglón. El pedido guarda una copia de lo acordado, así que subir un precio no cambia los pedidos viejos.
 - Da un link para que los clientes manden su pedido, con un catálogo de fotos para pedir "uno así". Lo que mandan llega a Solicitudes, y al aceptarlo se abre el formulario de pedido ya lleno.
 - Guarda fotos de referencia y del pastel terminado en cada pedido.
-- Tiene roles: el admin cambia precios, marca y equipo; el resto del equipo captura y consulta.
+- Tiene roles: el admin cambia productos, marca y equipo; el resto del equipo captura y consulta.
 - Cada pastelería pone su nombre, logo y color, y la app revisa que el color se lea bien con texto blanco.
 - Tiene un servidor MCP: el admin conecta Claude con una llave y le pregunta qué entrega el sábado o quién le debe, o le pega un chat de WhatsApp para que cotice y cree el pedido. El modelo lo pone su asistente, así que a la pastelería no le cuesta nada.- Se instala como app en el celular y sigue abriendo sin internet.
 
