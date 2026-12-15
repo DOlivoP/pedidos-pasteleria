@@ -1,4 +1,4 @@
-# Pedidos Automáticos
+# App de pedidos para pastelerías
 
 [![CI](https://github.com/DOlivoP/Pedidos-Automaticos/actions/workflows/ci.yml/badge.svg)](https://github.com/DOlivoP/Pedidos-Automaticos/actions/workflows/ci.yml)
 
