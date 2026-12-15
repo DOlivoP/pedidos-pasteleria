@@ -5,7 +5,8 @@ import com.pedidosautomaticos.api.dto.shop.ShopResponse;
 import com.pedidosautomaticos.api.exception.ConflictException;
 import com.pedidosautomaticos.api.exception.InvalidRequestException;
 import com.pedidosautomaticos.api.exception.NotFoundException;
-import com.pedidosautomaticos.api.model.BrandColors;
+import com.pedidosautomaticos.api.mapper.ApiEnums;
+import com.pedidosautomaticos.api.model.Palette;
 import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.repository.ShopRepository;
 import com.pedidosautomaticos.api.security.CurrentUserProvider;
@@ -58,14 +59,7 @@ public class ShopService {
             throw new InvalidRequestException(
                     "El link solo puede llevar minúsculas sin acentos, números y guiones, hasta 50 letras.");
         }
-        String color = BrandColors.normalize(input.primaryColor());
-        if (color == null) {
-            throw new InvalidRequestException("El color no es válido.");
-        }
-        if (!BrandColors.readableWithWhite(color)) {
-            throw new InvalidRequestException(
-                    "Ese color es muy claro: el texto blanco de los botones no se leería. Escoge uno más oscuro.");
-        }
+        Palette palette = ApiEnums.fromApi(Palette.class, input.palette().trim(), "la paleta");
         // Revisar antes da un mensaje claro en el caso normal. La restricción UNIQUE de la base
         // cubre el caso raro de dos pastelerías que escogen el mismo slug al mismo tiempo.
         if (!slug.equals(shop.getSlug()) && shops.existsBySlug(slug)) {
@@ -74,7 +68,7 @@ public class ShopService {
 
         UUID previousLogo = shop.getLogoPhotoId();
         UUID newLogo = input.logoPhotoId();
-        shop.rebrand(name, slug, color, newLogo);
+        shop.rebrand(name, slug, palette, newLogo);
         if (!Objects.equals(previousLogo, newLogo)) {
             if (newLogo != null) {
                 photos.attach(newLogo, shop.getId());
@@ -107,7 +101,7 @@ public class ShopService {
     }
 
     private static ShopResponse toResponse(Shop shop) {
-        return new ShopResponse(shop.getId(), shop.getName(), shop.getSlug(), shop.getPrimaryColor(), shop.getLogoPhotoId(),
+        return new ShopResponse(shop.getId(), shop.getName(), shop.getSlug(), ApiEnums.toApi(shop.getPalette()), shop.getLogoPhotoId(),
                 shop.isSetupCompleted());
     }
 }

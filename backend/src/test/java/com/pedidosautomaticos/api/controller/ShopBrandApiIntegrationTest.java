@@ -79,19 +79,19 @@ class ShopBrandApiIntegrationTest {
         return JsonPath.read(body, "$.id");
     }
 
-    private ResultActions saveBrand(String name, String slug, String color, String logo) throws Exception {
+    private ResultActions saveBrand(String name, String slug, String palette, String logo) throws Exception {
         String logoJson = logo == null ? "null" : "\"" + logo + "\"";
         return mockMvc.perform(as(anaToken, put("/api/shop/brand")).contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"name": "%s", "slug": "%s", "primaryColor": "%s", "logoPhotoId": %s}
-                        """.formatted(name, slug, color, logoJson)));
+                        {"name": "%s", "slug": "%s", "palette": "%s", "logoPhotoId": %s}
+                        """.formatted(name, slug, palette, logoJson)));
     }
 
     @Test
-    void unaPasteleriaNuevaTieneElColorPorDefectoYSinLogo() throws Exception {
+    void unaPasteleriaNuevaTieneLaPaletaPorDefectoYSinLogo() throws Exception {
         mockMvc.perform(as(anaToken, get("/api/shop")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.primaryColor").value("#0f766e"))
+                .andExpect(jsonPath("$.palette").value("fresa"))
                 .andExpect(jsonPath("$.logoPhotoId").doesNotExist());
     }
 
@@ -120,11 +120,11 @@ class ShopBrandApiIntegrationTest {
     void guardaLaMarcaYElLinkPublicoLaMuestra() throws Exception {
         String logo = upload();
 
-        saveBrand("Dulce Lupe", "dulce-lupe", "#9D174D", logo)
+        saveBrand("Dulce Lupe", "dulce-lupe", "mora", logo)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Dulce Lupe"))
                 .andExpect(jsonPath("$.slug").value("dulce-lupe"))
-                .andExpect(jsonPath("$.primaryColor").value("#9d174d"))
+                .andExpect(jsonPath("$.palette").value("mora"))
                 .andExpect(jsonPath("$.logoPhotoId").value(logo));
 
         // El link viejo deja de funcionar y el nuevo trae la marca.
@@ -132,7 +132,7 @@ class ShopBrandApiIntegrationTest {
         mockMvc.perform(get("/api/public/shops/dulce-lupe"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Dulce Lupe"))
-                .andExpect(jsonPath("$.primaryColor").value("#9d174d"))
+                .andExpect(jsonPath("$.palette").value("mora"))
                 .andExpect(jsonPath("$.logoPhotoId").value(logo));
 
         // El logo sale en el link, así que se ve sin sesión.
@@ -140,34 +140,35 @@ class ShopBrandApiIntegrationTest {
     }
 
     @Test
-    void rechazaUnColorQueNoSeLeeConTextoBlanco() throws Exception {
-        saveBrand("Doña Lupe", "dona-lupe", "#fbcfe8", null)
+    void rechazaUnaPaletaQueNoExiste() throws Exception {
+        saveBrand("Doña Lupe", "dona-lupe", "rosa", null)
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value(containsString("muy claro")));
-        saveBrand("Doña Lupe", "dona-lupe", "rosa", null).andExpect(status().isBadRequest());
+                .andExpect(jsonPath("$.detail").value(containsString("la paleta")));
+        // Un color como los de antes tampoco sirve: ahora solo se guarda el nombre de la paleta.
+        saveBrand("Doña Lupe", "dona-lupe", "#0f766e", null).andExpect(status().isBadRequest());
     }
 
     @Test
     void rechazaUnSlugConFormatoInvalidoOYaUsado() throws Exception {
-        saveBrand("Doña Lupe", "Doña Lupe", "#0f766e", null).andExpect(status().isBadRequest());
-        saveBrand("Doña Lupe", "otra", "#0f766e", null)
+        saveBrand("Doña Lupe", "Doña Lupe", "fresa", null).andExpect(status().isBadRequest());
+        saveBrand("Doña Lupe", "otra", "fresa", null)
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("Otra pastelería ya usa ese link. Prueba con otro."));
         // Guardar sin cambiar el slug no choca consigo mismo.
-        saveBrand("Doña Lupe", "dona-lupe", "#0f766e", null).andExpect(status().isOk());
+        saveBrand("Doña Lupe", "dona-lupe", "fresa", null).andExpect(status().isOk());
     }
 
     @Test
     void cambiarElLogoBorraElAnteriorYQuitarloTambien() throws Exception {
         String first = upload();
-        saveBrand("Doña Lupe", "dona-lupe", "#0f766e", first).andExpect(status().isOk());
+        saveBrand("Doña Lupe", "dona-lupe", "fresa", first).andExpect(status().isOk());
         String second = upload();
-        saveBrand("Doña Lupe", "dona-lupe", "#0f766e", second).andExpect(status().isOk());
+        saveBrand("Doña Lupe", "dona-lupe", "fresa", second).andExpect(status().isOk());
 
         assertThat(photos.existsById(UUID.fromString(first))).isFalse();
         assertThat(photos.findById(UUID.fromString(second)).orElseThrow().isAttached()).isTrue();
 
-        saveBrand("Doña Lupe", "dona-lupe", "#0f766e", null)
+        saveBrand("Doña Lupe", "dona-lupe", "fresa", null)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.logoPhotoId").doesNotExist());
         assertThat(photos.existsById(UUID.fromString(second))).isFalse();
@@ -179,7 +180,7 @@ class ShopBrandApiIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         String brunoPhoto = JsonPath.read(body, "$.id");
 
-        saveBrand("Doña Lupe", "dona-lupe", "#0f766e", brunoPhoto).andExpect(status().isBadRequest());
+        saveBrand("Doña Lupe", "dona-lupe", "fresa", brunoPhoto).andExpect(status().isBadRequest());
     }
 
     @Test

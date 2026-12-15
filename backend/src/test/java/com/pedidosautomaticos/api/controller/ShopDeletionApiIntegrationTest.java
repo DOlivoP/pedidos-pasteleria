@@ -127,7 +127,7 @@ class ShopDeletionApiIntegrationTest {
                 """.formatted(upload(anaToken)), 201);
 
         json(anaToken, put("/api/shop/brand"), """
-                {"name": "Pastelería Doña Lupe", "slug": "dona-lupe", "primaryColor": "#0f766e", "logoPhotoId": "%s"}
+                {"name": "Pastelería Doña Lupe", "slug": "dona-lupe", "palette": "fresa", "logoPhotoId": "%s"}
                 """.formatted(upload(anaToken)), 200);
 
         String requestId = JsonPath.read(json(null, post("/api/public/shops/dona-lupe/requests"), """

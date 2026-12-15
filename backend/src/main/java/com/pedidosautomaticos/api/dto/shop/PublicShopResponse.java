@@ -8,13 +8,13 @@ import java.util.UUID;
 /**
  * Lo que el formulario público necesita de la pastelería. No lleva datos del equipo.
  *
- * @param primaryColor y logoPhotoId pintan el link con la marca de la pastelería
+ * @param palette y logoPhotoId pintan el link con la marca de la pastelería
  * @param catalog solo los modelos visibles, en el orden del catálogo
  */
 public record PublicShopResponse(
         String slug,
         String name,
-        String primaryColor,
+        String palette,
         UUID logoPhotoId,
         PriceListDto priceList,
         List<CatalogModelResponse> catalog) {

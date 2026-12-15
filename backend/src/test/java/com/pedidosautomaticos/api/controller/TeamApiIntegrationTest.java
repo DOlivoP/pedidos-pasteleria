@@ -103,7 +103,7 @@ class TeamApiIntegrationTest {
         json(anaToken, put("/api/price-list"), prices).andExpect(status().isOk());
 
         json(luisToken, put("/api/shop/brand"), """
-                {"name": "Luis", "slug": "luis", "primaryColor": "#0f766e", "logoPhotoId": null}
+                {"name": "Luis", "slug": "luis", "palette": "fresa", "logoPhotoId": null}
                 """).andExpect(status().isForbidden());
         json(luisToken, post("/api/team"), """
                 {"name": "Marta", "email": "marta@ejemplo.com", "role": "staff"}

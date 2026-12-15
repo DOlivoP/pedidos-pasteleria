@@ -9,6 +9,7 @@ import com.pedidosautomaticos.api.dto.shop.PublicShopResponse;
 import com.pedidosautomaticos.api.exception.ConflictException;
 import com.pedidosautomaticos.api.exception.InvalidRequestException;
 import com.pedidosautomaticos.api.exception.NotFoundException;
+import com.pedidosautomaticos.api.mapper.ApiEnums;
 import com.pedidosautomaticos.api.mapper.PriceListMapper;
 import com.pedidosautomaticos.api.mapper.RequestMapper;
 import com.pedidosautomaticos.api.model.OrderRequest;
@@ -90,7 +91,7 @@ public class RequestService {
     @Transactional(readOnly = true)
     public PublicShopResponse publicShop(String slug) {
         Shop shop = loadShop(slug);
-        return new PublicShopResponse(shop.getSlug(), shop.getName(), shop.getPrimaryColor(), shop.getLogoPhotoId(), priceListMapper.toDto(priceLists.forShop(shop.getId())), catalog.visible(shop.getId()));
+        return new PublicShopResponse(shop.getSlug(), shop.getName(), ApiEnums.toApi(shop.getPalette()), shop.getLogoPhotoId(), priceListMapper.toDto(priceLists.forShop(shop.getId())), catalog.visible(shop.getId()));
     }
 
     /**

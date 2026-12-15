@@ -2,6 +2,8 @@ package com.pedidosautomaticos.api.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -36,9 +38,10 @@ public class Shop {
     @Column(name = "logo_photo_id")
     private UUID logoPhotoId;
 
-    /** Color principal en formato "#rrggbb". Con texto blanco encima debe pasar el contraste AA. */
-    @Column(name = "primary_color", nullable = false, length = 7)
-    private String primaryColor = BrandColors.DEFAULT;
+    /** Los colores con los que la app se pinta para esta pastelería. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private Palette palette = Palette.DEFAULT;
 
     /** Cuándo terminó o saltó la dueña la configuración inicial. Null en una pastelería recién creada. */
     @Column(name = "setup_completed_at")
@@ -78,8 +81,8 @@ public class Shop {
         return logoPhotoId;
     }
 
-    public String getPrimaryColor() {
-        return primaryColor;
+    public Palette getPalette() {
+        return palette;
     }
 
     public boolean isSetupCompleted() {
@@ -97,11 +100,11 @@ public class Shop {
         }
     }
 
-    /** Cambia la marca. ShopService revisa antes el slug, el color y el logo. */
-    public void rebrand(String name, String slug, String primaryColor, UUID logoPhotoId) {
+    /** Cambia la marca. ShopService revisa antes el slug y el logo. */
+    public void rebrand(String name, String slug, Palette palette, UUID logoPhotoId) {
         this.name = name;
         this.slug = slug;
-        this.primaryColor = primaryColor;
+        this.palette = palette;
         this.logoPhotoId = logoPhotoId;
     }
 }
