@@ -8,6 +8,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.UUID;
@@ -16,6 +17,9 @@ import java.util.UUID;
 @Entity
 @Table(name = "shops")
 public class Shop {
+
+    /** El costo de envío con el que empieza una pastelería nueva. */
+    public static final BigDecimal DEFAULT_DELIVERY_FEE = BigDecimal.valueOf(80);
 
     // Hibernate genera el UUID antes de insertar la fila.
     @Id
@@ -42,6 +46,10 @@ public class Shop {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private Palette palette = Palette.DEFAULT;
+
+    /** Lo que cuesta llevar un pedido a domicilio. Pasar por él no cuesta. */
+    @Column(name = "delivery_fee", nullable = false, precision = 10, scale = 2)
+    private BigDecimal deliveryFee = DEFAULT_DELIVERY_FEE;
 
     /** Cuándo terminó o saltó la dueña la configuración inicial. Null en una pastelería recién creada. */
     @Column(name = "setup_completed_at")
@@ -83,6 +91,14 @@ public class Shop {
 
     public Palette getPalette() {
         return palette;
+    }
+
+    public BigDecimal getDeliveryFee() {
+        return deliveryFee;
+    }
+
+    public void changeDeliveryFee(BigDecimal deliveryFee) {
+        this.deliveryFee = deliveryFee;
     }
 
     public boolean isSetupCompleted() {

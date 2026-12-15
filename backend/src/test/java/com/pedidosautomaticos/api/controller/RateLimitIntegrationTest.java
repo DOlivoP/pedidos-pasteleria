@@ -4,8 +4,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.pedidosautomaticos.api.TestProducts;
 import com.pedidosautomaticos.api.TestcontainersConfiguration;
 import com.pedidosautomaticos.api.model.Shop;
+import com.pedidosautomaticos.api.repository.ProductRepository;
 import com.pedidosautomaticos.api.repository.ShopRepository;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -36,19 +38,25 @@ class RateLimitIntegrationTest {
     private ShopRepository shops;
 
     @Autowired
+    private ProductRepository productRepository;
+
+    @Autowired
     private TestcontainersConfiguration.DatabaseCleaner database;
+
+    private TestProducts products;
 
     @BeforeEach
     void resetDatabase() {
         database.clean();
-        shops.save(new Shop("Pastelería Doña Lupe", "dona-lupe", ZoneId.of("America/Mexico_City")));
+        Shop shop = shops.save(new Shop("Pastelería Doña Lupe", "dona-lupe", ZoneId.of("America/Mexico_City")));
+        products = TestProducts.create(productRepository, shop.getId());
     }
 
     private String request(String phone) {
         return """
                 {
                   "customer": {"name": "Lucía Prueba", "phone": "%s"},
-                  "items": [{"kind": "cupcake", "quantity": 12, "flavor": "Chocolate", "filling": ""}],
+                  "lines": [LINES],
                   "deliveryAt": "%s",
                   "delivery": {"method": "pickup"}
                 }
@@ -59,20 +67,25 @@ class RateLimitIntegrationTest {
     void alTercerEnvioDesdeLaMismaIpResponde429() throws Exception {
         // Teléfonos distintos: lo que se agota es el límite por IP.
         for (String phone : new String[] {"5511111111", "5522222222"}) {
-            mockMvc.perform(post("/api/public/shops/dona-lupe/requests").contentType(MediaType.APPLICATION_JSON).content(request(phone)))
+            mockMvc.perform(post("/api/public/shops/dona-lupe/requests").contentType(MediaType.APPLICATION_JSON).content(withLines(request(phone))))
                     .andExpect(status().isCreated());
         }
 
-        mockMvc.perform(post("/api/public/shops/dona-lupe/requests").contentType(MediaType.APPLICATION_JSON).content(request("5533333333")))
+        mockMvc.perform(post("/api/public/shops/dona-lupe/requests").contentType(MediaType.APPLICATION_JSON).content(withLines(request("5533333333"))))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.detail").value("Hiciste demasiados intentos seguidos. Vuelve a intentarlo en 30 minutos."));
 
         // Otra IP todavía puede mandar.
-        mockMvc.perform(post("/api/public/shops/dona-lupe/requests").contentType(MediaType.APPLICATION_JSON).content(request("5544444444"))
+        mockMvc.perform(post("/api/public/shops/dona-lupe/requests").contentType(MediaType.APPLICATION_JSON).content(withLines(request("5544444444")))
                         .with(r -> {
                             r.setRemoteAddr("10.0.0.99");
                             return r;
                         }))
                 .andExpect(status().isCreated());
+    }
+
+    /** Pone en el JSON un renglón de 12 cupcakes de los productos de prueba. */
+    private String withLines(String json) {
+        return json.replace("LINES", TestProducts.line(products.cupcakes(), 12));
     }
 }

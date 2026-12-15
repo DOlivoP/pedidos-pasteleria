@@ -2,8 +2,6 @@ package com.pedidosautomaticos.api.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -12,8 +10,9 @@ import java.util.UUID;
 import org.hibernate.annotations.ColumnTransformer;
 
 /**
- * Un modelo del catálogo: un pastel que la pastelería ya hizo, con su foto y lo que lleva. El
- * precio no se guarda; se calcula con la lista de precios, así que siempre está al día.
+ * Un modelo del catálogo: un trabajo que la pastelería ya hizo, con su foto, el producto que es y
+ * las opciones que lleva. El precio no se guarda; se calcula con los precios actuales del
+ * producto, así que siempre está al día.
  */
 @Entity
 @Table(name = "catalog_models")
@@ -35,10 +34,16 @@ public class CatalogModel {
     @Column(name = "photo_id", nullable = false)
     private UUID photoId;
 
-    /** Productos y extras como texto JSON, igual que el contenido de una solicitud (CatalogMapper). */
-    @Column(nullable = false, columnDefinition = "jsonb")
+    @Column(name = "product_id", nullable = false)
+    private UUID productId;
+
+    /**
+     * Los ids de las opciones que lleva, como texto JSON (CatalogMapper lo convierte). Nunca se
+     * busca por ellas, así que no necesitan una tabla propia.
+     */
+    @Column(name = "option_ids", nullable = false, columnDefinition = "jsonb")
     @ColumnTransformer(write = "?::jsonb")
-    private String content;
+    private String optionIds;
 
     @Column(nullable = false)
     private boolean visible;
@@ -54,11 +59,12 @@ public class CatalogModel {
         this.position = position;
     }
 
-    public void update(String name, String description, UUID photoId, String content, boolean visible) {
+    public void update(String name, String description, UUID photoId, UUID productId, String optionIds, boolean visible) {
         this.name = name;
         this.description = description;
         this.photoId = photoId;
-        this.content = content;
+        this.productId = productId;
+        this.optionIds = optionIds;
         this.visible = visible;
     }
 
@@ -89,8 +95,12 @@ public class CatalogModel {
         return photoId;
     }
 
-    public String getContent() {
-        return content;
+    public UUID getProductId() {
+        return productId;
+    }
+
+    public String getOptionIds() {
+        return optionIds;
     }
 
     public boolean isVisible() {

@@ -10,8 +10,9 @@ import com.pedidosautomaticos.api.exception.ConflictException;
 import com.pedidosautomaticos.api.exception.InvalidRequestException;
 import com.pedidosautomaticos.api.exception.NotFoundException;
 import com.pedidosautomaticos.api.mapper.ApiEnums;
-import com.pedidosautomaticos.api.mapper.PriceListMapper;
+import com.pedidosautomaticos.api.mapper.OrderMapper;
 import com.pedidosautomaticos.api.mapper.RequestMapper;
+import com.pedidosautomaticos.api.model.OrderLine;
 import com.pedidosautomaticos.api.model.OrderRequest;
 import com.pedidosautomaticos.api.model.RequestStatus;
 import com.pedidosautomaticos.api.model.Shop;
@@ -48,10 +49,10 @@ public class RequestService {
     private final ShopRepository shops;
     private final UserRepository users;
     private final OrderRequestRepository requests;
-    private final PriceListService priceLists;
+    private final ProductService products;
+    private final LinePricing pricing;
     private final CatalogService catalog;
     private final PhotoService photos;
-    private final PriceListMapper priceListMapper;
     private final RequestMapper mapper;
     private final CurrentUserProvider currentUser;
     private final RateLimiter rateLimiter;
@@ -63,10 +64,10 @@ public class RequestService {
             ShopRepository shops,
             UserRepository users,
             OrderRequestRepository requests,
-            PriceListService priceLists,
+            ProductService products,
+            LinePricing pricing,
             CatalogService catalog,
             PhotoService photos,
-            PriceListMapper priceListMapper,
             RequestMapper mapper,
             CurrentUserProvider currentUser,
             RateLimiter rateLimiter,
@@ -75,10 +76,10 @@ public class RequestService {
         this.shops = shops;
         this.users = users;
         this.requests = requests;
-        this.priceLists = priceLists;
+        this.products = products;
+        this.pricing = pricing;
         this.catalog = catalog;
         this.photos = photos;
-        this.priceListMapper = priceListMapper;
         this.mapper = mapper;
         this.currentUser = currentUser;
         this.rateLimiter = rateLimiter;
@@ -87,15 +88,22 @@ public class RequestService {
         this.clock = clock;
     }
 
-    /** Lo que ve el cliente al abrir el link: el nombre de la pastelería, sus precios y sus modelos visibles. */
+    /** Lo que ve el cliente al abrir el link: la marca de la pastelería, sus productos y modelos visibles, y el envío. */
     @Transactional(readOnly = true)
     public PublicShopResponse publicShop(String slug) {
         Shop shop = loadShop(slug);
-        return new PublicShopResponse(shop.getSlug(), shop.getName(), ApiEnums.toApi(shop.getPalette()), shop.getLogoPhotoId(), priceListMapper.toDto(priceLists.forShop(shop.getId())), catalog.visible(shop.getId()));
+        return new PublicShopResponse(
+                shop.getSlug(),
+                shop.getName(),
+                ApiEnums.toApi(shop.getPalette()),
+                shop.getLogoPhotoId(),
+                products.visible(shop.getId()),
+                catalog.visible(shop.getId()),
+                shop.getDeliveryFee());
     }
 
     /**
-     * El cliente manda su solicitud. El precio estimado se calcula aquí con la lista guardada:
+     * El cliente manda su solicitud. El precio estimado se calcula aquí con los productos guardados:
      * nunca se confía en un precio que mande el formulario.
      */
     public CreatedResponse submit(String slug, PublicRequestInput input, String clientIp) {
@@ -115,7 +123,7 @@ public class RequestService {
         // El mismo teléfono desde varias IP también tiene su límite.
         rateLimiter.check(perPhone, digits);
 
-        if (input.items().isEmpty()) {
+        if (input.lines().isEmpty()) {
             throw new InvalidRequestException("Escoge al menos un producto.");
         }
         // Si partió de un modelo, debe seguir visible: la pastelería pudo ocultarlo mientras el
@@ -134,12 +142,15 @@ public class RequestService {
             throw new InvalidRequestException("La entrega debe ser a partir de mañana.");
         }
 
-        List<String> extras = input.extras() == null ? List.of() : input.extras().stream().map(String::trim).toList();
         String design = input.design() == null ? "" : input.design().trim();
-        BigDecimal estimate = QuoteCalculator.quote(
-                input.items(), extras, input.delivery() instanceof HomeDeliveryDto, priceLists.forShop(shop.getId())).total();
+        // Solo productos visibles: el cliente no puede pedir uno que la pastelería ocultó.
+        List<OrderLine> lines = input.lines().stream().map(line -> pricing.visibleLine(shop.getId(), line)).toList();
+        BigDecimal estimate = lines.stream().map(OrderLine::subtotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (input.delivery() instanceof HomeDeliveryDto) {
+            estimate = estimate.add(shop.getDeliveryFee());
+        }
 
-        RequestContent content = new RequestContent(input.items(), extras, design, input.delivery());
+        RequestContent content = new RequestContent(lines.stream().map(OrderMapper::toDto).toList(), design, input.delivery());
         OrderRequest request = new OrderRequest(
                 shop, name, formatPhone(digits), input.deliveryAt(), estimate, mapper.writeContent(content), clock.instant());
         if (input.referencePhotoId() != null) {

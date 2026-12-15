@@ -10,6 +10,7 @@ import com.pedidosautomaticos.api.model.Photo;
 import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.repository.CatalogModelRepository;
 import com.pedidosautomaticos.api.repository.PhotoRepository;
+import com.pedidosautomaticos.api.repository.ProductRepository;
 import com.pedidosautomaticos.api.repository.ShopRepository;
 import com.pedidosautomaticos.api.security.CurrentUser;
 import com.pedidosautomaticos.api.security.CurrentUserProvider;
@@ -50,6 +51,7 @@ public class PhotoService {
     private final PhotoRepository photos;
     private final ShopRepository shops;
     private final CatalogModelRepository catalog;
+    private final ProductRepository products;
     private final PhotoStorage storage;
     private final CurrentUserProvider currentUser;
     private final ApplicationEventPublisher events;
@@ -61,6 +63,7 @@ public class PhotoService {
             PhotoRepository photos,
             ShopRepository shops,
             CatalogModelRepository catalog,
+            ProductRepository products,
             PhotoStorage storage,
             CurrentUserProvider currentUser,
             ApplicationEventPublisher events,
@@ -70,6 +73,7 @@ public class PhotoService {
         this.photos = photos;
         this.shops = shops;
         this.catalog = catalog;
+        this.products = products;
         this.storage = storage;
         this.currentUser = currentUser;
         this.events = events;
@@ -78,9 +82,11 @@ public class PhotoService {
         this.clock = clock;
     }
 
-    /** Los logos y las fotos de modelos visibles salen en el link para clientes. */
+    /** Los logos y las fotos de productos y modelos visibles salen en el link para clientes. */
     private boolean isPublic(UUID id) {
-        return catalog.existsByPhotoIdAndVisibleTrue(id) || shops.existsByLogoPhotoId(id);
+        return catalog.existsByPhotoIdAndVisibleTrue(id)
+                || products.existsByPhotoIdAndVisibleTrue(id)
+                || shops.existsByLogoPhotoId(id);
     }
 
     /** El archivo de una foto y su tipo, para mandarlo tal cual en la respuesta. */

@@ -1,16 +1,15 @@
 package com.pedidosautomaticos.api.mcp;
 
-import com.pedidosautomaticos.api.dto.order.CakeDto;
-import com.pedidosautomaticos.api.dto.order.CupcakeDto;
 import com.pedidosautomaticos.api.dto.order.DeliveryDto;
 import com.pedidosautomaticos.api.dto.order.HomeDeliveryDto;
-import com.pedidosautomaticos.api.dto.order.OrderItemDto;
+import com.pedidosautomaticos.api.dto.order.OrderLineDto;
 import com.pedidosautomaticos.api.dto.order.OrderResponse;
 import com.pedidosautomaticos.api.dto.order.PaymentResponse;
 import com.pedidosautomaticos.api.dto.order.PickupDto;
-import com.pedidosautomaticos.api.dto.order.TierDto;
+import com.pedidosautomaticos.api.dto.product.ProductResponse;
 import com.pedidosautomaticos.api.dto.request.OrderRequestResponse;
 import java.math.BigDecimal;
+import java.text.NumberFormat;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -23,7 +22,7 @@ import java.util.UUID;
  *
  * Los DTOs de la API están hechos para la app, que hace sus propias cuentas y formatos. Un modelo
  * de lenguaje trabaja mejor con la cuenta ya hecha (cuánto falta por pagar), la hora en la zona
- * de la pastelería y los productos descritos en una línea.
+ * de la pastelería y cada renglón descrito en una línea.
  */
 public final class Summaries {
 
@@ -45,7 +44,6 @@ public final class Summaries {
             String delivery,
             String deliveryMethod,
             List<String> products,
-            List<String> extras,
             String design,
             BigDecimal total,
             BigDecimal paid,
@@ -65,11 +63,50 @@ public final class Summaries {
             String delivery,
             String deliveryMethod,
             List<String> products,
-            List<String> extras,
             String design,
             String catalogModel,
             BigDecimal estimatedPrice,
             String receivedAt) {
+    }
+
+    /**
+     * Un producto con sus grupos de opciones y precios, para que el modelo sepa qué nombres usar.
+     *
+     * @param basePrice el precio de una pieza si ningún grupo define el precio
+     */
+    public record ProductSummary(String name, String category, BigDecimal basePrice, boolean visibleInLink, List<GroupSummary> groups) {
+    }
+
+    /**
+     * @param rule en palabras: si es obligatorio, si se escogen varias y si define el precio
+     * @param options cada opción con su precio, como "20 personas: $900"
+     */
+    public record GroupSummary(String name, String rule, List<String> options) {
+    }
+
+    /** Los productos y lo que cuesta el envío a domicilio. */
+    public record Catalog(List<ProductSummary> products, BigDecimal deliveryFee) {
+    }
+
+    /** Un renglón cotizado. */
+    public record QuoteLine(String description, int quantity, BigDecimal unitPrice, BigDecimal subtotal) {
+    }
+
+    /** La cotización: cada renglón, el envío (cero si pasan por él) y el total. */
+    public record Quote(List<QuoteLine> lines, BigDecimal delivery, BigDecimal total) {
+    }
+
+    static ProductSummary of(ProductResponse product) {
+        return new ProductSummary(
+                product.name(),
+                product.category(),
+                product.basePrice(),
+                product.visible(),
+                product.groups().stream()
+                        .map(group -> new GroupSummary(group.name(), rule(group), group.options().stream()
+                                .map(option -> option.name() + ": " + money(option.price()))
+                                .toList()))
+                        .toList());
     }
 
     static OrderSummary of(OrderResponse order, ZoneId zone) {
@@ -80,8 +117,7 @@ public final class Summaries {
                 order.customer().phone(),
                 when(order.deliveryAt(), zone),
                 deliveryMethod(order.delivery()),
-                products(order.items()),
-                order.extras(),
+                lines(order.lines()),
                 order.design(),
                 order.totalPrice(),
                 paid,
@@ -96,8 +132,7 @@ public final class Summaries {
                 request.customer().phone(),
                 when(request.deliveryAt(), zone),
                 deliveryMethod(request.delivery()),
-                products(request.items()),
-                request.extras(),
+                lines(request.lines()),
                 request.design(),
                 request.modelName(),
                 request.estimatedPrice(),
@@ -115,27 +150,24 @@ public final class Summaries {
         };
     }
 
-    private static List<String> products(List<OrderItemDto> items) {
-        return items.stream().map(Summaries::product).toList();
+    private static List<String> lines(List<OrderLineDto> lines) {
+        return lines.stream().map(Summaries::describe).toList();
     }
 
-    private static String product(OrderItemDto item) {
-        return switch (item) {
-            case CakeDto cake -> "Pastel " + ("round".equals(cake.shape()) ? "redondo" : "de plancha")
-                    + " para " + cake.people() + " personas, "
-                    + (cake.tiers().size() == 1 ? "1 piso: " : cake.tiers().size() + " pisos: ")
-                    + String.join("; ", cake.tiers().stream().map(Summaries::tier).toList());
-            case CupcakeDto cupcake -> cupcake.quantity() + " cupcakes, " + flavor(cupcake.flavor(), cupcake.filling());
-        };
+    /** "2 × Cupcakes (Sabor: Chocolate, Relleno: Nutella)". */
+    static String describe(OrderLineDto line) {
+        String options = String.join(", ", line.options().stream().map(option -> option.group() + ": " + option.name()).toList());
+        return line.quantity() + " × " + line.productName() + (options.isEmpty() ? "" : " (" + options + ")");
     }
 
-    private static String tier(TierDto tier) {
-        return flavor(tier.flavor(), tier.filling());
+    private static String rule(ProductResponse.Group group) {
+        String rule = group.required() ? "obligatorio" : "opcional";
+        rule += group.multiple() ? ", se escogen varias" : ", se escoge una";
+        return rule + (group.setsPrice() ? ", la opción es el precio de la pieza" : ", cada opción suma su precio");
     }
 
-    private static String flavor(String flavor, String filling) {
-        String base = flavor.isBlank() ? "sabor sin definir" : flavor;
-        return base + (filling.isBlank() ? " sin relleno" : " con relleno de " + filling);
+    static String money(BigDecimal amount) {
+        return NumberFormat.getCurrencyInstance(SPANISH).format(amount);
     }
 
     private static String status(String status) {

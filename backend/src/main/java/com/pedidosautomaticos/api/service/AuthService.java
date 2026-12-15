@@ -3,9 +3,9 @@ package com.pedidosautomaticos.api.service;
 import com.pedidosautomaticos.api.dto.auth.AuthResponse;
 import com.pedidosautomaticos.api.dto.auth.CodeChallengeResponse;
 import com.pedidosautomaticos.api.dto.auth.CodeRequest;
+import com.pedidosautomaticos.api.dto.auth.SessionUser;
 import com.pedidosautomaticos.api.dto.auth.SignupRequest;
 import com.pedidosautomaticos.api.dto.auth.VerifyRequest;
-import com.pedidosautomaticos.api.dto.auth.SessionUser;
 import com.pedidosautomaticos.api.exception.ConflictException;
 import com.pedidosautomaticos.api.exception.InvalidRequestException;
 import com.pedidosautomaticos.api.exception.NotFoundException;
@@ -13,8 +13,8 @@ import com.pedidosautomaticos.api.exception.TooManyRequestsException;
 import com.pedidosautomaticos.api.exception.UnauthorizedException;
 import com.pedidosautomaticos.api.model.EmailAddress;
 import com.pedidosautomaticos.api.model.LoginCode;
-import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.model.Role;
+import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.model.User;
 import com.pedidosautomaticos.api.repository.LoginCodeRepository;
 import com.pedidosautomaticos.api.repository.ShopRepository;
@@ -58,6 +58,7 @@ public class AuthService {
 
     private final UserRepository users;
     private final ShopRepository shops;
+    private final ProductService products;
     private final LoginCodeRepository codes;
     private final PasswordEncoder passwordEncoder;
     private final CodeSender codeSender;
@@ -69,6 +70,7 @@ public class AuthService {
     public AuthService(
             UserRepository users,
             ShopRepository shops,
+            ProductService products,
             LoginCodeRepository codes,
             PasswordEncoder passwordEncoder,
             CodeSender codeSender,
@@ -78,6 +80,7 @@ public class AuthService {
             Clock clock) {
         this.users = users;
         this.shops = shops;
+        this.products = products;
         this.codes = codes;
         this.passwordEncoder = passwordEncoder;
         this.codeSender = codeSender;
@@ -189,6 +192,8 @@ public class AuthService {
             throw new NotFoundException("Ya no existe esta cuenta.");
         }
         Shop shop = shops.save(new Shop(pending.getSignupShopName(), uniqueSlug(pending.getSignupShopName()), DEFAULT_ZONE));
+        // Con productos de ejemplo puede tomar su primer pedido hoy mismo, y cambiarlos después.
+        products.createDefaults(shop.getId());
         // Quien registra la pastelería es su dueña.
         return users.save(new User(shop, pending.getSignupName(), email.value(), Role.OWNER));
     }

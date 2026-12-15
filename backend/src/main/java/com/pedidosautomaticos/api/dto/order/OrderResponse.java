@@ -11,8 +11,7 @@ import java.util.UUID;
 public record OrderResponse(
         UUID id,
         CustomerDto customer,
-        List<OrderItemDto> items,
-        List<String> extras,
+        List<OrderLineDto> lines,
         String design,
         Instant deliveryAt,
         DeliveryDto delivery,

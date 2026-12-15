@@ -4,18 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.pedidosautomaticos.api.TestcontainersConfiguration;
-import com.pedidosautomaticos.api.model.CakeItem;
-import com.pedidosautomaticos.api.model.CakeShape;
-import com.pedidosautomaticos.api.model.CakeTier;
 import com.pedidosautomaticos.api.model.Channel;
-import com.pedidosautomaticos.api.model.CupcakeItem;
+import com.pedidosautomaticos.api.model.Customer;
 import com.pedidosautomaticos.api.model.Delivery;
 import com.pedidosautomaticos.api.model.DeliveryMethod;
-import com.pedidosautomaticos.api.model.Customer;
+import com.pedidosautomaticos.api.model.LineOption;
 import com.pedidosautomaticos.api.model.Order;
+import com.pedidosautomaticos.api.model.OrderLine;
 import com.pedidosautomaticos.api.model.Payment;
-import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.model.Role;
+import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.model.User;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -87,11 +85,10 @@ class OrderRepositoryTest {
     @Test
     void guardaYLeeUnPedidoCompleto() {
         Order order = newOrder(shop, ana, TOMORROW, Delivery.toAddress("Calle Ejemplo 123"));
-        order.addItem(new CakeItem(20, CakeShape.ROUND,
-                List.of(new CakeTier("Vainilla", "Fresa"), new CakeTier("Chocolate", "Cajeta"))));
-        order.addItem(new CupcakeItem(12, "Red velvet", "Queso crema"));
-        order.addExtra("Topper");
-        order.addExtra("Velas");
+        order.addLine(new OrderLine(null, "Pastel redondo", 1, new BigDecimal("900"), List.of(
+                new LineOption(null, "Tamaño", "20 personas", new BigDecimal("900")),
+                new LineOption(null, "Extras", "Velas", null))));
+        order.addLine(new OrderLine(null, "Cupcakes", 12, new BigDecimal("30"), List.of()));
         order.addPayment(new Payment(new BigDecimal("500.00"), Instant.now(), ana));
         orders.save(order);
         flushAndClear();
@@ -104,16 +101,12 @@ class OrderRepositoryTest {
         // isEqualByComparingTo compara el valor: 1200.00 y 1200 son lo mismo como dinero.
         assertThat(loaded.getTotalPrice()).isEqualByComparingTo("1200");
         assertThat(loaded.paidSoFar()).isEqualByComparingTo("500");
-        assertThat(loaded.getExtras()).containsExactly("Topper", "Velas");
 
-        // Hibernate leyó la columna kind y creó la clase correcta para cada fila.
-        assertThat(loaded.getItems()).hasSize(2);
-        assertThat(loaded.getItems().get(0)).isInstanceOf(CakeItem.class);
-        assertThat(loaded.getItems().get(1)).isInstanceOf(CupcakeItem.class);
-
-        CakeItem cake = (CakeItem) loaded.getItems().get(0);
-        assertThat(cake.getPeople()).isEqualTo(20);
-        assertThat(cake.getTiers()).extracting(CakeTier::getFlavor).containsExactly("Vainilla", "Chocolate");
+        // Los renglones regresan en su orden, con sus opciones también en orden.
+        assertThat(loaded.getLines()).extracting(OrderLine::getProductName).containsExactly("Pastel redondo", "Cupcakes");
+        assertThat(loaded.getLines().get(1).subtotal()).isEqualByComparingTo("360");
+        assertThat(loaded.getLines().get(0).getOptions()).extracting(LineOption::getOptionName).containsExactly("20 personas", "Velas");
+        assertThat(loaded.getLines().get(0).getOptions().get(1).getPrice()).isNull();
     }
 
     @Test
@@ -145,11 +138,11 @@ class OrderRepositoryTest {
     }
 
     @Test
-    void laBaseRechazaUnPastelSinPersonas() {
+    void laBaseRechazaUnRenglonSinPiezas() {
         Order order = newOrder(shop, ana, TOMORROW, Delivery.pickup());
-        order.addItem(new CakeItem(0, CakeShape.ROUND, List.of(new CakeTier("Vainilla", "Fresa"))));
+        order.addLine(new OrderLine(null, "Cupcakes", 0, new BigDecimal("30"), List.of()));
 
-        // La regla CHECK order_items_columns_by_kind lo detiene, aunque Java lo dejó pasar.
+        // La regla CHECK de order_lines lo detiene, aunque Java lo dejó pasar.
         assertThatThrownBy(() -> orders.saveAndFlush(order)).isInstanceOf(DataIntegrityViolationException.class);
     }
 

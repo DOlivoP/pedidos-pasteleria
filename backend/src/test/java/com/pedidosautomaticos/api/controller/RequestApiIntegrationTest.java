@@ -8,13 +8,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.pedidosautomaticos.api.TestProducts;
 import com.pedidosautomaticos.api.TestcontainersConfiguration;
+import com.pedidosautomaticos.api.model.Product;
 import com.pedidosautomaticos.api.model.RequestStatus;
-import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.model.Role;
+import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.model.User;
 import com.pedidosautomaticos.api.repository.OrderRepository;
 import com.pedidosautomaticos.api.repository.OrderRequestRepository;
+import com.pedidosautomaticos.api.repository.ProductRepository;
 import com.pedidosautomaticos.api.repository.ShopRepository;
 import com.pedidosautomaticos.api.repository.UserRepository;
 import com.pedidosautomaticos.api.security.TokenService;
@@ -64,7 +67,12 @@ class RequestApiIntegrationTest {
     private String brunoToken;
 
     @Autowired
+    private ProductRepository productRepository;
+
+    @Autowired
     private TestcontainersConfiguration.DatabaseCleaner database;
+
+    private TestProducts products;
 
     @BeforeEach
     void resetDatabase() {
@@ -73,6 +81,7 @@ class RequestApiIntegrationTest {
         ZoneId zone = ZoneId.of("America/Mexico_City");
         Shop mine = shops.save(new Shop("Pastelería Doña Lupe", "dona-lupe", zone));
         anaToken = tokens.issue(users.save(new User(mine, "Ana", "ana@ejemplo.com", Role.OWNER)));
+        products = TestProducts.create(productRepository, mine.getId());
         Shop other = shops.save(new Shop("Otra pastelería", "otra", zone));
         brunoToken = tokens.issue(users.save(new User(other, "Bruno", "bruno@ejemplo.com", Role.OWNER)));
     }
@@ -81,20 +90,20 @@ class RequestApiIntegrationTest {
         return request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
     }
 
-    /** 12 cupcakes de chocolate para dentro de tres días. Con los precios de ejemplo, $360. */
-    private static String publicRequest(String phone, String extra) {
+    /** 12 cupcakes de vainilla para dentro de tres días. Con los precios de TestProducts, $360. */
+    private String publicRequest(String phone, String extra) {
         String deliveryAt = Instant.now().plus(3, ChronoUnit.DAYS).toString();
         return """
                 {
                   "customer": {"name": "Lucía Prueba", "phone": "%s"},
-                  "items": [{"kind": "cupcake", "quantity": 12, "flavor": "Chocolate", "filling": ""}],
-                  "extras": [],
+                  "lines": [LINE],
                   "design": "Con chispas de colores",
                   "deliveryAt": "%s",
                   "delivery": {"method": "pickup"},
                   "estimatedPrice": 1%s
                 }
-                """.formatted(phone, deliveryAt, extra);
+                """.formatted(phone, deliveryAt, extra)
+                .replace("LINE", TestProducts.line(products.cupcakes(), 12, products.cupcakeOption("Vainilla")));
     }
 
     private String submit() throws Exception {
@@ -105,18 +114,19 @@ class RequestApiIntegrationTest {
         return JsonPath.read(body, "$.id");
     }
 
-    private static String orderFrom(String requestId) {
+    private String orderFrom(String requestId) {
         return """
                 {
                   "customer": {"name": "Lucía Prueba", "phone": "55 1234 5678", "channel": "link"},
-                  "items": [{"kind": "cupcake", "quantity": 12, "flavor": "Chocolate", "filling": ""}],
+                  "lines": [LINE],
                   "deliveryAt": "2026-12-20T18:00:00Z",
                   "delivery": {"method": "pickup"},
                   "totalPrice": 400,
                   "deposit": 100,
                   "requestId": "%s"
                 }
-                """.formatted(requestId);
+                """.formatted(requestId)
+                .replace("LINE", TestProducts.line(products.cupcakes(), 12, products.cupcakeOption("Vainilla")));
     }
 
     @Test
@@ -124,8 +134,9 @@ class RequestApiIntegrationTest {
         mockMvc.perform(get("/api/public/shops/dona-lupe"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Pastelería Doña Lupe"))
-                // Sin lista guardada, usa la de ejemplo.
-                .andExpect(jsonPath("$.priceList.cupcake").value(30))
+                .andExpect(jsonPath("$.products[*].name").value(org.hamcrest.Matchers.contains("Pastel redondo", "Cupcakes")))
+                .andExpect(jsonPath("$.products[1].basePrice").value(30))
+                .andExpect(jsonPath("$.deliveryFee").value(80))
                 .andExpect(jsonPath("$.catalog.length()").value(0));
 
         mockMvc.perform(get("/api/public/shops/no-existe"))
@@ -145,7 +156,10 @@ class RequestApiIntegrationTest {
         mockMvc.perform(as(anaToken, get("/api/requests")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].status").value("new"))
-                .andExpect(jsonPath("$[0].items[0].kind").value("cupcake"))
+                // La solicitud guarda su copia del producto, con los precios del día en que llegó.
+                .andExpect(jsonPath("$[0].lines[0].productName").value("Cupcakes"))
+                .andExpect(jsonPath("$[0].lines[0].unitPrice").value(30))
+                .andExpect(jsonPath("$[0].lines[0].options[0].name").value("Vainilla"))
                 .andExpect(jsonPath("$[0].design").value("Con chispas de colores"))
                 .andExpect(jsonPath("$[0].reviewedBy").doesNotExist());
 
@@ -157,51 +171,34 @@ class RequestApiIntegrationTest {
     }
 
     @Test
-    void usaLaListaDePreciosGuardada() throws Exception {
-        String prices = mockMvc.perform(as(anaToken, get("/api/price-list")))
-                .andReturn().getResponse().getContentAsString();
-        mockMvc.perform(as(anaToken, put("/api/price-list")).contentType(MediaType.APPLICATION_JSON)
-                        .content(prices.replace("\"cupcake\":30", "\"cupcake\":35")))
+    void sumaElEnvioADomicilioDeLaPasteleria() throws Exception {
+        mockMvc.perform(as(anaToken, put("/api/shop/delivery-fee")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"deliveryFee\": 100}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.cupcake").value(35));
+                .andExpect(jsonPath("$.deliveryFee").value(100));
+        String home = publicRequest("55 1234 5678", "")
+                .replace("{\"method\": \"pickup\"}", "{\"method\": \"delivery\", \"address\": \"Calle Ejemplo 123\"}");
 
-        String id = submit();
+        String body = mockMvc.perform(post("/api/public/shops/dona-lupe/requests").contentType(MediaType.APPLICATION_JSON).content(home))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
 
-        assertThat(requests.findById(UUID.fromString(id)).orElseThrow().getEstimatedPrice()).isEqualByComparingTo("420");
+        assertThat(requests.findById(UUID.fromString(JsonPath.read(body, "$.id"))).orElseThrow().getEstimatedPrice())
+                .isEqualByComparingTo("460");
     }
 
     @Test
-    void dejaIntercambiarDosSaboresDeLugar() throws Exception {
-        String prices = mockMvc.perform(as(anaToken, get("/api/price-list")))
-                .andReturn().getResponse().getContentAsString();
-        mockMvc.perform(as(anaToken, put("/api/price-list")).contentType(MediaType.APPLICATION_JSON).content(prices))
-                .andExpect(status().isOk());
+    void elClienteNoPuedePedirUnProductoOculto() throws Exception {
+        Product cupcakes = products.cupcakes();
+        cupcakes.update(cupcakes.getName(), cupcakes.getCategory(), "", null, cupcakes.getBasePrice(), false);
+        productRepository.saveAndFlush(cupcakes);
 
-        // Hibernate actualiza fila por fila: a la mitad, las dos posiciones dicen "Chocolate". La
-        // restricción DEFERRABLE espera al commit para revisar que no haya nombres repetidos.
-        String swapped = prices.replace("\"name\":\"Vainilla\"", "\"name\":\"TEMP\"")
-                .replace("\"name\":\"Chocolate\"", "\"name\":\"Vainilla\"")
-                .replace("\"name\":\"TEMP\"", "\"name\":\"Chocolate\"");
-        mockMvc.perform(as(anaToken, put("/api/price-list")).contentType(MediaType.APPLICATION_JSON).content(swapped))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.flavors[0].name").value("Chocolate"))
-                .andExpect(jsonPath("$.flavors[1].name").value("Vainilla"));
-    }
-
-    @Test
-    void rechazaPreciosConCentavosONombresRepetidos() throws Exception {
-        String prices = mockMvc.perform(as(anaToken, get("/api/price-list")))
-                .andReturn().getResponse().getContentAsString();
-
-        mockMvc.perform(as(anaToken, put("/api/price-list")).contentType(MediaType.APPLICATION_JSON)
-                        .content(prices.replace("\"cupcake\":30", "\"cupcake\":30.5")))
+        mockMvc.perform(get("/api/public/shops/dona-lupe"))
+                .andExpect(jsonPath("$.products[*].name").value(org.hamcrest.Matchers.contains("Pastel redondo")));
+        mockMvc.perform(post("/api/public/shops/dona-lupe/requests").contentType(MediaType.APPLICATION_JSON)
+                        .content(publicRequest("55 1234 5678", "")))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Los precios deben ser pesos enteros, sin negativos."));
-
-        mockMvc.perform(as(anaToken, put("/api/price-list")).contentType(MediaType.APPLICATION_JSON)
-                        .content(prices.replace("\"name\":\"Chocolate\"", "\"name\":\"vainilla\"")))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("El sabor \"vainilla\" está repetido."));
+                .andExpect(jsonPath("$.detail").value("Uno de los productos ya no está disponible. Recarga la página."));
     }
 
     @Test

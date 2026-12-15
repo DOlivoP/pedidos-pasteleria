@@ -10,10 +10,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.pedidosautomaticos.api.TestProducts;
 import com.pedidosautomaticos.api.TestcontainersConfiguration;
 import com.pedidosautomaticos.api.model.Role;
 import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.model.User;
+import com.pedidosautomaticos.api.repository.ProductRepository;
 import com.pedidosautomaticos.api.repository.ShopRepository;
 import com.pedidosautomaticos.api.repository.UserRepository;
 import com.pedidosautomaticos.api.security.TokenService;
@@ -38,7 +40,7 @@ class TeamApiIntegrationTest {
     private static final String ORDER = """
             {
               "customer": {"name": "Lucía Prueba", "phone": "55 1234 5678", "channel": "whatsapp"},
-              "items": [{"kind": "cupcake", "quantity": 12, "flavor": "Chocolate", "filling": ""}],
+              "lines": [LINES],
               "deliveryAt": "2026-12-20T18:00:00Z",
               "delivery": {"method": "pickup"},
               "totalPrice": 400
@@ -58,7 +60,12 @@ class TeamApiIntegrationTest {
     private ShopRepository shops;
 
     @Autowired
+    private ProductRepository productRepository;
+
+    @Autowired
     private TestcontainersConfiguration.DatabaseCleaner database;
+
+    private TestProducts products;
 
     private User ana;
     private User luis;
@@ -72,6 +79,7 @@ class TeamApiIntegrationTest {
         Shop shop = shops.save(new Shop("Pastelería Doña Lupe", "dona-lupe", zone));
         ana = users.save(new User(shop, "Ana", "ana@ejemplo.com", Role.OWNER));
         luis = users.save(new User(shop, "Luis", "luis@ejemplo.com", Role.STAFF));
+        products = TestProducts.create(productRepository, shop.getId());
         anaToken = tokens.issue(ana);
         luisToken = tokens.issue(luis);
         Shop other = shops.save(new Shop("Otra pastelería", "otra", zone));
@@ -84,8 +92,11 @@ class TeamApiIntegrationTest {
         return mockMvc.perform(token == null ? withBody : as(token, withBody));
     }
 
-    private String priceList() throws Exception {
-        return mockMvc.perform(as(anaToken, get("/api/price-list"))).andReturn().getResponse().getContentAsString();
+    /** Cambiar el costo de envío es cosa de admin, igual que los productos. */
+    private static final String DELIVERY_FEE = "{\"deliveryFee\": 90}";
+
+    private String order() {
+        return ORDER.replace("LINES", TestProducts.line(products.cupcakes(), 12));
     }
 
     @Test
@@ -96,11 +107,14 @@ class TeamApiIntegrationTest {
 
     @Test
     void soloLaDuenaCambiaPreciosMarcaYEquipo() throws Exception {
-        String prices = priceList();
-        json(luisToken, put("/api/price-list"), prices)
+        json(luisToken, put("/api/shop/delivery-fee"), DELIVERY_FEE)
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.detail").value("Solo un admin de la pastelería puede hacer esto."));
-        json(anaToken, put("/api/price-list"), prices).andExpect(status().isOk());
+        json(anaToken, put("/api/shop/delivery-fee"), DELIVERY_FEE).andExpect(status().isOk());
+        // Un cuerpo válido: con uno inválido, Bean Validation respondería 400 antes de revisar el rol.
+        json(luisToken, put("/api/products/" + products.cupcakes().getId()), """
+                {"name": "Cupcakes", "basePrice": 1, "visible": true, "groups": []}
+                """).andExpect(status().isForbidden());
 
         json(luisToken, put("/api/shop/brand"), """
                 {"name": "Luis", "slug": "luis", "palette": "fresa", "logoPhotoId": null}
@@ -110,7 +124,7 @@ class TeamApiIntegrationTest {
                 """).andExpect(status().isForbidden());
 
         // Lo del día a día sí lo puede hacer todo el equipo.
-        json(luisToken, post("/api/orders"), ORDER)
+        json(luisToken, post("/api/orders"), order())
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.createdBy.name").value("Luis"));
     }
@@ -168,18 +182,17 @@ class TeamApiIntegrationTest {
 
     @Test
     void elRolNuevoCuentaDesdeLaSiguientePeticion() throws Exception {
-        String prices = priceList();
-        json(luisToken, put("/api/price-list"), prices).andExpect(status().isForbidden());
+        json(luisToken, put("/api/shop/delivery-fee"), DELIVERY_FEE).andExpect(status().isForbidden());
 
         json(anaToken, put("/api/team/" + luis.getId() + "/role"), "{\"role\": \"owner\"}").andExpect(status().isOk());
 
         // El mismo token de Luis, sin volver a entrar: el rol se lee de la base en cada petición.
-        json(luisToken, put("/api/price-list"), prices).andExpect(status().isOk());
+        json(luisToken, put("/api/shop/delivery-fee"), DELIVERY_FEE).andExpect(status().isOk());
     }
 
     @Test
     void quitarAAlguienLeCierraLaSesionPeroSuNombreSigueEnSusPedidos() throws Exception {
-        String body = json(luisToken, post("/api/orders"), ORDER).andReturn().getResponse().getContentAsString();
+        String body = json(luisToken, post("/api/orders"), order()).andReturn().getResponse().getContentAsString();
         String orderId = JsonPath.read(body, "$.id");
 
         mockMvc.perform(as(anaToken, delete("/api/team/" + ana.getId()))).andExpect(status().isConflict());

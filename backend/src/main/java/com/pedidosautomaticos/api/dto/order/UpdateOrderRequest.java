@@ -1,9 +1,7 @@
 package com.pedidosautomaticos.api.dto.order;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Digits;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -22,10 +20,7 @@ public record UpdateOrderRequest(
 
         @NotEmpty(message = "El pedido necesita al menos un producto.")
         @Size(max = 20, message = "El pedido tiene demasiados productos.")
-        List<@Valid @NotNull OrderItemDto> items,
-
-        @Size(max = 20, message = "El pedido tiene demasiados extras.")
-        List<@NotBlank(message = "Hay un extra sin nombre.") @Size(max = 80) String> extras,
+        List<@Valid @NotNull OrderLineInput> lines,
 
         @Size(max = 2000, message = "La descripción del diseño es demasiado larga.")
         String design,

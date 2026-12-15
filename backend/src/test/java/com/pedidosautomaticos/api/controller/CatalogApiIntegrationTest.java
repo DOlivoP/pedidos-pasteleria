@@ -11,10 +11,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.pedidosautomaticos.api.TestProducts;
 import com.pedidosautomaticos.api.TestcontainersConfiguration;
-import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.model.Role;
+import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.model.User;
+import com.pedidosautomaticos.api.repository.ProductRepository;
 import com.pedidosautomaticos.api.repository.ShopRepository;
 import com.pedidosautomaticos.api.repository.UserRepository;
 import com.pedidosautomaticos.api.security.TokenService;
@@ -53,7 +55,12 @@ class CatalogApiIntegrationTest {
     private ShopRepository shops;
 
     @Autowired
+    private ProductRepository productRepository;
+
+    @Autowired
     private TestcontainersConfiguration.DatabaseCleaner database;
+
+    private TestProducts products;
 
     private String anaToken;
     private String brunoToken;
@@ -64,6 +71,7 @@ class CatalogApiIntegrationTest {
         ZoneId zone = ZoneId.of("America/Mexico_City");
         Shop mine = shops.save(new Shop("Pastelería Doña Lupe", "dona-lupe", zone));
         anaToken = tokens.issue(users.save(new User(mine, "Ana", "ana@ejemplo.com", Role.OWNER)));
+        products = TestProducts.create(productRepository, mine.getId());
         Shop other = shops.save(new Shop("Otra pastelería", "otra", zone));
         brunoToken = tokens.issue(users.save(new User(other, "Bruno", "bruno@ejemplo.com", Role.OWNER)));
     }
@@ -84,17 +92,19 @@ class CatalogApiIntegrationTest {
         return JsonPath.read(body, "$.id");
     }
 
-    private static String model(String name, String photoId, boolean visible) {
+    /** Un pastel redondo de 20 personas, de vainilla y con velas. */
+    private String model(String name, String photoId, boolean visible) {
         return """
                 {
                   "name": "%s",
                   "description": "Dos pisos con flores",
                   "photoId": "%s",
-                  "items": [{"kind": "cake", "people": 20, "shape": "round", "tiers": [{"flavor": "Vainilla", "filling": "Fresa"}]}],
-                  "extras": ["Velas"],
+                  "productId": "%s",
+                  "optionIds": ["%s", "%s", "%s"],
                   "visible": %s
                 }
-                """.formatted(name, photoId, visible);
+                """.formatted(name, photoId, products.cake().getId(),
+                products.option("Velas"), products.option("20 personas"), products.option("Vainilla"), visible);
     }
 
     private String create(String name, boolean visible) throws Exception {
@@ -152,7 +162,10 @@ class CatalogApiIntegrationTest {
         mockMvc.perform(get("/api/public/shops/dona-lupe"))
                 .andExpect(jsonPath("$.catalog.length()").value(1))
                 .andExpect(jsonPath("$.catalog[0].name").value("Pastel de flores"))
-                .andExpect(jsonPath("$.catalog[0].items[0].kind").value("cake"));
+                .andExpect(jsonPath("$.catalog[0].productId").value(products.cake().getId().toString()))
+                // Las opciones se guardan en el orden de los grupos del producto, no en el que llegaron.
+                .andExpect(jsonPath("$.catalog[0].optionIds[0]").value(products.option("20 personas").toString()))
+                .andExpect(jsonPath("$.catalog[0].optionIds[2]").value(products.option("Velas").toString()));
     }
 
     @Test
@@ -220,8 +233,14 @@ class CatalogApiIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Escribe el nombre del modelo."));
         mockMvc.perform(as(anaToken, post("/api/catalog")).contentType(MediaType.APPLICATION_JSON)
-                        .content(model("Sin productos", photo, true).replaceAll("\"items\": \\[.*\\],", "\"items\": [],")))
+                        .content(model("Sin producto", photo, true).replaceAll("\"productId\": \"[^\"]*\",", "")))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("El modelo necesita al menos un producto."));
+                .andExpect(jsonPath("$.detail").value("Escoge de qué producto es el modelo."));
+        // Un modelo puede dejar el tamaño sin escoger, pero no escoger dos.
+        String twoSizes = model("Dos tamaños", photo, true)
+                .replace(products.option("Velas").toString(), products.option("10 personas").toString());
+        mockMvc.perform(as(anaToken, post("/api/catalog")).contentType(MediaType.APPLICATION_JSON).content(twoSizes))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("En Pastel redondo solo se escoge una opción de Tamaño."));
     }
 }

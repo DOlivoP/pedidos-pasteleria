@@ -10,8 +10,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.pedidosautomaticos.api.dto.order.CreateOrderRequest;
-import com.pedidosautomaticos.api.dto.order.CupcakeDto;
 import com.pedidosautomaticos.api.dto.order.CustomerDto;
+import com.pedidosautomaticos.api.dto.order.LineInput;
+import com.pedidosautomaticos.api.dto.order.OrderLineInput;
 import com.pedidosautomaticos.api.dto.order.OrderResponse;
 import com.pedidosautomaticos.api.dto.order.PaymentRequest;
 import com.pedidosautomaticos.api.dto.order.PickupDto;
@@ -24,9 +25,10 @@ import com.pedidosautomaticos.api.model.Channel;
 import com.pedidosautomaticos.api.model.Customer;
 import com.pedidosautomaticos.api.model.Delivery;
 import com.pedidosautomaticos.api.model.Order;
+import com.pedidosautomaticos.api.model.OrderLine;
 import com.pedidosautomaticos.api.model.Payment;
-import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.model.Role;
+import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.model.User;
 import com.pedidosautomaticos.api.repository.OrderRepository;
 import com.pedidosautomaticos.api.repository.ShopRepository;
@@ -77,25 +79,31 @@ class OrderServiceTest {
     @Mock
     private CatalogService catalog;
 
+    @Mock
+    private LinePricing pricing;
+
     private OrderService service;
     private final CurrentUser me = new CurrentUser(UUID.randomUUID(), UUID.randomUUID(), Role.OWNER);
     private final Shop shop = new Shop("Pastelería de prueba", "prueba", ZoneId.of("America/Mexico_City"));
     private final User ana = new User(shop, "Ana", "ana@ejemplo.com", Role.OWNER);
+    private final UUID cupcakes = UUID.randomUUID();
 
     @BeforeEach
     void setUp() {
         // El mapeador no tiene dependencias: se usa el de verdad.
-        service = new OrderService(orders, shops, users, currentUser, new OrderMapper(), requests, photos, catalog);
+        service = new OrderService(orders, shops, users, currentUser, new OrderMapper(), requests, photos, catalog, pricing);
         // Mockito avisa si una prueba prepara una respuesta que nunca se usa. Aquí es normal:
         // algunas reglas rechazan los datos antes de preguntar quién es el usuario.
         lenient().when(currentUser.get()).thenReturn(me);
+        // LinePricing tiene sus propias pruebas; aquí arma un renglón fijo de 12 cupcakes.
+        lenient().when(pricing.line(any(), any(LineInput.class)))
+                .thenAnswer(call -> new OrderLine(cupcakes, "Cupcakes", 12, new BigDecimal("30"), List.of()));
     }
 
     private CreateOrderRequest createRequest(String price, String deposit) {
         return new CreateOrderRequest(
                 new CustomerDto("Lucía Prueba", "55 1122 3344", "whatsapp"),
-                List.of(new CupcakeDto(12, "Vainilla", "Fresa")),
-                List.of(),
+                List.of(new LineInput(cupcakes, 12, List.of())),
                 "Sin decoración extra.",
                 TOMORROW,
                 new PickupDto(),
@@ -105,10 +113,13 @@ class OrderServiceTest {
     }
 
     private UpdateOrderRequest updateRequest(String price, long version) {
+        return updateRequest(price, version, List.of(new OrderLineInput(null, cupcakes, 12, List.of())));
+    }
+
+    private UpdateOrderRequest updateRequest(String price, long version, List<OrderLineInput> lines) {
         return new UpdateOrderRequest(
                 new CustomerDto("Lucía Prueba", "55 1122 3344", "whatsapp"),
-                List.of(new CupcakeDto(12, "Vainilla", "Fresa")),
-                List.of(),
+                lines,
                 "",
                 TOMORROW,
                 new PickupDto(),
@@ -132,7 +143,8 @@ class OrderServiceTest {
         OrderResponse created = service.create(createRequest("500", "200"));
 
         assertThat(created.status()).isEqualTo("pending");
-        assertThat(created.items()).hasSize(1);
+        assertThat(created.lines()).singleElement()
+                .satisfies(line -> assertThat(line.productName()).isEqualTo("Cupcakes"));
         assertThat(created.payments()).singleElement()
                 .satisfies(payment -> assertThat(payment.amount()).isEqualByComparingTo("200"));
     }
@@ -169,6 +181,26 @@ class OrderServiceTest {
         assertThatThrownBy(() -> service.update(UUID.randomUUID(), updateRequest("500", 0)))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessageContaining("ya pagaron");
+    }
+
+    @Test
+    void rechazaUnRenglonConProductoYConRenglonGuardadoALaVez() {
+        given(orders.findByIdAndShopId(any(), any())).willReturn(Optional.of(existingOrder()));
+        OrderLineInput both = new OrderLineInput(UUID.randomUUID(), cupcakes, 12, List.of());
+
+        assertThatThrownBy(() -> service.update(UUID.randomUUID(), updateRequest("1000", 0, List.of(both))))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("no los dos");
+    }
+
+    @Test
+    void rechazaConservarUnRenglonDeOtroPedido() {
+        given(orders.findByIdAndShopId(any(), any())).willReturn(Optional.of(existingOrder()));
+        OrderLineInput foreign = new OrderLineInput(UUID.randomUUID(), null, null, null);
+
+        assertThatThrownBy(() -> service.update(UUID.randomUUID(), updateRequest("1000", 0, List.of(foreign))))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("ya no es de este pedido");
     }
 
     @Test

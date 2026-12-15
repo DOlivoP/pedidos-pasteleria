@@ -7,15 +7,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.pedidosautomaticos.api.TestProducts;
 import com.pedidosautomaticos.api.TestcontainersConfiguration;
 import com.pedidosautomaticos.api.model.Channel;
 import com.pedidosautomaticos.api.model.Customer;
 import com.pedidosautomaticos.api.model.Delivery;
 import com.pedidosautomaticos.api.model.Order;
-import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.model.Role;
+import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.model.User;
 import com.pedidosautomaticos.api.repository.OrderRepository;
+import com.pedidosautomaticos.api.repository.ProductRepository;
 import com.pedidosautomaticos.api.repository.ShopRepository;
 import com.pedidosautomaticos.api.repository.UserRepository;
 import com.pedidosautomaticos.api.security.TokenService;
@@ -46,13 +48,18 @@ class OrderApiIntegrationTest {
     private static final String NEW_ORDER = """
             {
               "customer": {"name": "Lucía Prueba", "phone": "55 1122 3344", "channel": "whatsapp"},
-              "items": [{"kind": "cupcake", "quantity": 12, "flavor": "Red velvet", "filling": "Queso crema"}],
+              "lines": [LINES],
               "deliveryAt": "2026-12-20T18:00:00Z",
               "delivery": {"method": "pickup"},
               "totalPrice": 600,
               "deposit": 200
             }
             """;
+
+    @Autowired
+    private ProductRepository productRepository;
+
+    private TestProducts products;
 
     @Autowired
     private WebApplicationContext context;
@@ -87,6 +94,7 @@ class OrderApiIntegrationTest {
 
         Shop mine = shops.save(new Shop("Mi pastelería", "mia", ZoneId.of("America/Mexico_City")));
         User ana = users.save(new User(mine, "Ana", "ana@ejemplo.com", Role.OWNER));
+        products = TestProducts.create(productRepository, mine.getId());
         // Igual que la app: cada petición lleva el JWT de quien entró, aquí el de Ana.
         mockMvc = MockMvcBuilders.webAppContextSetup(context)
                 .apply(SecurityMockMvcConfigurers.springSecurity())
@@ -102,18 +110,30 @@ class OrderApiIntegrationTest {
 
     @Test
     void creaEditaYCobraUnPedido() throws Exception {
-        String created = mockMvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(NEW_ORDER))
+        String created = mockMvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(newOrder()))
                 .andExpect(status().isCreated())
+                // El servidor copia el nombre y calcula el precio de la pieza: $30 más $5 del Red velvet.
+                .andExpect(jsonPath("$.lines[0].productName").value("Cupcakes"))
+                .andExpect(jsonPath("$.lines[0].unitPrice").value(35))
+                .andExpect(jsonPath("$.lines[0].options[0].name").value("Red velvet"))
                 .andExpect(jsonPath("$.createdBy.name").value("Ana"))
                 .andExpect(jsonPath("$.payments[0].amount").value(200))
                 .andExpect(jsonPath("$.version").value(0))
                 .andReturn().getResponse().getContentAsString();
         String id = JsonPath.read(created, "$.id");
 
-        String edit = NEW_ORDER.replace("\"deposit\": 200", "\"version\": 0").replace("\"totalPrice\": 600", "\"totalPrice\": 650");
+        // Al editar, el renglón que no cambió viaja solo con su id y se queda con los precios de
+        // cuando se hizo; el pastel es nuevo y toma los precios de hoy.
+        String lineId = JsonPath.read(created, "$.lines[0].id");
+        String edit = NEW_ORDER
+                .replace("LINES", "{\"keepLineId\": \"" + lineId + "\"}, " + TestProducts.line(products.cake(), 1, products.option("20 personas")))
+                .replace("\"deposit\": 200", "\"version\": 0")
+                .replace("\"totalPrice\": 600", "\"totalPrice\": 650");
         mockMvc.perform(put("/api/orders/" + id).contentType(MediaType.APPLICATION_JSON).content(edit))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalPrice").value(650))
+                .andExpect(jsonPath("$.lines[0].id").value(lineId))
+                .andExpect(jsonPath("$.lines[1].unitPrice").value(900))
                 .andExpect(jsonPath("$.version").value(1));
 
         // Otra pantalla todavía tenía la versión 0: su cambio se rechaza.
@@ -131,7 +151,7 @@ class OrderApiIntegrationTest {
 
     @Test
     void noMuestraNiDejaLeerLosPedidosDeOtraPasteleria() throws Exception {
-        mockMvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(NEW_ORDER))
+        mockMvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(newOrder()))
                 .andExpect(status().isCreated());
 
         // Los dos pedidos se entregan el mismo día, pero solo se ve el propio.
@@ -142,5 +162,39 @@ class OrderApiIntegrationTest {
 
         mockMvc.perform(get("/api/orders/" + otherShopsOrder.getId()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void rechazaUnRenglonSinElTamanoObligatorio() throws Exception {
+        String noSize = NEW_ORDER.replace("LINES", TestProducts.line(products.cake(), 1, products.option("Chocolate")));
+
+        mockMvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(noSize))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("En Pastel redondo falta escoger Tamaño."));
+    }
+
+    @Test
+    void rechazaDosOpcionesEnUnGrupoDeUnaSola() throws Exception {
+        String twoSizes = NEW_ORDER.replace("LINES",
+                TestProducts.line(products.cake(), 1, products.option("10 personas"), products.option("20 personas")));
+
+        mockMvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(twoSizes))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("En Pastel redondo solo se escoge una opción de Tamaño."));
+    }
+
+    @Test
+    void rechazaUnaOpcionDeOtroProducto() throws Exception {
+        String foreign = NEW_ORDER.replace("LINES",
+                TestProducts.line(products.cupcakes(), 12, products.option("20 personas")));
+
+        mockMvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(foreign))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Una de las opciones ya no existe en Cupcakes. Recarga y vuelve a intentarlo."));
+    }
+
+    /** 12 cupcakes de Red velvet. */
+    private String newOrder() {
+        return NEW_ORDER.replace("LINES", TestProducts.line(products.cupcakes(), 12, products.cupcakeOption("Red velvet")));
     }
 }

@@ -61,7 +61,7 @@ class RemoveIndividualMigrationTest {
         UUID mixedPhoto = photo();
         db.update("INSERT INTO order_photos (order_id, position, photo_id, kind) VALUES (?, 0, ?, 'REFERENCE')", mixed, mixedPhoto);
 
-        flyway(null).migrate();
+        flyway("9").migrate();
 
         assertThat(count("SELECT count(*) FROM orders WHERE id = ?", onlyIndividual)).isZero();
         assertThat(count("SELECT count(*) FROM order_requests WHERE id = ?", accepted)).isZero();
@@ -86,7 +86,7 @@ class RemoveIndividualMigrationTest {
         UUID onlyIndividualModel = model("[" + individualJson + "]", modelPhoto, 0);
         UUID mixedModel = model("[" + cakeJson + ", " + individualJson + "]", photo(), 1);
 
-        flyway(null).migrate();
+        flyway("9").migrate();
 
         assertThat(count("SELECT count(*) FROM order_requests WHERE id = ?", onlyIndividual)).isZero();
         assertThat(attached(emptyPhoto)).isFalse();
@@ -101,7 +101,7 @@ class RemoveIndividualMigrationTest {
 
     @Test
     void quitaLasColumnasYYaNoAceptaIndividuales() {
-        flyway(null).migrate();
+        flyway("9").migrate();
 
         List<String> columns = db.queryForList("""
                 SELECT table_name || '.' || column_name FROM information_schema.columns

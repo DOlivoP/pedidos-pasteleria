@@ -8,10 +8,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.pedidosautomaticos.api.TestProducts;
 import com.pedidosautomaticos.api.TestcontainersConfiguration;
 import com.pedidosautomaticos.api.model.Role;
 import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.model.User;
+import com.pedidosautomaticos.api.repository.ProductRepository;
 import com.pedidosautomaticos.api.repository.ShopRepository;
 import com.pedidosautomaticos.api.repository.UserRepository;
 import com.pedidosautomaticos.api.security.TokenService;
@@ -70,6 +72,9 @@ class McpServerIntegrationTest {
     private ShopRepository shops;
 
     @Autowired
+    private ProductRepository productRepository;
+
+    @Autowired
     private TestcontainersConfiguration.DatabaseCleaner database;
 
     private String anaToken;
@@ -83,7 +88,9 @@ class McpServerIntegrationTest {
         Shop mine = shops.save(new Shop("Pastelería Doña Lupe", "dona-lupe", ZONE));
         anaToken = tokens.issue(users.save(new User(mine, "Ana", "ana@ejemplo.com", Role.OWNER)));
         luisToken = tokens.issue(users.save(new User(mine, "Luis", "luis@ejemplo.com", Role.STAFF)));
+        TestProducts.create(productRepository, mine.getId());
         Shop other = shops.save(new Shop("Otra pastelería", "otra", ZONE));
+        TestProducts.create(productRepository, other.getId());
         brunoToken = tokens.issue(users.save(new User(other, "Bruno", "bruno@ejemplo.com", Role.OWNER)));
     }
 
@@ -124,14 +131,15 @@ class McpServerIntegrationTest {
         return LocalDate.now(ZONE).plusDays(days).toString();
     }
 
-    /** 12 cupcakes de chocolate. Con los precios de ejemplo, $30 cada uno: $360. */
+    /** 12 cupcakes de vainilla. Con los precios de TestProducts, $30 cada uno: $360. */
     private static Map<String, Object> cupcakeOrder(String customer, String phone, int days) {
         return Map.of(
                 "customerName", customer,
                 "customerPhone", phone,
                 "deliveryDate", inDays(days),
                 "deliveryTime", "16:30",
-                "cupcakes", List.of(Map.of("quantity", 12, "flavor", "Chocolate", "filling", "")),
+                // Con otras mayúsculas a propósito: el modelo no siempre copia el nombre exacto.
+                "lines", List.of(Map.of("product", "cupcakes", "quantity", 12, "options", List.of("Vainilla"))),
                 "deposit", 100);
     }
 
@@ -158,21 +166,22 @@ class McpServerIntegrationTest {
     }
 
     @Test
-    void publicaLasSeisHerramientasYSoloUnaEscribe() throws Exception {
+    void publicaLasSieteHerramientasYSoloUnaEscribe() throws Exception {
         List<McpSchema.Tool> tools = connect(createKey(anaToken)).listTools().tools();
 
         assertThat(tools).extracting(McpSchema.Tool::name).containsExactlyInAnyOrder(
-                "list_orders", "search_orders", "pending_payments", "pending_requests", "quote_order", "create_order");
+                "list_orders", "search_orders", "pending_payments", "pending_requests", "list_products", "quote_order",
+                "create_order");
         // Lo mínimo para crear un pedido; lo demás es opcional o se calcula.
         assertThat(tools.stream().filter(tool -> tool.name().equals("create_order")).findFirst().orElseThrow().inputSchema())
                 .extractingByKey("required").asInstanceOf(InstanceOfAssertFactories.LIST)
-                .containsExactlyInAnyOrder("customerName", "deliveryDate", "deliveryTime");
+                .containsExactlyInAnyOrder("customerName", "deliveryDate", "deliveryTime", "lines");
         assertThat(tools).filteredOn(tool -> !Boolean.TRUE.equals(tool.annotations().readOnlyHint()))
                 .extracting(McpSchema.Tool::name).containsExactly("create_order");
     }
 
     @Test
-    void creaUnPedidoConElPrecioDeLaListaYLoEncuentra() throws Exception {
+    void creaUnPedidoConElPrecioDeLosProductosYLoEncuentra() throws Exception {
         McpSyncClient ana = connect(createKey(anaToken));
 
         McpSchema.CallToolResult created = call(ana, "create_order", cupcakeOrder("Lucía Prueba", "55 1234 5678", 3));
@@ -183,7 +192,7 @@ class McpServerIntegrationTest {
 
         String listed = text(call(ana, "list_orders", Map.of("from", inDays(3))));
         assertThat(JsonPath.<List<String>>read(listed, "$[*].customer")).containsExactly("Lucía Prueba");
-        assertThat(JsonPath.<List<String>>read(listed, "$[0].products")).containsExactly("12 cupcakes, Chocolate sin relleno");
+        assertThat(JsonPath.<List<String>>read(listed, "$[0].products")).containsExactly("12 × Cupcakes (Sabor: Vainilla)");
 
         // Por parte del teléfono, escrito sin espacios.
         String found = text(call(ana, "search_orders", Map.of("text", "12345678")));
@@ -224,12 +233,34 @@ class McpServerIntegrationTest {
     }
 
     @Test
-    void cotizaConLaListaDePrecios() throws Exception {
+    void listaLosProductosConSusOpcionesYPrecios() throws Exception {
+        String catalog = text(call(connect(createKey(anaToken)), "list_products", Map.of()));
+
+        assertThat(JsonPath.<List<String>>read(catalog, "$.products[*].name")).containsExactly("Pastel redondo", "Cupcakes");
+        assertThat(JsonPath.<List<String>>read(catalog, "$.products[0].groups[0].options")).contains("20 personas: $900.00");
+        assertThat(JsonPath.<Number>read(catalog, "$.deliveryFee").intValue()).isEqualTo(80);
+    }
+
+    @Test
+    void cotizaConLosPreciosDeLosProductosYElEnvio() throws Exception {
         String quote = text(call(connect(createKey(anaToken)), "quote_order", Map.of(
-                "cupcakes", List.of(Map.of("quantity", 12, "flavor", "Chocolate", "filling", "")),
+                "lines", List.of(Map.of("product", "Pastel redondo", "quantity", 1, "options", List.of("20 personas", "Velas"))),
                 "homeDelivery", true)));
 
-        assertThat(JsonPath.<List<String>>read(quote, "$.lines[*].label")).containsExactly("12 cupcakes", "Envío a domicilio");
+        assertThat(JsonPath.<List<String>>read(quote, "$.lines[*].description"))
+                .containsExactly("1 × Pastel redondo (Tamaño: 20 personas, Extras: Velas)");
+        assertThat(JsonPath.<Number>read(quote, "$.lines[0].unitPrice").intValue()).isEqualTo(930);
+        assertThat(JsonPath.<Number>read(quote, "$.delivery").intValue()).isEqualTo(80);
+        assertThat(JsonPath.<Number>read(quote, "$.total").intValue()).isEqualTo(1010);
+    }
+
+    @Test
+    void unaOpcionQueNoExisteDiceComoCorregirla() throws Exception {
+        McpSchema.CallToolResult result = call(connect(createKey(anaToken)), "quote_order", Map.of(
+                "lines", List.of(Map.of("product", "Pastel redondo", "quantity", 1, "options", List.of("200 personas")))));
+
+        assertThat(result.isError()).isTrue();
+        assertThat(text(result)).contains("No hay una opción \"200 personas\" en Pastel redondo");
     }
 
     @Test
@@ -238,10 +269,10 @@ class McpServerIntegrationTest {
         mockMvc.perform(post("/api/public/shops/dona-lupe/requests").contentType(MediaType.APPLICATION_JSON).content("""
                         {
                           "customer": {"name": "Marta Prueba", "phone": "5512345678"},
-                          "items": [{"kind": "cupcake", "quantity": 6, "flavor": "Vainilla", "filling": ""}],
-                          "extras": [], "design": "", "deliveryAt": "%s", "delivery": {"method": "pickup"}
+                          "lines": [{"productId": "%s", "quantity": 6, "optionIds": []}],
+                          "design": "", "deliveryAt": "%s", "delivery": {"method": "pickup"}
                         }
-                        """.formatted(deliveryAt)))
+                        """.formatted(cupcakesOfAna(), deliveryAt)))
                 .andExpect(status().isCreated());
 
         String requests = text(call(connect(createKey(anaToken)), "pending_requests", Map.of()));
@@ -279,5 +310,10 @@ class McpServerIntegrationTest {
     void soloLaDuenaCreaLlaves() throws Exception {
         mockMvc.perform(post("/api/connection-key").header(HttpHeaders.AUTHORIZATION, "Bearer " + luisToken))
                 .andExpect(status().isForbidden());
+    }
+
+    private String cupcakesOfAna() {
+        return productRepository.findByShopIdAndNameIgnoreCase(shops.findBySlug("dona-lupe").orElseThrow().getId(), "Cupcakes")
+                .orElseThrow().getId().toString();
     }
 }

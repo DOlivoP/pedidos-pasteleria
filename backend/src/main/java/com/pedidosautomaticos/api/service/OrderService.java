@@ -2,6 +2,7 @@ package com.pedidosautomaticos.api.service;
 
 import com.pedidosautomaticos.api.dto.order.CreateOrderRequest;
 import com.pedidosautomaticos.api.dto.order.OrderFields;
+import com.pedidosautomaticos.api.dto.order.OrderLineInput;
 import com.pedidosautomaticos.api.dto.order.OrderResponse;
 import com.pedidosautomaticos.api.dto.order.PaymentRequest;
 import com.pedidosautomaticos.api.dto.order.StatusChangeRequest;
@@ -12,6 +13,7 @@ import com.pedidosautomaticos.api.exception.NotFoundException;
 import com.pedidosautomaticos.api.mapper.ApiEnums;
 import com.pedidosautomaticos.api.mapper.OrderMapper;
 import com.pedidosautomaticos.api.model.Order;
+import com.pedidosautomaticos.api.model.OrderLine;
 import com.pedidosautomaticos.api.model.OrderRequest;
 import com.pedidosautomaticos.api.model.OrderStatus;
 import com.pedidosautomaticos.api.model.Payment;
@@ -26,8 +28,11 @@ import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -53,6 +58,7 @@ public class OrderService {
     private final RequestService requests;
     private final PhotoService photos;
     private final CatalogService catalog;
+    private final LinePricing pricing;
 
     /**
      * Inyección por constructor: Spring ve que la clase necesita estas piezas, las busca
@@ -66,7 +72,8 @@ public class OrderService {
             OrderMapper mapper,
             RequestService requests,
             PhotoService photos,
-            CatalogService catalog) {
+            CatalogService catalog,
+            LinePricing pricing) {
         this.orders = orders;
         this.shops = shops;
         this.users = users;
@@ -75,6 +82,7 @@ public class OrderService {
         this.requests = requests;
         this.photos = photos;
         this.catalog = catalog;
+        this.pricing = pricing;
     }
 
     /** readOnly: Hibernate no revisa si hubo cambios al terminar, y PostgreSQL puede optimizar la lectura. */
@@ -134,8 +142,7 @@ public class OrderService {
                 mapper.toDelivery(request.delivery()),
                 request.totalPrice(),
                 author);
-        request.items().stream().map(mapper::toItem).forEach(order::addItem);
-        mapper.cleanExtras(request.extras()).forEach(order::addExtra);
+        request.lines().stream().map(line -> pricing.line(me.shopId(), line)).forEach(order::addLine);
         if (deposit.signum() > 0) {
             order.addPayment(new Payment(deposit, Instant.now(), author));
         }
@@ -167,8 +174,7 @@ public class OrderService {
                 request.deliveryAt(),
                 mapper.toDelivery(request.delivery()),
                 request.totalPrice(),
-                request.items().stream().map(mapper::toItem).toList(),
-                mapper.cleanExtras(request.extras()));
+                lines(order, request.lines()));
         return saveAndMap(order);
     }
 
@@ -223,6 +229,35 @@ public class OrderService {
                     .flatMap(photo -> photos.copyAttached(photo, shopId))
                     .ifPresent(copy -> order.addPhoto(copy, PhotoKind.REFERENCE));
         }
+    }
+
+    /**
+     * Los renglones del pedido editado. Uno con keepLineId se queda como estaba, con el nombre y
+     * los precios de cuando se hizo el pedido. Los demás se arman con los datos actuales del
+     * producto. Así, editar la fecha de un pedido viejo no le cambia los precios.
+     */
+    private List<OrderLine> lines(Order order, List<OrderLineInput> inputs) {
+        Set<UUID> kept = new HashSet<>();
+        List<OrderLine> lines = new ArrayList<>();
+        for (OrderLineInput input : inputs) {
+            boolean keep = input.keepLineId() != null;
+            if (keep == (input.productId() != null)) {
+                throw new InvalidRequestException("Cada renglón trae un producto o el id de un renglón que no cambió, no los dos.");
+            }
+            if (keep) {
+                if (!kept.add(input.keepLineId())) {
+                    throw new InvalidRequestException("Un renglón viene repetido.");
+                }
+                lines.add(order.findLine(input.keepLineId())
+                        .orElseThrow(() -> new InvalidRequestException("Uno de los renglones ya no es de este pedido. Recárgalo y vuelve a intentarlo.")));
+            } else {
+                if (input.quantity() == null) {
+                    throw new InvalidRequestException("Falta la cantidad de un renglón.");
+                }
+                lines.add(pricing.line(order.getShop().getId(), input.toLineInput()));
+            }
+        }
+        return lines;
     }
 
     /** Busca el pedido solo dentro de la pastelería de quien pregunta. */

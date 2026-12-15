@@ -14,7 +14,7 @@ import tools.jackson.databind.json.JsonMapper;
  * se guarda en la columna JSONB.
  *
  * JsonMapper es el convertidor de Jackson que Spring Boot ya configuró para la API. Se usa el
- * mismo, así el JSON guardado tiene la misma forma que el que viaja (por ejemplo, "kind": "cake").
+ * mismo, así el JSON guardado tiene la misma forma que el que viaja (por ejemplo, "method": "pickup").
  */
 @Component
 public class RequestMapper {
@@ -39,8 +39,7 @@ public class RequestMapper {
         return new OrderRequestResponse(
                 request.getId(),
                 new PublicCustomerDto(request.getCustomerName(), request.getCustomerPhone()),
-                content.items(),
-                content.extras(),
+                content.lines(),
                 content.design(),
                 request.getDeliveryAt(),
                 content.delivery(),

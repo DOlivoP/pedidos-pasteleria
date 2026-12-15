@@ -1,29 +1,21 @@
 package com.pedidosautomaticos.api.mapper;
 
-import com.pedidosautomaticos.api.dto.order.CakeDto;
-import com.pedidosautomaticos.api.dto.order.CupcakeDto;
 import com.pedidosautomaticos.api.dto.order.CustomerDto;
 import com.pedidosautomaticos.api.dto.order.DeliveryDto;
 import com.pedidosautomaticos.api.dto.order.HomeDeliveryDto;
-import com.pedidosautomaticos.api.dto.order.OrderItemDto;
+import com.pedidosautomaticos.api.dto.order.OrderLineDto;
 import com.pedidosautomaticos.api.dto.order.OrderPhotoDto;
 import com.pedidosautomaticos.api.dto.order.OrderResponse;
 import com.pedidosautomaticos.api.dto.order.PaymentResponse;
 import com.pedidosautomaticos.api.dto.order.PickupDto;
-import com.pedidosautomaticos.api.dto.order.TierDto;
 import com.pedidosautomaticos.api.dto.order.UserSummary;
-import com.pedidosautomaticos.api.model.CakeItem;
-import com.pedidosautomaticos.api.model.CakeShape;
-import com.pedidosautomaticos.api.model.CakeTier;
 import com.pedidosautomaticos.api.model.Channel;
-import com.pedidosautomaticos.api.model.CupcakeItem;
 import com.pedidosautomaticos.api.model.Customer;
 import com.pedidosautomaticos.api.model.Delivery;
 import com.pedidosautomaticos.api.model.Order;
-import com.pedidosautomaticos.api.model.OrderItem;
+import com.pedidosautomaticos.api.model.OrderLine;
 import com.pedidosautomaticos.api.model.Payment;
 import com.pedidosautomaticos.api.model.User;
-import java.util.List;
 import org.springframework.stereotype.Component;
 
 /**
@@ -37,8 +29,7 @@ public class OrderMapper {
         return new OrderResponse(
                 order.getId(),
                 toDto(order.getCustomer()),
-                order.getItems().stream().map(this::toDto).toList(),
-                order.getExtras(),
+                order.getLines().stream().map(OrderMapper::toDto).toList(),
                 order.getDesign(),
                 order.getDeliveryAt(),
                 toDto(order.getDelivery()),
@@ -57,19 +48,9 @@ public class OrderMapper {
 
     /**
      * Un switch con "patrones": revisa de qué record se trata y, en el mismo paso, le da un
-     * nombre para usar sus campos. Como OrderItemDto es sealed, Java sabe que estos tres son
-     * todos los casos posibles; si mañana se agrega un cuarto, esto deja de compilar.
+     * nombre para usar sus campos. Como DeliveryDto es sealed, Java sabe que estos dos son
+     * todos los casos posibles; si mañana se agrega un tercero, esto deja de compilar.
      */
-    public OrderItem toItem(OrderItemDto dto) {
-        return switch (dto) {
-            case CakeDto cake -> new CakeItem(
-                    cake.people(),
-                    ApiEnums.fromApi(CakeShape.class, cake.shape(), "la forma del pastel"),
-                    cake.tiers().stream().map(t -> new CakeTier(t.flavor().trim(), t.filling().trim())).toList());
-            case CupcakeDto c -> new CupcakeItem(c.quantity(), c.flavor().trim(), c.filling().trim());
-        };
-    }
-
     public Delivery toDelivery(DeliveryDto dto) {
         return switch (dto) {
             case PickupDto p -> Delivery.pickup();
@@ -81,16 +62,17 @@ public class OrderMapper {
         return new CustomerDto(customer.getName(), customer.getPhone(), ApiEnums.toApi(customer.getChannel()));
     }
 
-    /** Del lado de las entidades no hay sealed, por eso aquí sí hace falta el caso default. */
-    private OrderItemDto toDto(OrderItem item) {
-        return switch (item) {
-            case CakeItem cake -> new CakeDto(
-                    cake.getPeople(),
-                    ApiEnums.toApi(cake.getShape()),
-                    cake.getTiers().stream().map(t -> new TierDto(t.getFlavor(), t.getFilling())).toList());
-            case CupcakeItem c -> new CupcakeDto(c.getQuantity(), c.getFlavor(), c.getFilling());
-            default -> throw new IllegalStateException("Tipo de producto sin traducción: " + item.getClass());
-        };
+    /** Un renglón con su copia del producto. También lo usan las solicitudes, que lo guardan en JSON. */
+    public static OrderLineDto toDto(OrderLine line) {
+        return new OrderLineDto(
+                line.getId(),
+                line.getProductId(),
+                line.getProductName(),
+                line.getQuantity(),
+                line.getUnitPrice(),
+                line.getOptions().stream()
+                        .map(option -> new OrderLineDto.Option(option.getOptionId(), option.getGroupName(), option.getOptionName(), option.getPrice()))
+                        .toList());
     }
 
     private DeliveryDto toDto(Delivery delivery) {
@@ -106,10 +88,5 @@ public class OrderMapper {
 
     private UserSummary toSummary(User user) {
         return new UserSummary(user.getId(), user.getName());
-    }
-
-    /** Para los extras: quita espacios y descarta los vacíos. */
-    public List<String> cleanExtras(List<String> extras) {
-        return extras == null ? List.of() : extras.stream().map(String::trim).filter(s -> !s.isEmpty()).toList();
     }
 }

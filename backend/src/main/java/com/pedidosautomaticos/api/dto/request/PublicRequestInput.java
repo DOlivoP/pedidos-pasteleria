@@ -1,10 +1,8 @@
 package com.pedidosautomaticos.api.dto.request;
 
 import com.pedidosautomaticos.api.dto.order.DeliveryDto;
-import com.pedidosautomaticos.api.dto.order.OrderItemDto;
-import io.swagger.v3.oas.annotations.media.Schema;
+import com.pedidosautomaticos.api.dto.order.LineInput;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
@@ -22,10 +20,7 @@ public record PublicRequestInput(
 
         @NotNull(message = "Escoge al menos un producto.")
         @Size(max = 20, message = "La solicitud tiene demasiados productos.")
-        List<@Valid @NotNull OrderItemDto> items,
-
-        @Size(max = 20, message = "La solicitud tiene demasiados extras.")
-        List<@NotBlank(message = "Hay un extra sin nombre.") @Size(max = 80) String> extras,
+        List<@Valid @NotNull LineInput> lines,
 
         @Size(max = 2000, message = "La descripción del diseño es demasiado larga.")
         String design,

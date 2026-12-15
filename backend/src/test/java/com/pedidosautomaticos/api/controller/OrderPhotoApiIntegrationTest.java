@@ -12,10 +12,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.pedidosautomaticos.api.TestProducts;
 import com.pedidosautomaticos.api.TestcontainersConfiguration;
-import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.model.Role;
+import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.model.User;
+import com.pedidosautomaticos.api.repository.ProductRepository;
 import com.pedidosautomaticos.api.repository.ShopRepository;
 import com.pedidosautomaticos.api.repository.UserRepository;
 import com.pedidosautomaticos.api.security.TokenService;
@@ -44,7 +46,7 @@ class OrderPhotoApiIntegrationTest {
     private static final String ORDER = """
             {
               "customer": {"name": "Lucía Prueba", "phone": "55 1234 5678", "channel": "whatsapp"},
-              "items": [{"kind": "cupcake", "quantity": 12, "flavor": "Chocolate", "filling": ""}],
+              "lines": [LINES],
               "deliveryAt": "2026-12-20T18:00:00Z",
               "delivery": {"method": "pickup"},
               "totalPrice": 400
@@ -64,7 +66,12 @@ class OrderPhotoApiIntegrationTest {
     private ShopRepository shops;
 
     @Autowired
+    private ProductRepository productRepository;
+
+    @Autowired
     private TestcontainersConfiguration.DatabaseCleaner database;
+
+    private TestProducts products;
 
     private String anaToken;
     private String brunoToken;
@@ -74,13 +81,14 @@ class OrderPhotoApiIntegrationTest {
         database.clean();
         ZoneId zone = ZoneId.of("America/Mexico_City");
         Shop mine = shops.save(new Shop("Pastelería Doña Lupe", "dona-lupe", zone));
+        products = TestProducts.create(productRepository, mine.getId());
         anaToken = tokens.issue(users.save(new User(mine, "Ana", "ana@ejemplo.com", Role.OWNER)));
         Shop other = shops.save(new Shop("Otra pastelería", "otra", zone));
         brunoToken = tokens.issue(users.save(new User(other, "Bruno", "bruno@ejemplo.com", Role.OWNER)));
     }
 
     private String createOrder() throws Exception {
-        String body = mockMvc.perform(as(anaToken, post("/api/orders")).contentType(MediaType.APPLICATION_JSON).content(ORDER))
+        String body = mockMvc.perform(as(anaToken, post("/api/orders")).contentType(MediaType.APPLICATION_JSON).content(withLines(ORDER)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.photos.length()").value(0))
                 .andReturn().getResponse().getContentAsString();
@@ -128,9 +136,9 @@ class OrderPhotoApiIntegrationTest {
         String photo = JsonPath.read(mockMvc.perform(as(anaToken, multipart("/api/photos").file(file(JPEG))))
                 .andReturn().getResponse().getContentAsString(), "$.id");
         String model = """
-                {"name": "Pastel de flores", "description": "", "photoId": "%s", "extras": [], "visible": true,
-                 "items": [{"kind": "cupcake", "quantity": 12, "flavor": "Chocolate", "filling": ""}]}
-                """.formatted(photo);
+                {"name": "Pastel de flores", "description": "", "photoId": "%s", "visible": true,
+                 "productId": "PRODUCT", "optionIds": []}
+                """.formatted(photo).replace("PRODUCT", products.cupcakes().getId().toString());
         return JsonPath.read(mockMvc.perform(as(anaToken, post("/api/catalog")).contentType(MediaType.APPLICATION_JSON).content(model))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString(), "$.id");
@@ -142,12 +150,11 @@ class OrderPhotoApiIntegrationTest {
                 .andReturn().getResponse().getContentAsString(), "$.id");
     }
 
-    private static String publicRequest(String modelId, String photoId) {
+    private String publicRequest(String modelId, String photoId) {
         return """
                 {
                   "customer": {"name": "Lucía Prueba", "phone": "5512345678"},
-                  "items": [{"kind": "cupcake", "quantity": 12, "flavor": "Chocolate", "filling": ""}],
-                  "extras": [],
+                  "lines": [LINES],
                   "design": "",
                   "deliveryAt": "%s",
                   "delivery": {"method": "pickup"},
@@ -165,7 +172,7 @@ class OrderPhotoApiIntegrationTest {
         String reference = uploadPublic();
 
         String requestId = JsonPath.read(mockMvc.perform(post("/api/public/shops/dona-lupe/requests")
-                        .contentType(MediaType.APPLICATION_JSON).content(publicRequest(model, reference)))
+                        .contentType(MediaType.APPLICATION_JSON).content(withLines(publicRequest(model, reference))))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString(), "$.id");
 
@@ -178,7 +185,7 @@ class OrderPhotoApiIntegrationTest {
         mockMvc.perform(as(anaToken, get("/api/photos/" + reference))).andExpect(status().isOk());
 
         String accepted = mockMvc.perform(as(anaToken, post("/api/orders")).contentType(MediaType.APPLICATION_JSON)
-                        .content(ORDER.replace("\"totalPrice\": 400", "\"totalPrice\": 400, \"requestId\": \"" + requestId + "\"")))
+                        .content(withLines(ORDER).replace("\"totalPrice\": 400", "\"totalPrice\": 400, \"requestId\": \"" + requestId + "\"")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.photos.length()").value(2))
                 .andExpect(jsonPath("$.photos[*].kind").value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is("reference"))))
@@ -200,14 +207,19 @@ class OrderPhotoApiIntegrationTest {
 
         // La foto de un modelo ya está en uso: un cliente no puede mandarla como suya.
         mockMvc.perform(post("/api/public/shops/dona-lupe/requests").contentType(MediaType.APPLICATION_JSON)
-                        .content(publicRequest(null, hidden)))
+                        .content(withLines(publicRequest(null, hidden))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("La foto ya no está disponible. Súbela otra vez."));
 
         // Un modelo de otra pastelería tampoco existe para esta.
         mockMvc.perform(post("/api/public/shops/otra/requests").contentType(MediaType.APPLICATION_JSON)
-                        .content(publicRequest(model, null)))
+                        .content(withLines(publicRequest(model, null))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Ese modelo ya no está disponible. Escoge otro."));
+    }
+
+    /** Pone en el JSON un renglón de 12 cupcakes de los productos de prueba. */
+    private String withLines(String json) {
+        return json.replace("LINES", TestProducts.line(products.cupcakes(), 12));
     }
 }

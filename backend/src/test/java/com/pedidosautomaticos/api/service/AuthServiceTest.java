@@ -20,8 +20,8 @@ import com.pedidosautomaticos.api.exception.NotFoundException;
 import com.pedidosautomaticos.api.exception.TooManyRequestsException;
 import com.pedidosautomaticos.api.model.EmailAddress;
 import com.pedidosautomaticos.api.model.LoginCode;
-import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.model.Role;
+import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.model.User;
 import com.pedidosautomaticos.api.repository.LoginCodeRepository;
 import com.pedidosautomaticos.api.repository.ShopRepository;
@@ -61,6 +61,9 @@ class AuthServiceTest {
     private ShopRepository shops;
 
     @Mock
+    private ProductService products;
+
+    @Mock
     private LoginCodeRepository codes;
 
     @Mock
@@ -76,7 +79,7 @@ class AuthServiceTest {
     private final PasswordEncoder encoder = new BCryptPasswordEncoder(4);
 
     private AuthService serviceAt(Instant now, boolean exposeCode) {
-        return new AuthService(users, shops, codes, encoder, codeSender, tokens, currentUser,
+        return new AuthService(users, shops, products, codes, encoder, codeSender, tokens, currentUser,
                 new AuthProperties("no-se-usa", Duration.ofDays(30), exposeCode), Clock.fixed(now, ZoneOffset.UTC));
     }
 

@@ -1,19 +1,23 @@
 package com.pedidosautomaticos.api.service;
 
-import com.pedidosautomaticos.api.dto.catalog.CatalogContent;
 import com.pedidosautomaticos.api.dto.catalog.CatalogModelInput;
 import com.pedidosautomaticos.api.dto.catalog.CatalogModelResponse;
 import com.pedidosautomaticos.api.exception.InvalidRequestException;
 import com.pedidosautomaticos.api.exception.NotFoundException;
 import com.pedidosautomaticos.api.mapper.CatalogMapper;
 import com.pedidosautomaticos.api.model.CatalogModel;
+import com.pedidosautomaticos.api.model.LineOption;
+import com.pedidosautomaticos.api.model.Product;
 import com.pedidosautomaticos.api.repository.CatalogModelRepository;
+import com.pedidosautomaticos.api.repository.ProductRepository;
 import com.pedidosautomaticos.api.security.CurrentUserProvider;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,12 +32,22 @@ public class CatalogService {
     private final PhotoService photos;
     private final CatalogMapper mapper;
     private final CurrentUserProvider currentUser;
+    private final ProductRepository products;
+    private final LinePricing pricing;
 
-    public CatalogService(CatalogModelRepository models, PhotoService photos, CatalogMapper mapper, CurrentUserProvider currentUser) {
+    public CatalogService(
+            CatalogModelRepository models,
+            PhotoService photos,
+            CatalogMapper mapper,
+            CurrentUserProvider currentUser,
+            ProductRepository products,
+            LinePricing pricing) {
         this.models = models;
         this.photos = photos;
         this.mapper = mapper;
         this.currentUser = currentUser;
+        this.products = products;
+        this.pricing = pricing;
     }
 
     /** Todos los modelos, visibles y ocultos, en su orden. */
@@ -93,10 +107,15 @@ public class CatalogService {
         return toResponses(all);
     }
 
-    /** Los modelos que se ven en el link para clientes. */
+    /** Los modelos que se ven en el link para clientes: visibles y de un producto visible. */
     @Transactional(readOnly = true)
     public List<CatalogModelResponse> visible(UUID shopId) {
-        return toResponses(models.findByShopIdAndVisibleTrueOrderByPosition(shopId));
+        Set<UUID> visibleProducts = products.findByShopIdAndVisibleTrueOrderByPosition(shopId).stream()
+                .map(Product::getId)
+                .collect(Collectors.toSet());
+        return toResponses(models.findByShopIdAndVisibleTrueOrderByPosition(shopId).stream()
+                .filter(model -> visibleProducts.contains(model.getProductId()))
+                .toList());
     }
 
     /** Un modelo visible, para la solicitud de un cliente que partió de él. */
@@ -109,12 +128,19 @@ public class CatalogService {
         return models.findByIdAndShopId(id, shopId).map(CatalogModel::getPhotoId);
     }
 
+    /**
+     * El producto debe ser de la pastelería y las opciones de ese producto. Se guardan en el orden
+     * de sus grupos, sin repetir, como las regresa LinePricing.
+     */
     private void apply(CatalogModel model, CatalogModelInput input) {
         String name = input.name().trim();
-        List<String> extras = input.extras() == null ? List.of() : input.extras().stream().map(String::trim).toList();
         String description = input.description() == null ? "" : input.description().trim();
-        String content = mapper.writeContent(new CatalogContent(input.items(), extras));
-        model.update(name, description, input.photoId(), content, input.visible());
+        Product product = products.findByIdAndShopId(input.productId(), model.getShopId())
+                .orElseThrow(() -> new InvalidRequestException("Ese producto ya no existe. Recarga y vuelve a intentarlo."));
+        List<UUID> optionIds = pricing.choose(product, input.optionIds(), false).options().stream()
+                .map(LineOption::getOptionId)
+                .toList();
+        model.update(name, description, input.photoId(), product.getId(), mapper.writeOptionIds(optionIds), input.visible());
     }
 
     private CatalogModel load(UUID id, UUID shopId) {

@@ -17,6 +17,9 @@ public interface CatalogModelRepository extends JpaRepository<CatalogModel, UUID
 
     Optional<CatalogModel> findByIdAndShopIdAndVisibleTrue(UUID id, UUID shopId);
 
+    /** Los modelos de un producto, para borrarlos junto con él. */
+    List<CatalogModel> findByProductId(UUID productId);
+
     /** Si la foto es de un modelo visible. Esas fotos las puede ver cualquiera desde el link. */
     boolean existsByPhotoIdAndVisibleTrue(UUID photoId);
 

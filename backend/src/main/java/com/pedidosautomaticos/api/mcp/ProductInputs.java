@@ -1,17 +1,19 @@
 package com.pedidosautomaticos.api.mcp;
 
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
-import com.pedidosautomaticos.api.dto.order.CakeDto;
-import com.pedidosautomaticos.api.dto.order.CupcakeDto;
-import com.pedidosautomaticos.api.dto.order.OrderItemDto;
-import com.pedidosautomaticos.api.dto.order.TierDto;
+import com.pedidosautomaticos.api.dto.order.LineInput;
+import com.pedidosautomaticos.api.dto.product.ProductResponse;
+import com.pedidosautomaticos.api.exception.InvalidRequestException;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Stream;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
 
 /**
- * Los productos como los escribe un cliente de IA. En la API un producto es una lista con el
- * campo "kind" que dice si es pastel o cupcakes; aquí son dos listas aparte. Así el esquema JSON
- * que ve el modelo no tiene campos que dependen de otro, y se equivoca menos.
+ * Los renglones como los escribe un cliente de IA: con nombres, no con ids. Un modelo de lenguaje
+ * conversa con nombres ("un pastel redondo para 20 personas") y se equivoca menos si no tiene que
+ * copiar ids. Aquí los nombres se convierten en los ids que entiende el resto de la API.
  *
  * Spring AI arma el esquema de cada herramienta a partir de estos records, y lee
  * {@code @JsonPropertyDescription} para explicar cada campo.
@@ -21,39 +23,53 @@ public final class ProductInputs {
     private ProductInputs() {
     }
 
-    public record TierInput(
-            @JsonPropertyDescription("Sabor del pan. Texto vacío si no lo dijeron.") String flavor,
-            @JsonPropertyDescription("Relleno. Texto vacío si es sin relleno.") String filling) {
+    public record LineRequest(
+            @JsonPropertyDescription("Nombre del producto, como sale en list_products.") String product,
+            @JsonPropertyDescription("Cuántas piezas. Un pastel es 1; una docena de cupcakes es 12.") int quantity,
+            @JsonPropertyDescription("Nombres de las opciones escogidas, como sale en list_products: \"20 personas\", \"Chocolate\".")
+            List<String> options) {
     }
 
-    public record CakeInput(
-            @JsonPropertyDescription("Para cuántas personas es el pastel.") int people,
-            @JsonPropertyDescription("Forma: \"round\" (redondo) o \"sheet\" (de plancha, rectangular).") String shape,
-            @JsonPropertyDescription("Los pisos, de abajo hacia arriba. Un pastel sencillo tiene un piso.") List<TierInput> tiers) {
+    /** Convierte los nombres en ids. Si algún nombre no existe, el mensaje dice cuál y qué hacer. */
+    static List<LineInput> toLines(List<LineRequest> requests, List<ProductResponse> products) {
+        if (requests == null || requests.isEmpty()) {
+            throw new InvalidRequestException("El pedido necesita al menos un producto.");
+        }
+        return requests.stream().map(request -> toLine(request, products)).toList();
     }
 
-    public record CupcakeInput(
-            @JsonPropertyDescription("Cuántos cupcakes.") int quantity,
-            @JsonPropertyDescription("Sabor. Texto vacío si no lo dijeron.") String flavor,
-            @JsonPropertyDescription("Relleno. Texto vacío si es sin relleno.") String filling) {
+    private static LineInput toLine(LineRequest request, List<ProductResponse> products) {
+        ProductResponse product = products.stream()
+                .filter(candidate -> same(candidate.name(), request.product()))
+                .findFirst()
+                .orElseThrow(() -> new InvalidRequestException(
+                        "No hay un producto \"" + request.product() + "\". Usa list_products para ver los nombres."));
+        List<UUID> optionIds = new ArrayList<>();
+        for (String name : orEmpty(request.options())) {
+            optionIds.add(findOption(product, name).orElseThrow(() -> new InvalidRequestException(
+                    "No hay una opción \"" + name + "\" en " + product.name() + ". Usa list_products para ver las opciones.")));
+        }
+        return new LineInput(product.id(), request.quantity(), optionIds);
     }
 
-    /** Junta las dos listas en los productos que entiende el resto de la API. */
-    static List<OrderItemDto> toItems(List<CakeInput> cakes, List<CupcakeInput> cupcakes) {
-        Stream<OrderItemDto> cakeItems = orEmpty(cakes).stream()
-                .map(cake -> new CakeDto(cake.people(), cake.shape(), orEmpty(cake.tiers()).stream()
-                        .map(tier -> new TierDto(orBlank(tier.flavor()), orBlank(tier.filling())))
-                        .toList()));
-        Stream<OrderItemDto> cupcakeItems = orEmpty(cupcakes).stream()
-                .map(cupcake -> new CupcakeDto(cupcake.quantity(), orBlank(cupcake.flavor()), orBlank(cupcake.filling())));
-        return Stream.concat(cakeItems, cupcakeItems).toList();
+    private static Optional<UUID> findOption(ProductResponse product, String name) {
+        return product.groups().stream()
+                .flatMap(group -> group.options().stream())
+                .filter(option -> same(option.name(), name))
+                .map(ProductResponse.Option::id)
+                .findFirst();
+    }
+
+    /** Sin importar mayúsculas ni espacios de más: "pastel  redondo" es "Pastel redondo". */
+    private static boolean same(String a, String b) {
+        return b != null && normalize(a).equals(normalize(b));
+    }
+
+    private static String normalize(String text) {
+        return text.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
 
     static <T> List<T> orEmpty(List<T> list) {
         return list == null ? List.of() : list;
-    }
-
-    private static String orBlank(String text) {
-        return text == null ? "" : text.trim();
     }
 }

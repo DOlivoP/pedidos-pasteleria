@@ -4,18 +4,22 @@ import com.pedidosautomaticos.api.dto.order.CreateOrderRequest;
 import com.pedidosautomaticos.api.dto.order.CustomerDto;
 import com.pedidosautomaticos.api.dto.order.DeliveryDto;
 import com.pedidosautomaticos.api.dto.order.HomeDeliveryDto;
-import com.pedidosautomaticos.api.dto.order.OrderItemDto;
+import com.pedidosautomaticos.api.dto.order.LineInput;
 import com.pedidosautomaticos.api.dto.order.OrderResponse;
 import com.pedidosautomaticos.api.dto.order.PickupDto;
+import com.pedidosautomaticos.api.dto.shop.ShopResponse;
 import com.pedidosautomaticos.api.exception.InvalidRequestException;
-import com.pedidosautomaticos.api.mcp.ProductInputs.CakeInput;
-import com.pedidosautomaticos.api.mcp.ProductInputs.CupcakeInput;
+import com.pedidosautomaticos.api.mapper.OrderMapper;
+import com.pedidosautomaticos.api.mcp.ProductInputs.LineRequest;
+import com.pedidosautomaticos.api.mcp.Summaries.Catalog;
 import com.pedidosautomaticos.api.mcp.Summaries.OrderSummary;
 import com.pedidosautomaticos.api.mcp.Summaries.PendingPayments;
+import com.pedidosautomaticos.api.mcp.Summaries.Quote;
+import com.pedidosautomaticos.api.mcp.Summaries.QuoteLine;
 import com.pedidosautomaticos.api.mcp.Summaries.RequestSummary;
+import com.pedidosautomaticos.api.service.LinePricing;
 import com.pedidosautomaticos.api.service.OrderService;
-import com.pedidosautomaticos.api.service.PriceListService;
-import com.pedidosautomaticos.api.service.QuoteCalculator.Quote;
+import com.pedidosautomaticos.api.service.ProductService;
 import com.pedidosautomaticos.api.service.RequestService;
 import com.pedidosautomaticos.api.service.ShopService;
 import jakarta.validation.ConstraintViolation;
@@ -57,16 +61,24 @@ public class BakeryTools {
 
     private final OrderService orders;
     private final RequestService requests;
-    private final PriceListService prices;
+    private final ProductService products;
+    private final LinePricing pricing;
     private final ShopService shop;
     private final Validator validator;
     private final Clock clock;
 
     public BakeryTools(
-            OrderService orders, RequestService requests, PriceListService prices, ShopService shop, Validator validator, Clock clock) {
+            OrderService orders,
+            RequestService requests,
+            ProductService products,
+            LinePricing pricing,
+            ShopService shop,
+            Validator validator,
+            Clock clock) {
         this.orders = orders;
         this.requests = requests;
-        this.prices = prices;
+        this.products = products;
+        this.pricing = pricing;
         this.shop = shop;
         this.validator = validator;
         this.clock = clock;
@@ -134,18 +146,27 @@ public class BakeryTools {
     }
 
     @McpTool(
+            name = "list_products",
+            description = """
+                    Los productos de la pastelería con sus grupos de opciones (tamaño, sabor, relleno...) y \
+                    sus precios, y lo que cuesta el envío. Úsala antes de cotizar o crear un pedido para usar \
+                    los nombres exactos.""",
+            annotations = @McpTool.McpAnnotations(title = "Productos", readOnlyHint = true, destructiveHint = false))
+    public Catalog listProducts() {
+        return new Catalog(products.list().stream().map(Summaries::of).toList(), shop.mine().deliveryFee());
+    }
+
+    @McpTool(
             name = "quote_order",
             description = """
-                    Calcula el precio sugerido de un pedido con la lista de precios de la pastelería, renglón \
-                    por renglón. Úsala antes de crear un pedido si el cliente no acordó otro precio. Los \
-                    sabores, rellenos o extras que no están en la lista no suman nada.""",
+                    Calcula el precio sugerido de un pedido con los precios de los productos, renglón por \
+                    renglón, más el envío. Úsala antes de crear un pedido si el cliente no acordó otro precio. \
+                    Si falta una opción obligatoria, como el tamaño, responde cuál falta.""",
             annotations = @McpTool.McpAnnotations(title = "Cotizar", readOnlyHint = true, destructiveHint = false))
     public Quote quoteOrder(
-            @McpToolParam(description = "Los pasteles del pedido.", required = false) List<CakeInput> cakes,
-            @McpToolParam(description = "Los cupcakes del pedido.", required = false) List<CupcakeInput> cupcakes,
-            @McpToolParam(description = "Nombres de los extras, como \"Velas\".", required = false) List<String> extras,
+            @McpToolParam(description = "Los renglones del pedido.") List<LineRequest> lines,
             @McpToolParam(description = "true si se lleva a domicilio.", required = false) Boolean homeDelivery) {
-        return prices.quote(products(cakes, cupcakes), ProductInputs.orEmpty(extras), Boolean.TRUE.equals(homeDelivery));
+        return quote(ProductInputs.toLines(lines, products.list()), Boolean.TRUE.equals(homeDelivery));
     }
 
     @McpTool(
@@ -162,9 +183,7 @@ public class BakeryTools {
             String channel,
             @McpToolParam(description = "Día de entrega, como AAAA-MM-DD.") String deliveryDate,
             @McpToolParam(description = "Hora de entrega en formato de 24 horas, como 16:30.") String deliveryTime,
-            @McpToolParam(description = "Los pasteles del pedido.", required = false) List<CakeInput> cakes,
-            @McpToolParam(description = "Los cupcakes del pedido.", required = false) List<CupcakeInput> cupcakes,
-            @McpToolParam(description = "Nombres de los extras, como \"Velas\".", required = false) List<String> extras,
+            @McpToolParam(description = "Los renglones del pedido, con los nombres de list_products.") List<LineRequest> lines,
             @McpToolParam(description = "Cómo quieren la decoración, en palabras del cliente.", required = false) String design,
             @McpToolParam(description = "Dirección, si se lleva a domicilio. Sin dirección, pasan por él.", required = false)
             String deliveryAddress,
@@ -175,23 +194,22 @@ public class BakeryTools {
         if (!deliveryAt.isAfter(clock.instant())) {
             throw new InvalidRequestException("La entrega ya pasó. Revisa el día y la hora.");
         }
-        List<OrderItemDto> items = products(cakes, cupcakes);
-        List<String> extraNames = ProductInputs.orEmpty(extras);
+        List<LineInput> lineInputs = ProductInputs.toLines(lines, products.list());
         boolean home = deliveryAddress != null && !deliveryAddress.isBlank();
         DeliveryDto delivery = home ? new HomeDeliveryDto(deliveryAddress.trim()) : new PickupDto();
 
         BigDecimal price = totalPrice;
         if (price == null) {
-            price = prices.quote(items, extraNames, home).total();
+            price = quote(lineInputs, home).total();
             if (price.signum() == 0) {
-                throw new InvalidRequestException("No se pudo calcular el precio con la lista. Pregunta el precio y mándalo.");
+                throw new InvalidRequestException("Con estos productos el precio sale en cero. Pregunta el precio y mándalo.");
             }
         }
 
         CreateOrderRequest request = new CreateOrderRequest(
                 new CustomerDto(customerName, customerPhone == null ? "" : customerPhone.trim(),
                         channel == null || channel.isBlank() ? "whatsapp" : channel.trim()),
-                items, extraNames, design, deliveryAt, delivery, price, deposit, null);
+                lineInputs, design, deliveryAt, delivery, price, deposit, null);
         validate(request);
         return Summaries.of(orders.create(request), zone);
     }
@@ -207,12 +225,16 @@ public class BakeryTools {
         return orders.findBetween(first.atStartOfDay(zone).toInstant(), last.plusDays(1).atStartOfDay(zone).toInstant());
     }
 
-    private static List<OrderItemDto> products(List<CakeInput> cakes, List<CupcakeInput> cupcakes) {
-        List<OrderItemDto> items = ProductInputs.toItems(cakes, cupcakes);
-        if (items.isEmpty()) {
-            throw new InvalidRequestException("El pedido necesita al menos un pastel o cupcakes.");
-        }
-        return items;
+    /** Arma cada renglón como lo haría un pedido real, sin guardarlo, y suma el envío si va a domicilio. */
+    private Quote quote(List<LineInput> lines, boolean homeDelivery) {
+        ShopResponse mine = shop.mine();
+        List<QuoteLine> quoted = lines.stream()
+                .map(input -> pricing.line(mine.id(), input))
+                .map(line -> new QuoteLine(Summaries.describe(OrderMapper.toDto(line)), line.getQuantity(), line.getUnitPrice(), line.subtotal()))
+                .toList();
+        BigDecimal delivery = homeDelivery ? mine.deliveryFee() : BigDecimal.ZERO;
+        BigDecimal total = quoted.stream().map(QuoteLine::subtotal).reduce(delivery, BigDecimal::add);
+        return new Quote(quoted, delivery, total);
     }
 
     /**

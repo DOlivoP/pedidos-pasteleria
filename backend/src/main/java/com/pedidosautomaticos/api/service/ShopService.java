@@ -1,6 +1,7 @@
 package com.pedidosautomaticos.api.service;
 
 import com.pedidosautomaticos.api.dto.shop.BrandInput;
+import com.pedidosautomaticos.api.dto.shop.DeliveryFeeInput;
 import com.pedidosautomaticos.api.dto.shop.ShopResponse;
 import com.pedidosautomaticos.api.exception.ConflictException;
 import com.pedidosautomaticos.api.exception.InvalidRequestException;
@@ -95,6 +96,14 @@ public class ShopService {
         return toResponse(shop);
     }
 
+    /** Cambia lo que cuesta el envío a domicilio. Los pedidos que ya existen no cambian. */
+    @Transactional
+    public ShopResponse updateDeliveryFee(DeliveryFeeInput input) {
+        Shop shop = load();
+        shop.changeDeliveryFee(input.deliveryFee());
+        return toResponse(shop);
+    }
+
     private Shop load() {
         return shops.findById(currentUser.get().shopId())
                 .orElseThrow(() -> new NotFoundException("No encontramos tu pastelería."));
@@ -102,6 +111,6 @@ public class ShopService {
 
     private static ShopResponse toResponse(Shop shop) {
         return new ShopResponse(shop.getId(), shop.getName(), shop.getSlug(), ApiEnums.toApi(shop.getPalette()), shop.getLogoPhotoId(),
-                shop.isSetupCompleted());
+                shop.getDeliveryFee(), shop.isSetupCompleted());
     }
 }

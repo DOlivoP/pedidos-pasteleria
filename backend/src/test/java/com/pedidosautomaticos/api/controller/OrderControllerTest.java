@@ -11,15 +11,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.pedidosautomaticos.api.dto.order.CakeDto;
+import com.pedidosautomaticos.api.config.SecurityConfig;
 import com.pedidosautomaticos.api.dto.order.CustomerDto;
 import com.pedidosautomaticos.api.dto.order.HomeDeliveryDto;
+import com.pedidosautomaticos.api.dto.order.OrderLineDto;
 import com.pedidosautomaticos.api.dto.order.OrderResponse;
-import com.pedidosautomaticos.api.dto.order.TierDto;
 import com.pedidosautomaticos.api.dto.order.UserSummary;
 import com.pedidosautomaticos.api.exception.ConflictException;
 import com.pedidosautomaticos.api.exception.NotFoundException;
-import com.pedidosautomaticos.api.config.SecurityConfig;
 import com.pedidosautomaticos.api.security.ProblemAuthenticationEntryPoint;
 import com.pedidosautomaticos.api.security.UserAuthenticationConverter;
 import com.pedidosautomaticos.api.service.ConnectionKeyService;
@@ -54,9 +53,8 @@ class OrderControllerTest {
     private static final String VALID_ORDER = """
             {
               "customer": {"name": "Lucía Prueba", "phone": "55 1122 3344", "channel": "in-person"},
-              "items": [{"kind": "cake", "people": 20, "shape": "round",
-                         "tiers": [{"flavor": "Vainilla", "filling": "Fresa"}]}],
-              "extras": ["Velas"],
+              "lines": [{"productId": "6f1c2a7e-0d4b-4a8e-9c35-1b2d3e4f5a60", "quantity": 1,
+                         "optionIds": ["0a9b8c7d-6e5f-4a3b-8c2d-1e0f9a8b7c6d"]}],
               "design": "Flores lila",
               "deliveryAt": "2026-12-20T18:00:00Z",
               "delivery": {"method": "delivery", "address": "Calle Ejemplo 123"},
@@ -84,8 +82,8 @@ class OrderControllerTest {
         return new OrderResponse(
                 id,
                 new CustomerDto("Lucía Prueba", "55 1122 3344", "in-person"),
-                List.of(new CakeDto(20, "round", List.of(new TierDto("Vainilla", "Fresa")))),
-                List.of("Velas"),
+                List.of(new OrderLineDto(UUID.randomUUID(), UUID.randomUUID(), "Pastel redondo", 1, new BigDecimal("900"),
+                        List.of(new OrderLineDto.Option(UUID.randomUUID(), "Tamaño", "20 personas", new BigDecimal("900"))))),
                 "Flores lila",
                 Instant.parse("2026-12-20T18:00:00Z"),
                 new HomeDeliveryDto("Calle Ejemplo 123"),
@@ -106,8 +104,9 @@ class OrderControllerTest {
         mockMvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(VALID_ORDER))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", "/api/orders/" + id))
-                // Los productos y la entrega salen con su campo "kind" y "method", como en TypeScript.
-                .andExpect(jsonPath("$.items[0].kind").value("cake"))
+                // Los renglones llevan su copia del producto; la entrega sale con su campo "method", como en TypeScript.
+                .andExpect(jsonPath("$.lines[0].productName").value("Pastel redondo"))
+                .andExpect(jsonPath("$.lines[0].options[0].group").value("Tamaño"))
                 .andExpect(jsonPath("$.delivery.method").value("delivery"))
                 .andExpect(jsonPath("$.deliveryAt").value("2026-12-20T18:00:00Z"));
     }
@@ -116,24 +115,23 @@ class OrderControllerTest {
     void rechazaUnPedidoSinNombreNiProductos() throws Exception {
         String invalid = VALID_ORDER
                 .replace("\"name\": \"Lucía Prueba\"", "\"name\": \" \"")
-                .replaceAll("(?s)\"items\": \\[.*?\\]}\\],", "\"items\": [],");
+                .replaceAll("(?s)\"lines\": \\[.*?\\]}\\],", "\"lines\": [],");
 
         mockMvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(invalid))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.title").value("Datos no válidos"))
                 .andExpect(jsonPath("$.errors['customer.name']").value("Falta el nombre del cliente."))
-                .andExpect(jsonPath("$.errors.items").value("El pedido necesita al menos un producto."));
+                .andExpect(jsonPath("$.errors.lines").value("El pedido necesita al menos un producto."));
         // Con datos inválidos el controlador ni siquiera llama al servicio.
         verifyNoInteractions(orderService);
     }
 
     @Test
-    void aceptaTelefonoSaborYRellenoVacios() throws Exception {
+    void aceptaTelefonoVacioYRenglonSinOpciones() throws Exception {
         given(orderService.create(any())).willReturn(sampleResponse(UUID.randomUUID()));
-        // El formulario de la app deja estos campos vacíos y manda "".
+        // El formulario de la app manda "" si no hay teléfono. Un producto sin grupos no lleva opciones.
         String noFilling = VALID_ORDER
-                .replace("\"filling\": \"Fresa\"", "\"filling\": \"\"")
-                .replace("\"flavor\": \"Vainilla\"", "\"flavor\": \"\"")
+                .replaceAll("(?s)\"optionIds\": \\[.*?\\]", "\"optionIds\": []")
                 .replace("\"phone\": \"55 1122 3344\"", "\"phone\": \"\"");
 
         mockMvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(noFilling))
@@ -141,8 +139,8 @@ class OrderControllerTest {
     }
 
     @Test
-    void rechazaUnTipoDeProductoQueNoExiste() throws Exception {
-        String invalid = VALID_ORDER.replace("\"kind\": \"cake\"", "\"kind\": \"pizza\"");
+    void rechazaUnProductoQueNoEsUuid() throws Exception {
+        String invalid = VALID_ORDER.replace("6f1c2a7e-0d4b-4a8e-9c35-1b2d3e4f5a60", "pastel");
 
         mockMvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(invalid))
                 .andExpect(status().isBadRequest())

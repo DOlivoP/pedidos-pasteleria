@@ -51,11 +51,12 @@ public class ShopDeletionService {
         // Las solicitudes apuntan a fotos, pedidos y personas.
         jdbc.update("DELETE FROM order_requests WHERE shop_id = ?", shopId);
         jdbc.update("DELETE FROM catalog_models WHERE shop_id = ?", shopId);
-        // ON DELETE CASCADE se lleva productos, pisos, extras, pagos y fotos de cada pedido.
+        // ON DELETE CASCADE se lleva renglones, opciones escogidas, pagos y fotos de cada pedido.
         jdbc.update("DELETE FROM orders WHERE shop_id = ?", shopId);
+        // Después de los modelos, que apuntan a los productos, y antes de las fotos, a las que
+        // apuntan ellos. ON DELETE CASCADE se lleva sus grupos y opciones.
+        jdbc.update("DELETE FROM products WHERE shop_id = ?", shopId);
         jdbc.update("DELETE FROM photos WHERE shop_id = ?", shopId);
-        // ON DELETE CASCADE se lleva las opciones de la lista de precios.
-        jdbc.update("DELETE FROM price_lists WHERE shop_id = ?", shopId);
         // Los códigos se guardan por correo, no por persona. Un código pendiente ya no serviría
         // de nada, pero tampoco tiene por qué quedarse.
         jdbc.update("DELETE FROM login_codes WHERE email IN (SELECT email FROM users WHERE shop_id = ?)", shopId);

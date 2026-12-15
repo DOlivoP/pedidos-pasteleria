@@ -2,7 +2,7 @@ package com.pedidosautomaticos.api.dto.request;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.pedidosautomaticos.api.dto.order.DeliveryDto;
-import com.pedidosautomaticos.api.dto.order.OrderItemDto;
+import com.pedidosautomaticos.api.dto.order.OrderLineDto;
 import com.pedidosautomaticos.api.dto.order.UserSummary;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -17,8 +17,7 @@ import java.util.UUID;
 public record OrderRequestResponse(
         UUID id,
         PublicCustomerDto customer,
-        List<OrderItemDto> items,
-        List<String> extras,
+        List<OrderLineDto> lines,
         String design,
         Instant deliveryAt,
         DeliveryDto delivery,

@@ -23,10 +23,11 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Un pedido. Es la raíz de todo lo que cuelga de él: sus productos, extras y pagos se
+ * Un pedido. Es la raíz de todo lo que cuelga de él: sus renglones, pagos y fotos se
  * guardan y se borran junto con el pedido, y solo se cambian con sus métodos.
  *
  * La clase se llama Order, pero la tabla es orders porque ORDER es palabra reservada de SQL.
@@ -75,19 +76,13 @@ public class Order {
     @Column(nullable = false)
     private long version;
 
-    // Relación de uno a muchos solo en esta dirección: el producto no sabe de su pedido.
-    // cascade ALL: guardar o borrar el pedido guarda o borra sus productos.
-    // orphanRemoval: un producto que se quita de la lista se borra de la base.
+    // Relación de uno a muchos solo en esta dirección: el renglón no sabe de su pedido.
+    // cascade ALL: guardar o borrar el pedido guarda o borra sus renglones.
+    // orphanRemoval: un renglón que se quita de la lista se borra de la base.
     @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
     @JoinColumn(name = "order_id", nullable = false)
     @OrderBy("position")
-    private List<OrderItem> items = new ArrayList<>();
-
-    @ElementCollection
-    @CollectionTable(name = "order_extras", joinColumns = @JoinColumn(name = "order_id"))
-    @OrderColumn(name = "position")
-    @Column(name = "name", nullable = false, length = 80)
-    private List<String> extras = new ArrayList<>();
+    private List<OrderLine> lines = new ArrayList<>();
 
     @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
     @JoinColumn(name = "order_id", nullable = false)
@@ -122,14 +117,15 @@ public class Order {
         this.createdAt = Instant.now();
     }
 
-    /** Agrega un producto al final del pedido. */
-    public void addItem(OrderItem item) {
-        item.setPosition(items.size());
-        items.add(item);
+    /** Agrega un renglón al final del pedido. */
+    public void addLine(OrderLine line) {
+        line.setPosition(lines.size());
+        lines.add(line);
     }
 
-    public void addExtra(String name) {
-        extras.add(name);
+    /** Un renglón de este pedido, para conservarlo tal cual al editar. */
+    public Optional<OrderLine> findLine(UUID lineId) {
+        return lines.stream().filter(line -> lineId.equals(line.getId())).findFirst();
     }
 
     public void addPayment(Payment payment) {
@@ -147,8 +143,9 @@ public class Order {
     }
 
     /**
-     * Reemplaza los datos del formulario. Los productos y extras de antes se quitan de las
-     * listas; por orphanRemoval, Hibernate borra sus filas al guardar. Los pagos no cambian.
+     * Reemplaza los datos del formulario. Los renglones que ya no vienen se quitan de la lista;
+     * por orphanRemoval, Hibernate borra sus filas al guardar. Los que vienen de este mismo pedido
+     * se conservan con su id. Los pagos no cambian.
      */
     public void update(
             Customer customer,
@@ -156,17 +153,14 @@ public class Order {
             Instant deliveryAt,
             Delivery delivery,
             BigDecimal totalPrice,
-            List<OrderItem> newItems,
-            List<String> newExtras) {
+            List<OrderLine> newLines) {
         this.customer = customer;
         this.design = design;
         this.deliveryAt = deliveryAt;
         this.delivery = delivery;
         this.totalPrice = totalPrice;
-        items.clear();
-        newItems.forEach(this::addItem);
-        extras.clear();
-        extras.addAll(newExtras);
+        lines.clear();
+        newLines.forEach(this::addLine);
     }
 
     public void changeStatus(OrderStatus status) {
@@ -221,12 +215,8 @@ public class Order {
         return version;
     }
 
-    public List<OrderItem> getItems() {
-        return List.copyOf(items);
-    }
-
-    public List<String> getExtras() {
-        return List.copyOf(extras);
+    public List<OrderLine> getLines() {
+        return List.copyOf(lines);
     }
 
     public List<Payment> getPayments() {

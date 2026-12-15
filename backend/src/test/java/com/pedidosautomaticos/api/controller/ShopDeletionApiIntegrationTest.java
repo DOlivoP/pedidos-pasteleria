@@ -13,15 +13,17 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.pedidosautomaticos.api.TestProducts;
 import com.pedidosautomaticos.api.TestcontainersConfiguration;
 import com.pedidosautomaticos.api.model.Role;
 import com.pedidosautomaticos.api.model.Shop;
+import com.pedidosautomaticos.api.model.User;
+import com.pedidosautomaticos.api.repository.ProductRepository;
 import com.pedidosautomaticos.api.repository.ShopRepository;
 import com.pedidosautomaticos.api.repository.UserRepository;
 import com.pedidosautomaticos.api.security.TokenService;
 import com.pedidosautomaticos.api.storage.PhotoStorage;
 import com.pedidosautomaticos.api.storage.StoredFileNotFoundException;
-import com.pedidosautomaticos.api.model.User;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
@@ -50,9 +52,9 @@ class ShopDeletionApiIntegrationTest {
 
     /** Todas las tablas con datos de una pastelería. Si se agrega una tabla, va aquí también. */
     private static final List<String> TABLES = List.of(
-            "shops", "users", "orders", "order_items", "cake_tiers", "order_extras", "payments", "order_photos",
-            "order_requests", "catalog_models", "photos", "price_lists", "price_options", "login_codes",
-            "connection_keys");
+            "shops", "users", "orders", "order_lines", "order_line_options", "payments", "order_photos",
+            "order_requests", "catalog_models", "photos", "products", "option_groups", "product_options",
+            "login_codes", "connection_keys");
 
     @Autowired
     private MockMvc mockMvc;
@@ -73,7 +75,12 @@ class ShopDeletionApiIntegrationTest {
     private PhotoStorage storage;
 
     @Autowired
+    private ProductRepository productRepository;
+
+    @Autowired
     private TestcontainersConfiguration.DatabaseCleaner database;
+
+    private TestProducts products;
 
     private UUID mineId;
     private UUID otherId;
@@ -87,6 +94,7 @@ class ShopDeletionApiIntegrationTest {
         ZoneId zone = ZoneId.of("America/Mexico_City");
         Shop mine = shops.save(new Shop("Pastelería Doña Lupe", "dona-lupe", zone));
         mineId = mine.getId();
+        products = TestProducts.create(productRepository, mineId);
         anaToken = tokens.issue(users.save(new User(mine, "Ana", "ana@ejemplo.com", Role.OWNER)));
         luisToken = tokens.issue(users.save(new User(mine, "Luis", "luis@ejemplo.com", Role.STAFF)));
         Shop other = shops.save(new Shop("Otra pastelería", "otra", zone));
@@ -110,21 +118,21 @@ class ShopDeletionApiIntegrationTest {
     }
 
     /**
-     * Llena la pastelería de Ana con un poco de todo: precios, catálogo, logo, una solicitud
+     * Llena la pastelería de Ana con un poco de todo: productos, catálogo, logo, una solicitud
      * aceptada como pedido con su anticipo, un pago, una foto del pedido, una llave de conexión y
      * un código de entrada pendiente para Luis.
      */
     private void fillAnasShop() throws Exception {
-        String prices = perform(as(anaToken, get("/api/price-list")), 200);
-        json(anaToken, put("/api/price-list"), prices, 200);
+        json(anaToken, post("/api/products"), """
+                {"name": "Galletas", "category": "Galletas", "photoId": "%s", "basePrice": 15, "visible": true, "groups": []}
+                """.formatted(upload(anaToken)), 201);
 
         json(anaToken, post("/api/catalog"), """
                 {
                   "name": "Pastel de flores", "description": "Dos pisos con flores", "photoId": "%s",
-                  "items": [{"kind": "cake", "people": 20, "shape": "round", "tiers": [{"flavor": "Vainilla", "filling": "Fresa"}]}],
-                  "extras": ["Velas"], "visible": true
+                  "productId": "%s", "optionIds": ["%s"], "visible": true
                 }
-                """.formatted(upload(anaToken)), 201);
+                """.formatted(upload(anaToken), products.cake().getId(), products.option("20 personas")), 201);
 
         json(anaToken, put("/api/shop/brand"), """
                 {"name": "Pastelería Doña Lupe", "slug": "dona-lupe", "palette": "fresa", "logoPhotoId": "%s"}
@@ -133,23 +141,21 @@ class ShopDeletionApiIntegrationTest {
         String requestId = JsonPath.read(json(null, post("/api/public/shops/dona-lupe/requests"), """
                 {
                   "customer": {"name": "Lucía Prueba", "phone": "55 1234 5678"},
-                  "items": [{"kind": "cupcake", "quantity": 12, "flavor": "Chocolate", "filling": ""}],
-                  "extras": [], "design": "Con chispas de colores", "deliveryAt": "%s",
+                  "lines": [%s],
+                  "design": "Con chispas de colores", "deliveryAt": "%s",
                   "delivery": {"method": "pickup"}, "estimatedPrice": 1
                 }
-                """.formatted(Instant.now().plus(3, ChronoUnit.DAYS)), 201), "$.id");
+                """.formatted(TestProducts.line(products.cupcakes(), 12), Instant.now().plus(3, ChronoUnit.DAYS)), 201), "$.id");
         String orderId = JsonPath.read(json(luisToken, post("/api/orders"), """
                 {
                   "customer": {"name": "Lucía Prueba", "phone": "55 1234 5678", "channel": "link"},
-                  "items": [
-                    {"kind": "cupcake", "quantity": 12, "flavor": "Chocolate", "filling": ""},
-                    {"kind": "cake", "people": 20, "shape": "round", "tiers": [{"flavor": "Vainilla", "filling": "Fresa"}]}
-                  ],
-                  "extras": ["Velas"],
+                  "lines": [%s, %s],
                   "deliveryAt": "2026-12-20T18:00:00Z", "delivery": {"method": "pickup"},
                   "totalPrice": 400, "deposit": 100, "requestId": "%s"
                 }
-                """.formatted(requestId), 201), "$.id");
+                """.formatted(TestProducts.line(products.cupcakes(), 12),
+                        TestProducts.line(products.cake(), 1, products.option("20 personas"), products.option("Velas")),
+                        requestId), 201), "$.id");
         json(anaToken, post("/api/orders/" + orderId + "/payments"), "{\"amount\": 50}", 200);
         perform(as(anaToken, multipart("/api/orders/" + orderId + "/photos").file(file(JPEG)).param("kind", "reference")), 200);
 
@@ -172,8 +178,8 @@ class ShopDeletionApiIntegrationTest {
         upload(brunoToken);
         List<String> anasFiles = fileKeysOf(mineId);
         List<String> brunosFiles = fileKeysOf(otherId);
-        // La del catálogo, el logo y la del pedido.
-        assertThat(anasFiles).hasSize(3);
+        // La del producto, la del catálogo, el logo y la del pedido.
+        assertThat(anasFiles).hasSize(4);
         // Con datos en cada tabla, la prueba de abajo sí demuestra que se borraron.
         TABLES.forEach(table -> assertThat(rowsOf(table)).as(table).isPositive());
 
