@@ -40,7 +40,7 @@ No se separa en dos apps porque las dos partes comparten servicios, tipos, sesi�
 
 Se rehace el flujo, no solo lo visual: qué ve primero quien abre la app, cómo se navega, cómo se crea un pedido y dónde viven los cobros y las estadísticas. La capa de servicios y la API se mantienen mientras no haga falta cambiarlas.
 
-Antes de agregar cosas nuevas se mejoró lo que ya existía, así que el orden cambió. Bocetos terminados, todos en celular:
+Antes de agregar cosas nuevas se mejoró lo que ya existía, así que el orden cambió. Estas pantallas ya tienen boceto en celular y en computadora:
 
 1. El formulario de pedido.
 2. Pedidos y el detalle del pedido.
@@ -51,11 +51,7 @@ Antes de agregar cosas nuevas se mejoró lo que ya existía, así que el orden c
 7. Entrar y la configuración inicial.
 8. Resumen, las estadísticas de la admin.
 
-Faltan, en este orden:
-
-1. Resumen, en computadora.
-2. La lista de pedidos y los productos, en computadora.
-3. La portada de muestra del portafolio.
+Falta la portada de muestra del portafolio.
 
 ## El mapa de la app
 
@@ -79,7 +75,17 @@ Reglas que valen para todas las pantallas:
 - La app no registra la forma de pago. Un cliente puede dejar el anticipo por transferencia y pagar el resto en efectivo, y eso se resuelve en el mostrador.
 - Ningún texto se corta ni se parte en dos renglones donde no debe. Los botones miden al menos 44 px. Cada boceto se mide antes de darlo por bueno.
 
-Los bocetos están en el lienzo "Pedidos y detalle" de claude.ai. El formulario de pedido está en su propio lienzo.
+## En computadora
+
+La navegación pasa a una barra lateral fija, con el botón de nuevo pedido arriba. Desde 1280 px la barra es ancha, con íconos y nombres. Entre 1024 y 1279 px es angosta, de 88 px, y solo lleva íconos. Con menos de 1024 px se usa el diseño del celular.
+
+- Pedidos es una tabla. Al elegir un pedido, su detalle se abre en un panel a la derecha sin perder la lista.
+- Solicitudes y Productos van en dos columnas: la lista a la izquierda y lo elegido a la derecha.
+- El calendario pone un punto por pedido en cada día, hasta cuatro, y después un +. Los días con seis pedidos o más van en ámbar. Así el número del día no se confunde con la cantidad de pedidos.
+- Resumen es un tablero con todas las tarjetas a la vista. El periodo se elige con botones que siempre se ven, en lugar de un menú.
+- El link para clientes y la pantalla de entrar no llevan barra lateral.
+
+Los bocetos están en el lienzo "Rediseño de la app" de claude.ai, primero todas las pantallas en celular y después en computadora.
 
 ## El formulario de pedido, desde cero
 
