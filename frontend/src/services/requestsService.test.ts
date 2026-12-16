@@ -173,7 +173,7 @@ describe('requestsService con la API', () => {
 
   beforeEach(() => {
     vi.stubEnv('VITE_API_URL', '/api')
-    writeSession({ token: 'jwt-de-prueba', user: { id: 'u1', name: 'Ana', role: 'owner' } })
+    writeSession({ token: 'jwt-de-prueba', user: { id: 'u1', name: 'Ana', email: 'ana@ejemplo.com', role: 'owner', hasPassword: false } })
   })
 
   afterEach(() => {

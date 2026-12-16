@@ -83,6 +83,10 @@ export type Session = {
   requestSignupCode: (name: string, shopName: string, email: string) => Promise<CodeChallenge>
   /** Confirma el código; si es correcto, la app pasa a las pantallas de adentro. */
   verifyCode: (email: string, code: string) => Promise<void>
+  /** Entra con correo y contraseña. */
+  loginWithPassword: (email: string, password: string) => Promise<void>
+  /** Crea o cambia la contraseña con un código, y abre la sesión (o la renueva si ya estaba abierta). */
+  setPassword: (email: string, code: string, password: string) => Promise<void>
   logout: () => void
   /** Cierra la sesión porque el servidor ya no la acepta, y explica por qué. */
   expire: (reason: string) => void

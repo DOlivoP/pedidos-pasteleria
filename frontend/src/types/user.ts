@@ -7,8 +7,11 @@ export type User = {
 /** owner: la dueña, que además cambia precios, marca y equipo. staff: el resto del equipo. */
 export type Role = 'owner' | 'staff'
 
-/** Quien abrió la sesión, con su rol. La app lo usa para esconder lo que no puede hacer. */
-export type SessionUser = User & { role: Role }
+/**
+ * Quien abrió la sesión, con su rol (la app lo usa para esconder lo que no puede hacer), su
+ * correo (ahí se manda el código para crear o cambiar la contraseña) y si ya tiene contraseña.
+ */
+export type SessionUser = User & { role: Role; email: string; hasPassword: boolean }
 
 /** Lo que regresa el inicio de sesión. */
 export type AuthSession = {

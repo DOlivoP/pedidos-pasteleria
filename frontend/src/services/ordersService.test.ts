@@ -262,7 +262,7 @@ describe('ordersService con la API', () => {
 
   it('aceptar una solicitud es un solo POST con requestId', async () => {
     vi.stubEnv('VITE_API_URL', '/api')
-    writeSession({ token: 'jwt-de-prueba', user: { id: 'u1', name: 'Ana', role: 'owner' } })
+    writeSession({ token: 'jwt-de-prueba', user: { id: 'u1', name: 'Ana', email: 'ana@ejemplo.com', role: 'owner', hasPassword: false } })
     // La respuesta no importa aquí: solo se revisa lo que se mandó.
     const fetchMock = vi.fn().mockResolvedValue(new Response('{}', { status: 500 }))
     vi.stubGlobal('fetch', fetchMock)
@@ -284,7 +284,7 @@ describe('fotos del pedido con la API', () => {
 
   it('sube la foto al pedido con su tipo, y la quita con DELETE', async () => {
     vi.stubEnv('VITE_API_URL', '/api')
-    writeSession({ token: 'jwt-de-prueba', user: { id: 'u1', name: 'Ana', role: 'owner' } })
+    writeSession({ token: 'jwt-de-prueba', user: { id: 'u1', name: 'Ana', email: 'ana@ejemplo.com', role: 'owner', hasPassword: false } })
     const fetchMock = vi.fn().mockResolvedValue(new Response('{}', { status: 500 }))
     vi.stubGlobal('fetch', fetchMock)
 

@@ -40,6 +40,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       requestSignupCode: authService.requestSignupCode,
       verifyCode: async (email, code) => {
         const { user } = await authService.verifyCode(email, code)
+        authService.rememberLoginMethod('code')
+        setState({ status: 'signed-in', user })
+      },
+      loginWithPassword: async (email, password) => {
+        const { user } = await authService.loginWithPassword(email, password)
+        authService.rememberLoginMethod('password')
+        setState({ status: 'signed-in', user })
+      },
+      setPassword: async (email, code, password) => {
+        const { user } = await authService.setPassword(email, code, password)
+        // Quien acaba de crear su contraseña la va a querer usar la próxima vez.
+        authService.rememberLoginMethod('password')
         setState({ status: 'signed-in', user })
       },
       logout: () => {

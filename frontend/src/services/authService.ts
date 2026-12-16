@@ -8,17 +8,20 @@ import { clearSession, readSession, writeSession } from './session'
 import { resetSetupForNewAccount } from './shopService'
 
 /*
-  Inicio de sesión con código, sin contraseñas. La persona escribe su correo,
-  recibe un código de 6 dígitos y lo escribe en la app. Por ahora no hay teléfono:
-  mandar el código por SMS cuesta, y el proyecto es de gasto cero.
+  Dos formas de entrar. Con código: la persona escribe su correo, recibe un código de
+  6 dígitos y lo escribe en la app. Con contraseña, si ya creó una. La contraseña se crea,
+  se cambia y se recupera con un código, así que crear la cuenta siempre es con código.
+  No hay teléfono: mandar el código por SMS cuesta, y el proyecto es de gasto cero.
 
   Con la API (VITE_API_URL):
-    POST /api/auth/signup  { name, shopName, email } -> 202, manda el código (409 si la cuenta ya existe)
-    POST /api/auth/code    { email }                 -> 202, manda el código (404 si no hay cuenta)
-    POST /api/auth/verify  { email, code }           -> 200 { token, user } con un JWT
-    GET  /api/auth/me                                  -> 200 { id, name, role }, o 401 si el token ya no sirve
-  El servidor guarda solo el hash del código, lo vence a los 10 minutos y
-  limita los intentos.
+    POST /api/auth/signup   { name, shopName, email }  -> 202, manda el código (409 si la cuenta ya existe)
+    POST /api/auth/code     { email }                  -> 202, manda el código (404 si no hay cuenta)
+    POST /api/auth/verify   { email, code }            -> 200 { token, user } con un JWT
+    POST /api/auth/login    { email, password }        -> 200 { token, user }, o 401 con un solo mensaje
+    POST /api/auth/password { email, code, password }  -> 200 { token, user }, y guarda la contraseña
+    GET  /api/auth/me                                   -> 200 { id, name, email, role, hasPassword }, o 401
+  El servidor guarda solo hashes (del código y de la contraseña, con BCrypt), vence
+  los códigos a los 10 minutos y limita los intentos.
 
   Sin API, lo mismo se simula en localStorage.
 */
@@ -90,47 +93,66 @@ export async function verifyCode(emailText: string, code: string): Promise<AuthS
   }
 
   await simulateNetwork()
-  const codes = readCodes()
-  const key = email
-  const pending = codes[key]
+  const pending = consumeCode(email, code)
+  return openSession(findOrCreate(email, pending))
+}
 
-  if (!pending || pending.expiresAt < Date.now()) {
-    delete codes[key]
-    writeJson(CODES_KEY, codes)
-    throw new ServiceError('invalid', 'El código ya venció. Pide uno nuevo.')
-  }
-  if (code.replace(/\D/g, '') !== pending.code) {
-    pending.attempts += 1
-    if (pending.attempts >= MAX_ATTEMPTS) {
-      delete codes[key]
-      writeJson(CODES_KEY, codes)
-      throw new ServiceError('invalid', 'Fallaron demasiados intentos. Pide un código nuevo.')
-    }
-    writeJson(CODES_KEY, codes)
-    throw new ServiceError('invalid', 'Ese código no es. Revisa los 6 números.')
+export const MIN_PASSWORD_LENGTH = 8
+const MAX_PASSWORD_BYTES = 72
+const WRONG_PASSWORD = 'Correo o contraseña incorrectos.'
+
+/**
+ * Entra con correo y contraseña. Como la API, el error es el mismo si el correo no existe,
+ * si no tiene contraseña o si no coincide.
+ */
+export async function loginWithPassword(emailText: string, password: string): Promise<AuthSession> {
+  const email = requireEmail(emailText)
+  if (!password) throw new ServiceError('invalid', 'Escribe tu contraseña.')
+  if (isApiEnabled()) {
+    const session = await apiRequest<AuthSession>('POST', '/auth/login', { email, password })
+    writeSession(session)
+    return session
   }
 
-  delete codes[key]
-  writeJson(CODES_KEY, codes)
+  await simulateNetwork()
+  const account = findAccount(email)
+  const hash = await hashPassword(password)
+  if (!account?.passwordHash || account.passwordHash !== hash) throw new ServiceError('unauthorized', WRONG_PASSWORD)
+  return openSession(account)
+}
 
-  let account = findAccount(email)
-  if (!account) {
-    if (!pending.signupName) throw new ServiceError('not-found', 'Ya no existe esta cuenta.')
-    account = {
-      id: newId(),
-      name: pending.signupName,
-      email,
-      // Quien crea la cuenta es la dueña. En modo muestra todas las cuentas comparten la misma pastelería.
-      role: 'owner',
-    }
-    writeAccounts([...readAccounts(), account])
-    resetSetupForNewAccount()
+/**
+ * Crea o cambia la contraseña con un código de requestLoginCode, y abre la sesión. Sirve
+ * también para "Olvidé mi contraseña". Si la contraseña no cumple las reglas, el código no
+ * se gasta y se puede probar con otra.
+ */
+export async function setPassword(emailText: string, code: string, password: string): Promise<AuthSession> {
+  const email = requireEmail(emailText)
+  const ruleError = passwordError(password)
+  if (ruleError) throw new ServiceError('invalid', ruleError)
+  if (isApiEnabled()) {
+    const session = await apiRequest<AuthSession>('POST', '/auth/password', { email, code, password })
+    writeSession(session)
+    return session
   }
+
+  await simulateNetwork()
+  const pending = consumeCode(email, code)
+  const account = findOrCreate(email, pending)
   if (account.removedAt) throw new ServiceError('not-found', REMOVED_MESSAGE)
+  const updated = { ...account, passwordHash: await hashPassword(password) }
+  writeAccounts(readAccounts().map((a) => (a.id === updated.id ? updated : a)))
+  return openSession(updated)
+}
 
-  const session: AuthSession = { token: `demo-token-${newId()}`, user: toSessionUser(account) }
-  writeSession(session)
-  return session
+/**
+ * Las reglas de la API: de 8 caracteres a 72 bytes. BCrypt solo usa los primeros 72 bytes, y
+ * en UTF-8 una "ñ" ocupa 2. Regresa el mensaje del problema, o undefined si la contraseña sirve.
+ */
+export function passwordError(password: string): string | undefined {
+  if ([...password].length < MIN_PASSWORD_LENGTH) return 'Usa al menos 8 caracteres.'
+  if (new TextEncoder().encode(password).length > MAX_PASSWORD_BYTES) return 'Esa contraseña es demasiado larga. Usa una más corta.'
+  return undefined
 }
 
 /**
@@ -230,6 +252,66 @@ function sendCode(email: string, signupName: string | null): CodeChallenge {
   }
 }
 
+/** Revisa el código del modo muestra y lo borra: sirve una sola vez. */
+function consumeCode(email: string, code: string): PendingCode {
+  const codes = readCodes()
+  const pending = codes[email]
+
+  if (!pending || pending.expiresAt < Date.now()) {
+    delete codes[email]
+    writeJson(CODES_KEY, codes)
+    throw new ServiceError('invalid', 'El código ya venció. Pide uno nuevo.')
+  }
+  if (code.replace(/\D/g, '') !== pending.code) {
+    pending.attempts += 1
+    if (pending.attempts >= MAX_ATTEMPTS) {
+      delete codes[email]
+      writeJson(CODES_KEY, codes)
+      throw new ServiceError('invalid', 'Fallaron demasiados intentos. Pide un código nuevo.')
+    }
+    writeJson(CODES_KEY, codes)
+    throw new ServiceError('invalid', 'Ese código no es. Revisa los 6 números.')
+  }
+
+  delete codes[email]
+  writeJson(CODES_KEY, codes)
+  return pending
+}
+
+/** La cuenta del correo, o una nueva si el código era para crearla. */
+function findOrCreate(email: string, pending: PendingCode): Account {
+  const found = findAccount(email)
+  if (found) return found
+  if (!pending.signupName) throw new ServiceError('not-found', 'Ya no existe esta cuenta.')
+  const account: Account = {
+    id: newId(),
+    name: pending.signupName,
+    email,
+    // Quien crea la cuenta es la dueña. En modo muestra todas las cuentas comparten la misma pastelería.
+    role: 'owner',
+  }
+  writeAccounts([...readAccounts(), account])
+  resetSetupForNewAccount()
+  return account
+}
+
+function openSession(account: Account): AuthSession {
+  if (account.removedAt) throw new ServiceError('not-found', REMOVED_MESSAGE)
+  const session: AuthSession = { token: `demo-token-${newId()}`, user: toSessionUser(account) }
+  writeSession(session)
+  return session
+}
+
+/**
+ * Solo para el modo muestra: el navegador no trae BCrypt, así que se guarda el SHA-256 para no
+ * dejar la contraseña tal cual en localStorage. SHA-256 es demasiado rápido para una base de
+ * verdad; la API usa BCrypt (ver docs/aprendizaje/contrasenas-bcrypt.md).
+ */
+async function hashPassword(password: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(password))
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
 /** 6 dígitos al azar con el generador seguro del navegador. */
 function randomCode(): string {
   const [n] = crypto.getRandomValues(new Uint32Array(1))
@@ -247,7 +329,9 @@ export function readAccounts(): Account[] {
     const demo = DEMO_ACCOUNTS.find((d) => d.id === a.id)
     const email = a.email ?? demo?.email
     if (!a.id || !a.name || !email) return []
-    return [{ id: a.id, name: a.name, email, role: a.role ?? demo?.role ?? 'owner', removedAt: a.removedAt ?? null }]
+    // Las cuentas guardadas antes de la Fase 36 no traen contraseña: las de ejemplo toman la de prueba.
+    const passwordHash = a.passwordHash === undefined ? (demo?.passwordHash ?? null) : a.passwordHash
+    return [{ id: a.id, name: a.name, email, role: a.role ?? demo?.role ?? 'owner', removedAt: a.removedAt ?? null, passwordHash }]
   })
 }
 
@@ -256,7 +340,7 @@ export function writeAccounts(accounts: Account[]): void {
 }
 
 function toSessionUser(account: Account): SessionUser {
-  return { id: account.id, name: account.name, role: account.role }
+  return { id: account.id, name: account.name, email: account.email, role: account.role, hasPassword: Boolean(account.passwordHash) }
 }
 
 function findAccount(email: string): Account | undefined {
@@ -265,4 +349,18 @@ function findAccount(email: string): Account | undefined {
 
 function readCodes(): Record<string, PendingCode> {
   return readJson<Record<string, PendingCode>>(CODES_KEY) ?? {}
+}
+
+/* ---------- Cómo prefiere entrar la persona en este celular ---------- */
+
+export type LoginMethod = 'password' | 'code'
+const METHOD_KEY = 'loginMethod.v1'
+
+/** Con qué entró la última vez en este navegador. Sin dato, con código: es lo que sirve a todas las cuentas. */
+export function lastLoginMethod(): LoginMethod {
+  return readJson<LoginMethod>(METHOD_KEY) === 'password' ? 'password' : 'code'
+}
+
+export function rememberLoginMethod(method: LoginMethod): void {
+  writeJson(METHOD_KEY, method)
 }
