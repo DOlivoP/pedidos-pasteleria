@@ -1488,3 +1488,37 @@ Ponerlo dentro de `/api/stats`. Esa respuesta depende del periodo y esta no, y l
 En `SELECT COALESCE(SUM(p.amount), 0) ...`, ¿qué pasaría sin el `COALESCE`?
 
 Un pedido sin pagos no tiene filas que sumar, y `SUM` de ninguna fila da `NULL`, no 0. En SQL, `precio > NULL` no es verdadero ni falso, es desconocido, y el `WHERE` lo descarta. Los pedidos sin anticipo, que son los que más deben, desaparecerían del total.
+
+## 39. Las solicitudes nuevas llegan solas, preguntando cada minuto con ETag
+
+16 de diciembre de 2026, fase 33.
+
+### Decisión
+
+Mientras la app está abierta y a la vista, el almacén de solicitudes vuelve a pedir la bandeja cada 60 segundos. Si llegó una solicitud que no estaba en la carga anterior, se actualiza el globito de Solicitudes y aparece el aviso "Llegó una solicitud de Ana López". En la primera carga no hay aviso. En segundo plano no pregunta; al volver al frente pide la bandeja enseguida, como ya hacía.
+
+En el backend, `GET /api/requests` pasa por el `ShallowEtagHeaderFilter` de Spring, registrado solo para esa ruta en `HttpCacheConfig`. El filtro saca un hash de la respuesta y lo manda en el encabezado `ETag`. Si el navegador manda ese mismo valor en `If-None-Match`, la API responde `304 Not Modified` sin cuerpo.
+
+La respuesta lleva `Cache-Control: no-cache, private`. Spring Security pone `no-store` por defecto en todas las respuestas, y con eso el navegador nunca guardaría la lista ni mandaría `If-None-Match`. Con `no-cache` la guarda, pero la confirma con el servidor cada vez, y convierte el 304 en la lista que ya tenía. Por eso `http.ts` no cambió.
+
+### Por qué
+
+Si un cliente manda su pedido por el link y nadie lo ve en una hora, la pastelería puede perderlo. Antes la solicitud solo aparecía al recargar o al regresar a la app.
+
+Una pastelería recibe pocas solicitudes al día, así que un minuto de retraso no le cuesta nada. Preguntar solo con la app a la vista también cuida el plan gratis de Render: si nadie tiene la app abierta, el servidor puede dormirse.
+
+El filtro de Spring calcula la huella sobre la respuesta real, así que nunca queda vieja. La consulta a la base se sigue haciendo, pero la bandeja de una pastelería es chica y la consulta es barata. Lo que se ahorra es mandar la lista completa cada minuto.
+
+### Otras opciones
+
+SSE (avisos del servidor). El aviso llegaría al instante, pero cada app abierta mantiene una conexión. En Render gratis eso no deja dormir al servidor, las conexiones se cortan y hay que reconectar. Es más código para un caso con pocas solicitudes al día.
+
+Calcular el ETag a mano con la fecha del último cambio de la bandeja. Se ahorraría también la consulta, pero si algún cambio no actualizara esa fecha, la app dejaría de ver solicitudes nuevas sin ningún error visible.
+
+Manejar el ETag en `http.ts`: guardarlo y mandar `If-None-Match` a mano. El navegador ya lo hace con su caché, y así no hay código que mantener.
+
+### Pregunta de entrevista
+
+¿Por qué el ETag no funcionaba hasta cambiar el `Cache-Control`, si el filtro ya lo calculaba?
+
+Spring Security manda `Cache-Control: no-store` por defecto. `no-store` le dice al navegador que no guarde la respuesta, así que no tiene una versión que confirmar ni un ETag que mandar en `If-None-Match`. Al poner `no-cache, private` en esa ruta, Spring Security ya no escribe su encabezado, el navegador guarda la lista solo para ese usuario y la confirma cada vez.

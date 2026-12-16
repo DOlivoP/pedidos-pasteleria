@@ -122,7 +122,7 @@ Las fotos de modelos y productos visibles las ve cualquiera, porque salen en el 
 | `GET /api/public/shops/{slug}` | No | Hecho (Fase 11) | Nombre, paleta, logo, productos visibles, modelos visibles y costo del envío |
 | `POST /api/public/shops/{slug}/requests` | No | Hecho (Fase 11) | Crea la solicitud y recalcula el precio. 429 si se pasa del límite |
 | `POST /api/public/shops/{slug}/photos` | No | Hecho (Fase 12) | La foto de referencia del cliente. 5 por hora por IP |
-| `GET /api/requests` | Sí | Hecho (Fase 11) | La bandeja, con las nuevas primero |
+| `GET /api/requests` | Sí | Hecho (Fase 11, ETag en Fase 33) | La bandeja, con las nuevas primero. Responde 304 si no cambió (decisión 39) |
 | `POST /api/requests/{id}/reject` | Sí | Hecho (Fase 11) | Rechaza la solicitud. 409 si ya se revisó |
 | `GET /api/shop` | Sí | Hecho (Fase 11) | La pastelería de quien entró, con su marca y el slug de su link |
 | `PUT /api/shop/brand` | Sí | Hecho (Fase 13) | Solo el admin. Cambia nombre, link, color y logo. 400 si el color no pasa AA, 409 si otra pastelería ya usa el link |
