@@ -19,7 +19,7 @@ import { useMemo, useSyncExternalStore } from 'react'
  *   #/ajustes/productos/<id>/modelos/<id>     Editar un modelo
  *   #/ajustes/catalogo/nuevo?pedido=&foto=    Nuevo modelo a partir de la foto de un pedido
  *   #/solicitudes            Bandeja de solicitudes
- *   #/resumen               Resumen del negocio (solo la dueña)
+ *   #/resumen               Resumen del negocio (solo la dueña). ?periodo=dia|semana|mes|anio&desde=AAAA-MM-DD
  *   #/por-cobrar            Los pedidos pendientes que todavía deben dinero
  *   #/solicitud/<id>         Una solicitud
  *   #/p/<slug>               Formulario público para clientes (sin sesión)
@@ -39,7 +39,7 @@ export type Route =
   | { name: 'product'; id?: string; group?: string }
   | { name: 'model'; productId?: string; id?: string; fromOrder?: string; photo?: string }
   | { name: 'requests' }
-  | { name: 'stats' }
+  | { name: 'stats'; period?: string; from?: string }
   | { name: 'unpaid' }
   | { name: 'request'; id: string }
   | { name: 'public'; slug: string }
@@ -65,7 +65,7 @@ function parse(hash: string): Route {
     case 'por-cobrar':
       return { name: 'unpaid' }
     case 'resumen':
-      return { name: 'stats' }
+      return { name: 'stats', period: params.get('periodo') ?? undefined, from: params.get('desde') ?? undefined }
     case 'solicitudes':
       return { name: 'requests' }
     case 'solicitud':

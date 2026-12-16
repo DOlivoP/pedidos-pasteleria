@@ -1,6 +1,6 @@
 import type { Channel, Order } from '../types/order'
 import type { ChannelRow, CustomerRow, ProductRow, SeriesPoint, Stats, StatsPeriod, StatsTotals, TeamRow } from '../types/stats'
-import { addDays, startOfDay } from './dates'
+import { addDays, dateKey, parseDateKey, startOfDay, startOfWeek } from './dates'
 
 /*
   Las cuentas del Resumen para el modo muestra. Son las mismas que hace StatsService en el
@@ -25,8 +25,7 @@ export function periodAround(period: StatsPeriod, date: Date): Range {
     case 'day':
       return { first: day, end: addDays(day, 1) }
     case 'week': {
-      // getDay() da 0 el domingo: se cuenta hacia atrás hasta el lunes.
-      const first = addDays(day, -((day.getDay() + 6) % 7))
+      const first = startOfWeek(day)
       return { first, end: addDays(first, 7) }
     }
     case 'month':
@@ -44,6 +43,24 @@ export function periodBefore(period: StatsPeriod, range: Range): Range {
 /** El siguiente: lo usan las flechas de la pantalla. */
 export function periodAfter(period: StatsPeriod, range: Range): Range {
   return periodAround(period, range.end)
+}
+
+/* El periodo del Resumen vive en la dirección: #/resumen?periodo=mes&desde=2026-12-01. */
+const PERIOD_PARAMS: Record<StatsPeriod, string> = { day: 'dia', week: 'semana', month: 'mes', year: 'anio' }
+
+/** La ruta del Resumen para el periodo que contiene a date. */
+export function statsPath(period: StatsPeriod, date: Date): string {
+  return `/resumen?periodo=${PERIOD_PARAMS[period]}&desde=${dateKey(periodAround(period, date).first)}`
+}
+
+/**
+ * Lee el periodo de la dirección. Sin parámetros, o con unos que no sirven, es esta semana. Una
+ * fecha futura cuenta como hoy: el Resumen no muestra periodos que no han empezado.
+ */
+export function readStatsParams(periodo: string | undefined, desde: string | undefined, today: Date): { period: StatsPeriod; day: Date } {
+  const period = (Object.keys(PERIOD_PARAMS) as StatsPeriod[]).find((p) => PERIOD_PARAMS[p] === periodo) ?? 'week'
+  const day = (desde && parseDateKey(desde)) || today
+  return { period, day: day > today ? today : day }
 }
 
 function inRange(date: Date, range: Range): boolean {

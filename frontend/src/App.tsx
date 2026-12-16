@@ -64,7 +64,7 @@ function CurrentScreen() {
     case 'unpaid':
       return <UnpaidScreen />
     case 'stats':
-      return <StatsScreen />
+      return <StatsScreen period={route.period} from={route.from} />
     case 'requests':
       return <RequestsScreen />
     case 'request':

@@ -14,7 +14,8 @@ import type { SeriesPoint, Stats, StatsPeriod, StatsTotals } from '../types/stat
 import { capitalize, DAY_INITIALS, dateKey, formatDayMonth, formatLongDate, isSameDay, MONTHS, startOfDay } from '../utils/dates'
 import { remainingTotal } from '../utils/orders'
 import { formatPrice } from '../utils/payments'
-import { periodAfter, periodAround, periodBefore, type Range } from '../utils/stats'
+import { navigate } from '../router'
+import { periodAfter, periodAround, periodBefore, readStatsParams, statsPath, type Range } from '../utils/stats'
 import { useHelp } from '../utils/useHelp'
 import { useNow } from '../utils/useNow'
 
@@ -42,15 +43,17 @@ type Load = { status: 'loading' } | { status: 'error'; forbidden: boolean } | { 
 /** Lo que regresó una petición, marcado con lo que se pidió. */
 type Result = { key: string; load: Load }
 
-export function StatsScreen() {
+/** period y from vienen de la dirección (ver statsPath), para no perder el periodo al volver. */
+export function StatsScreen({ period: periodParam, from }: { period?: string; from?: string }) {
   const { user } = useSession()
   const isOwner = user?.role === 'owner'
   const help = useHelp('stats')
   const now = useNow()
-  const [period, setPeriod] = useState<StatsPeriod>('week')
-  const [day, setDay] = useState(() => new Date())
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<Result>()
+  const { period, day } = readStatsParams(periodParam, from, now)
+  // Reemplaza la entrada del historial, como el Calendario: Atrás sale del Resumen en un toque.
+  const show = (nextPeriod: StatsPeriod, date: Date) => navigate(statsPath(nextPeriod, date), { replace: true })
 
   const range = periodAround(period, day)
   // No hay flecha hacia adelante si el periodo ya incluye hoy.
@@ -92,7 +95,7 @@ export function StatsScreen() {
 
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
-          <button type="button" aria-label="Periodo anterior" onClick={() => setDay(periodBefore(period, range).first)} className="inline-flex size-12 items-center justify-center rounded-md text-ink">
+          <button type="button" aria-label="Periodo anterior" onClick={() => show(period, periodBefore(period, range).first)} className="inline-flex size-12 items-center justify-center rounded-md text-ink">
             <BackIcon />
           </button>
           <h2 className="font-heading text-section" aria-live="polite">
@@ -102,7 +105,7 @@ export function StatsScreen() {
             type="button"
             aria-label="Periodo siguiente"
             disabled={isCurrent}
-            onClick={() => setDay(periodAfter(period, range).first)}
+            onClick={() => show(period, periodAfter(period, range).first)}
             className="inline-flex size-12 items-center justify-center rounded-md text-ink disabled:text-line-strong"
           >
             <ForwardIcon />
@@ -115,8 +118,9 @@ export function StatsScreen() {
               type="button"
               role="radio"
               aria-checked={p.value === period}
-              // Al cambiar de tamaño se queda en el periodo que contiene al día que se veía.
-              onClick={() => setPeriod(p.value)}
+              // Al cambiar de tamaño se queda en el periodo que contiene al día que se veía. Si se veía
+              // el periodo actual, cuenta hoy: de esta semana se pasa a este mes aunque empezara en el anterior.
+              onClick={() => show(p.value, isCurrent ? now : day)}
               className={`h-10 flex-1 basis-0 rounded-sm text-label ${p.value === period ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted'}`}
             >
               {p.label}

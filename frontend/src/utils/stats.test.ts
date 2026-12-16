@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Channel, Order } from '../types/order'
 import type { User } from '../types/user'
-import { changePercent, computeStats, periodAfter, periodAround, periodBefore } from './stats'
+import { changePercent, computeStats, periodAfter, periodAround, periodBefore, readStatsParams, statsPath } from './stats'
 import { dateKey } from './dates'
 
 /*
@@ -146,5 +146,31 @@ describe('computeStats', () => {
     expect(dateKey(series[0].date)).toBe('2026-01-01')
     expect(series[11]).toEqual({ date: new Date(2026, 11, 1), orders: 4, amount: 3040 })
     expect(series.reduce((total, p) => total + p.amount, 0)).toBe(sales.amount)
+  })
+})
+
+describe('periodo del Resumen en la dirección', () => {
+  const today = new Date(2026, 11, 16, 10, 30)
+
+  it('escribe el periodo con su primer día', () => {
+    expect(statsPath('week', today)).toBe('/resumen?periodo=semana&desde=2026-12-14')
+    expect(statsPath('month', today)).toBe('/resumen?periodo=mes&desde=2026-12-01')
+    expect(statsPath('year', today)).toBe('/resumen?periodo=anio&desde=2026-01-01')
+    expect(statsPath('day', today)).toBe('/resumen?periodo=dia&desde=2026-12-16')
+  })
+
+  it('lee lo que escribe', () => {
+    const { period, day } = readStatsParams('mes', '2026-03-01', today)
+    expect(period).toBe('month')
+    expect(statsPath(period, day)).toBe('/resumen?periodo=mes&desde=2026-03-01')
+  })
+
+  it('sin parámetros, o con unos que no sirven, es esta semana', () => {
+    expect(readStatsParams(undefined, undefined, today)).toEqual({ period: 'week', day: today })
+    expect(readStatsParams('quincena', 'ayer', today)).toEqual({ period: 'week', day: today })
+  })
+
+  it('una fecha futura cuenta como hoy', () => {
+    expect(readStatsParams('mes', '2027-05-01', today)).toEqual({ period: 'month', day: today })
   })
 })
