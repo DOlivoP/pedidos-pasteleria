@@ -4,6 +4,7 @@ import com.pedidosautomaticos.api.dto.order.CreateOrderRequest;
 import com.pedidosautomaticos.api.dto.order.OrderResponse;
 import com.pedidosautomaticos.api.dto.order.PaymentRequest;
 import com.pedidosautomaticos.api.dto.order.StatusChangeRequest;
+import com.pedidosautomaticos.api.dto.order.UnpaidOrdersResponse;
 import com.pedidosautomaticos.api.dto.order.UpdateOrderRequest;
 import com.pedidosautomaticos.api.service.OrderService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -70,6 +71,12 @@ public class OrderController {
     @Operation(summary = "Busca pedidos por cliente", description = "Por nombre (sin importar mayúsculas) o por parte del teléfono. Del pedido más reciente al más viejo, hasta 50.")
     public List<OrderResponse> search(@RequestParam String q) {
         return orders.searchByCustomer(q, SEARCH_LIMIT);
+    }
+
+    @GetMapping("/unpaid")
+    @Operation(summary = "Lo que falta por cobrar", description = "Los pedidos pendientes que todavía deben dinero, de cualquier fecha, y la suma de sus saldos.")
+    public UnpaidOrdersResponse unpaid() {
+        return orders.findUnpaid();
     }
 
     @GetMapping("/{id}")

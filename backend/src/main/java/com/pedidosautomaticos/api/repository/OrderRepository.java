@@ -33,6 +33,22 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             @Param("shopId") UUID shopId, @Param("from") Instant from, @Param("to") Instant to);
 
     /**
+     * Los pedidos pendientes que todavía deben dinero, de cualquier fecha, del más próximo al más
+     * lejano. Los entregados no entran: un pastel no sale de la pastelería sin pagarse completo.
+     *
+     * La subconsulta suma los pagos de cada pedido en la base. COALESCE pone 0 cuando el pedido
+     * no tiene pagos, porque SUM de ninguna fila da NULL y "precio > NULL" nunca es verdadero.
+     */
+    @Query("""
+            SELECT o FROM Order o
+            WHERE o.shop.id = :shopId
+              AND o.status = com.pedidosautomaticos.api.model.OrderStatus.PENDING
+              AND o.totalPrice > (SELECT COALESCE(SUM(p.amount), 0) FROM Order paid JOIN paid.payments p WHERE paid = o)
+            ORDER BY o.deliveryAt
+            """)
+    List<Order> findUnpaid(@Param("shopId") UUID shopId);
+
+    /**
      * Busca por nombre del cliente (sin importar mayúsculas ni acentos) o por parte de su
      * teléfono, del pedido más reciente al más viejo. El teléfono se compara sin espacios ni
      * guiones, y con {@code digits} vacío no se compara: LIKE '%%' encontraría todos.

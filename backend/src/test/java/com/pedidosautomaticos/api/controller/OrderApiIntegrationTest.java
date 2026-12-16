@@ -1,6 +1,7 @@
 package com.pedidosautomaticos.api.controller;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -225,6 +226,48 @@ class OrderApiIntegrationTest {
     }
 
     /** 12 cupcakes de Red velvet. */
+
+    @Test
+    void sumaLoQueFaltaPorCobrarDeLosPedidosPendientes() throws Exception {
+        // Debe $400: costó $600 y dejó $200.
+        create(newOrder());
+        // Uno de hace dos años que nunca se marcó entregado, sin anticipo: debe los $600 y sale primero.
+        create(newOrder().replace("2026-12-20T18:00:00Z", "2024-12-20T18:00:00Z").replace("\"deposit\": 200", "\"deposit\": 0"));
+        // Pagado completo: no debe nada.
+        create(newOrder().replace("\"deposit\": 200", "\"deposit\": 600"));
+        // Entregados y cancelados no cuentan, aunque tengan saldo.
+        setStatus(create(newOrder()), "delivered");
+        setStatus(create(newOrder()), "cancelled");
+
+        mockMvc.perform(get("/api/orders/unpaid"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1000))
+                .andExpect(jsonPath("$.orders.length()").value(2))
+                .andExpect(jsonPath("$.orders[0].deliveryAt").value("2024-12-20T18:00:00Z"))
+                .andExpect(jsonPath("$.orders[1].deliveryAt").value("2026-12-20T18:00:00Z"));
+    }
+
+    @Test
+    void sinPedidosPorCobrarElTotalEsCero() throws Exception {
+        // El pedido de la otra pastelería debe $300, pero no es de Ana.
+        mockMvc.perform(get("/api/orders/unpaid"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0))
+                .andExpect(jsonPath("$.orders.length()").value(0));
+    }
+
+    /** Crea el pedido y regresa su id. */
+    private String create(String body) throws Exception {
+        String created = mockMvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(created, "$.id");
+    }
+
+    private void setStatus(String id, String status) throws Exception {
+        mockMvc.perform(patch("/api/orders/" + id + "/status").contentType(MediaType.APPLICATION_JSON).content("{\"status\": \"" + status + "\"}"))
+                .andExpect(status().isOk());
+    }
     private String newOrder() {
         return NEW_ORDER.replace("LINES", TestProducts.line(products.cupcakes(), 12, products.cupcakeOption("Red velvet")));
     }

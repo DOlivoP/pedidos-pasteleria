@@ -6,6 +6,7 @@ import com.pedidosautomaticos.api.dto.order.DeliveryDto;
 import com.pedidosautomaticos.api.dto.order.HomeDeliveryDto;
 import com.pedidosautomaticos.api.dto.order.LineInput;
 import com.pedidosautomaticos.api.dto.order.OrderResponse;
+import com.pedidosautomaticos.api.dto.order.UnpaidOrdersResponse;
 import com.pedidosautomaticos.api.dto.order.PickupDto;
 import com.pedidosautomaticos.api.dto.shop.ShopResponse;
 import com.pedidosautomaticos.api.dto.stats.StatsResponse;
@@ -60,7 +61,6 @@ import org.springframework.stereotype.Component;
 public class BakeryTools {
 
     private static final int MAX_DAYS = 62;
-    private static final int PENDING_DAYS = 14;
     private static final int SEARCH_LIMIT = 20;
 
     private final OrderService orders;
@@ -121,21 +121,15 @@ public class BakeryTools {
     @McpTool(
             name = "pending_payments",
             description = """
-                    Los pedidos no cancelados que todavía deben dinero, con lo que falta de cada uno y el \
-                    total. Sin fechas, revisa de hoy a 14 días.""",
+                    Lo que falta por cobrar: los pedidos pendientes que todavía deben dinero, de cualquier \
+                    fecha, con lo que falta de cada uno y el total. Incluye los atrasados. Los entregados no \
+                    aparecen porque un pastel no se entrega sin pagarse completo. Es el mismo total que la \
+                    tarjeta Por cobrar del Resumen.""",
             annotations = @McpTool.McpAnnotations(title = "Por cobrar", readOnlyHint = true, destructiveHint = false))
-    public PendingPayments pendingPayments(
-            @McpToolParam(description = "Primer día de entrega, como AAAA-MM-DD. Si no se manda, hoy.", required = false) String from,
-            @McpToolParam(description = "Último día de entrega, como AAAA-MM-DD.", required = false) String to) {
+    public PendingPayments pendingPayments() {
         ZoneId zone = shop.timeZone();
-        LocalDate first = from == null || from.isBlank() ? LocalDate.now(clock.withZone(zone)) : date(from, "from");
-        LocalDate last = to == null || to.isBlank() ? first.plusDays(PENDING_DAYS) : date(to, "to");
-        List<OrderSummary> owing = between(first, last, zone).stream()
-                .map(order -> Summaries.of(order, zone))
-                .filter(order -> !"cancelado".equals(order.status()) && order.remaining().signum() > 0)
-                .toList();
-        BigDecimal total = owing.stream().map(OrderSummary::remaining).reduce(BigDecimal.ZERO, BigDecimal::add);
-        return new PendingPayments(owing, total);
+        UnpaidOrdersResponse unpaid = orders.findUnpaid();
+        return new PendingPayments(unpaid.orders().stream().map(order -> Summaries.of(order, zone)).toList(), unpaid.total());
     }
 
     @McpTool(

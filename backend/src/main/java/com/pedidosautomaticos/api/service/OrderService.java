@@ -6,6 +6,7 @@ import com.pedidosautomaticos.api.dto.order.OrderLineInput;
 import com.pedidosautomaticos.api.dto.order.OrderResponse;
 import com.pedidosautomaticos.api.dto.order.PaymentRequest;
 import com.pedidosautomaticos.api.dto.order.StatusChangeRequest;
+import com.pedidosautomaticos.api.dto.order.UnpaidOrdersResponse;
 import com.pedidosautomaticos.api.dto.order.UpdateOrderRequest;
 import com.pedidosautomaticos.api.exception.ConflictException;
 import com.pedidosautomaticos.api.exception.InvalidRequestException;
@@ -113,6 +114,17 @@ public class OrderService {
         return orders.searchByCustomer(currentUser.get().shopId(), name, digits, PageRequest.of(0, limit)).stream()
                 .map(mapper::toResponse)
                 .toList();
+    }
+
+    /**
+     * Lo que falta por cobrar en toda la pastelería. Lo usan la tarjeta del Resumen, la pantalla
+     * Por cobrar y la herramienta pending_payments del MCP, así que los tres dan el mismo total.
+     */
+    @Transactional(readOnly = true)
+    public UnpaidOrdersResponse findUnpaid() {
+        List<Order> unpaid = orders.findUnpaid(currentUser.get().shopId());
+        BigDecimal total = unpaid.stream().map(Order::remaining).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new UnpaidOrdersResponse(total, unpaid.stream().map(mapper::toResponse).toList());
     }
 
     @Transactional(readOnly = true)
