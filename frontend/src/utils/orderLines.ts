@@ -1,5 +1,5 @@
 import type { LineInput, OrderLine, OrderLineInput } from '../types/order'
-import type { Product } from '../types/product'
+import type { OptionGroup, Product } from '../types/product'
 import type { RequestLine } from '../types/request'
 import { choose } from './linePrice'
 
@@ -100,4 +100,11 @@ export function newLinesToInput(drafts: LineDraft[]): LineInput[] {
 /** Si el renglón ya no se puede guardar así: su producto se borró y no es un renglón conservado. */
 export function isOrphan(draft: LineDraft): boolean {
   return draft.productId === null && draft.keepLineId === undefined
+}
+
+/** Prende o apaga una opción. En un grupo de una sola opción, escoger otra reemplaza la anterior. */
+export function toggleOption(ids: readonly string[], group: OptionGroup, optionId: string): string[] {
+  if (ids.includes(optionId)) return ids.filter((id) => id !== optionId)
+  const others = group.multiple ? ids : ids.filter((id) => !group.options.some((o) => o.id === id))
+  return [...others, optionId]
 }

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import type { OptionGroup, Product } from '../types/product'
 import { choose, priceLabel } from '../utils/linePrice'
 import { lineOptions, lineSubtotal, lineTitle } from '../utils/lines'
-import { previewLine, type LineDraft } from '../utils/orderLines'
+import { previewLine, toggleOption, type LineDraft } from '../utils/orderLines'
 import { formatPrice } from '../utils/payments'
 import { ImageIcon, PlusIcon, SearchIcon, StoreIcon } from './icons'
 import { StoredPhoto } from './photos'
@@ -124,12 +124,7 @@ export function LineCustomizer({
 
   function toggle(group: OptionGroup, optionId: string) {
     setMissing((m) => m.filter((id) => id !== group.id))
-    setOptionIds((ids) => {
-      if (ids.includes(optionId)) return ids.filter((id) => id !== optionId)
-      // En un grupo de una sola opción, escoger otra reemplaza la anterior.
-      const others = group.multiple ? ids : ids.filter((id) => !group.options.some((o) => o.id === id))
-      return [...others, optionId]
-    })
+    setOptionIds((ids) => toggleOption(ids, group, optionId))
   }
 
   function save() {
@@ -150,29 +145,7 @@ export function LineCustomizer({
           <h2 className="font-heading text-section">{product.name}</h2>
           {product.description && <p className="text-label font-normal text-ink-muted">{product.description}</p>}
         </div>
-        {product.groups.map((group) => {
-          const lacking = missing.includes(group.id)
-          return (
-            <div key={group.id} id={`grupo-${group.id}`} className="flex flex-col gap-2" role="group" aria-label={group.name}>
-              <div className="text-label">
-                {group.name} <span className="font-normal text-ink-muted">· {group.required ? 'obligatorio' : 'opcional'}{group.multiple ? ', varias' : ''}</span>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {group.options.map((option) => (
-                  <ChipButton key={option.id} selected={optionIds.includes(option.id)} onClick={() => toggle(group, option.id)}>
-                    {option.name}
-                    {group.setsPrice ? ` · ${formatPrice(option.price)}` : option.price > 0 ? ` · +${formatPrice(option.price)}` : ''}
-                  </ChipButton>
-                ))}
-              </div>
-              {lacking && (
-                <p role="alert" className="text-label text-unpaid">
-                  Escoge {group.name.toLocaleLowerCase('es-MX')}.
-                </p>
-              )}
-            </div>
-          )
-        })}
+        <OptionGroupsField product={product} optionIds={optionIds} missing={missing} onToggle={toggle} />
         <Stepper id="cantidad" label="Cantidad" value={quantity} onChange={setQuantity} min={1} max={999} />
       </main>
       <div className="shrink-0 p-4 pt-2 pb-[calc(16px+env(safe-area-inset-bottom))]">
@@ -254,6 +227,47 @@ export function LineList({
           {error}
         </p>
       )}
+    </>
+  )
+}
+
+/**
+ * Las opciones de un producto, por grupo, como botones. `missing` son los grupos obligatorios
+ * que faltan; esos muestran el aviso. Lo usan el formulario de pedido y el link.
+ */
+export function OptionGroupsField({
+  product,
+  optionIds,
+  missing,
+  onToggle,
+}: {
+  product: Product
+  optionIds: readonly string[]
+  missing: readonly string[]
+  onToggle: (group: OptionGroup, optionId: string) => void
+}) {
+  return (
+    <>
+      {product.groups.map((group) => (
+        <div key={group.id} id={`grupo-${group.id}`} className="flex flex-col gap-2" role="group" aria-label={group.name}>
+          <div className="text-label">
+            {group.name} <span className="font-normal text-ink-muted">· {group.required ? 'obligatorio' : 'opcional'}{group.multiple ? ', varias' : ''}</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {group.options.map((option) => (
+              <ChipButton key={option.id} selected={optionIds.includes(option.id)} onClick={() => onToggle(group, option.id)}>
+                {option.name}
+                {group.setsPrice ? ` · ${formatPrice(option.price)}` : option.price > 0 ? ` · +${formatPrice(option.price)}` : ''}
+              </ChipButton>
+            ))}
+          </div>
+          {missing.includes(group.id) && (
+            <p role="alert" className="text-label text-unpaid">
+              Escoge {group.name.toLocaleLowerCase('es-MX')}.
+            </p>
+          )}
+        </div>
+      ))}
     </>
   )
 }
