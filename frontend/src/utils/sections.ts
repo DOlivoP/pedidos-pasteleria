@@ -51,3 +51,8 @@ export function sectionOf(route: Route): SectionId | undefined {
       return undefined
   }
 }
+
+/** Las pantallas que ya tienen diseño de computadora y ocupan todo el ancho junto a la barra lateral. */
+export function hasDesktopDesign(route: Route): boolean {
+  return route.name === 'today'
+}

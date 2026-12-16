@@ -31,3 +31,9 @@ export function getPaymentSummary(order: Order): PaymentSummary {
 
     return { status, remaining }
 }
+/** Por qué no se puede registrar ese pago, o undefined si está bien. */
+export function paymentError(amount: number, remaining: number): string | undefined {
+  if (!amount) return 'Escribe cuánto pagaron.'
+  if (amount > remaining) return `Es más de lo que falta (${formatPrice(remaining)}).`
+  return undefined
+}

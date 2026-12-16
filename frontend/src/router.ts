@@ -2,7 +2,7 @@ import { useMemo, useSyncExternalStore } from 'react'
 
 /**
  * Un enrutador muy pequeño basado en el "#" de la dirección:
- *   #/                       Hoy
+ *   #/                       Hoy. En computadora, ?vista=proximos cambia de pestaña y ?pedido=<id> abre el panel
  *   #/calendario?dia=…       Calendario
  *   #/pedido/<id>            Detalle
  *   #/pedido/<id>/editar     Editar
@@ -25,7 +25,7 @@ import { useMemo, useSyncExternalStore } from 'react'
  *   #/p/<slug>               Formulario público para clientes (sin sesión)
  */
 export type Route =
-  | { name: 'today' }
+  | { name: 'today'; view?: 'next'; order?: string }
   | { name: 'calendar'; day?: string }
   | { name: 'order'; id: string }
   | { name: 'edit'; id: string }
@@ -87,7 +87,7 @@ function parse(hash: string): Route {
       if (parts[1] === 'productos' || parts[1] === 'precios' || parts[1] === 'catalogo') return { name: 'products' }
       return { name: 'settings' }
   }
-  return { name: 'today' }
+  return { name: 'today', view: params.get('vista') === 'proximos' ? 'next' : undefined, order: params.get('pedido') ?? undefined }
 }
 
 function subscribe(onChange: () => void) {
