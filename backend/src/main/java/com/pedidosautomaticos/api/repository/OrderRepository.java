@@ -33,15 +33,20 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             @Param("shopId") UUID shopId, @Param("from") Instant from, @Param("to") Instant to);
 
     /**
-     * Busca por nombre del cliente (sin importar mayúsculas) o por parte de su teléfono, del
-     * pedido más reciente al más viejo. El teléfono se compara sin espacios ni guiones, y con
-     * {@code digits} vacío no se compara:
-     * LIKE '%%' encontraría todos.
+     * Busca por nombre del cliente (sin importar mayúsculas ni acentos) o por parte de su
+     * teléfono, del pedido más reciente al más viejo. El teléfono se compara sin espacios ni
+     * guiones, y con {@code digits} vacío no se compara: LIKE '%%' encontraría todos.
+     *
+     * {@code text} tiene que llegar en minúsculas y sin acentos. Del lado de la base,
+     * translate() cambia cada letra con acento por la misma sin acento: "lucía" queda "lucia".
+     * Es una función de PostgreSQL que JPQL no conoce, así que se llama con FUNCTION(...). El
+     * CAST le dice a Hibernate que regresa texto; sin él no acepta usarla con LIKE.
+     * PostgreSQL también tiene la extensión unaccent, pero hay que instalarla en la base.
      */
     @Query("""
             SELECT o FROM Order o
             WHERE o.shop.id = :shopId
-              AND (LOWER(o.customer.name) LIKE LOWER(CONCAT('%', :text, '%'))
+              AND (CAST(FUNCTION('translate', LOWER(o.customer.name), 'áéíóúüñàèìòù', 'aeiouunaeiou') AS String) LIKE CONCAT('%', :text, '%')
                    OR (:digits <> '' AND REPLACE(REPLACE(o.customer.phone, ' ', ''), '-', '') LIKE CONCAT('%', :digits, '%')))
             ORDER BY o.deliveryAt DESC
             """)

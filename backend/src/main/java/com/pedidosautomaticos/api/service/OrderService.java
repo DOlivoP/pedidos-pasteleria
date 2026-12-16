@@ -25,6 +25,7 @@ import com.pedidosautomaticos.api.repository.UserRepository;
 import com.pedidosautomaticos.api.security.CurrentUser;
 import com.pedidosautomaticos.api.security.CurrentUserProvider;
 import java.math.BigDecimal;
+import java.text.Normalizer;
 import java.text.NumberFormat;
 import java.time.Duration;
 import java.time.Instant;
@@ -107,7 +108,9 @@ public class OrderService {
             throw new InvalidRequestException("Escribe al menos dos letras o números para buscar.");
         }
         String digits = clean.replaceAll("[^0-9]", "");
-        return orders.searchByCustomer(currentUser.get().shopId(), clean, digits, PageRequest.of(0, limit)).stream()
+        // Como la base: en minúsculas y sin acentos. NFD separa "í" en "i" más el acento, y \p{M} quita los acentos.
+        String name = Normalizer.normalize(clean, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
+        return orders.searchByCustomer(currentUser.get().shopId(), name, digits, PageRequest.of(0, limit)).stream()
                 .map(mapper::toResponse)
                 .toList();
     }

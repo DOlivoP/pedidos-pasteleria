@@ -165,6 +165,37 @@ class OrderApiIntegrationTest {
     }
 
     @Test
+    void buscaEnTodosLosPedidosPorNombreOTelefono() throws Exception {
+        mockMvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(newOrder()))
+                .andExpect(status().isCreated());
+        // Un pedido de hace dos años: fuera de lo que la app carga al abrir, pero la búsqueda lo encuentra.
+        mockMvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+                        .content(newOrder().replace("2026-12-20T18:00:00Z", "2024-12-20T18:00:00Z")))
+                .andExpect(status().isCreated());
+
+        // Sin importar mayúsculas ni acentos ("LUCIA" encuentra a "Lucía"), y del más reciente al más viejo.
+        mockMvc.perform(get("/api/orders/search").param("q", "LUCIA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].deliveryAt").value("2026-12-20T18:00:00Z"))
+                .andExpect(jsonPath("$[1].deliveryAt").value("2024-12-20T18:00:00Z"));
+
+        // El teléfono se compara sin espacios: "1122 33" encuentra "55 1122 3344".
+        mockMvc.perform(get("/api/orders/search").param("q", "1122 33"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+
+        // El cliente de otra pastelería no sale.
+        mockMvc.perform(get("/api/orders/search").param("q", "cliente de otra"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        mockMvc.perform(get("/api/orders/search").param("q", "a"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Escribe al menos dos letras o números para buscar."));
+    }
+
+    @Test
     void rechazaUnRenglonSinElTamanoObligatorio() throws Exception {
         String noSize = NEW_ORDER.replace("LINES", TestProducts.line(products.cake(), 1, products.option("Chocolate")));
 

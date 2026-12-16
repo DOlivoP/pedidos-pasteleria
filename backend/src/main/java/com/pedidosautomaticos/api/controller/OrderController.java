@@ -44,6 +44,9 @@ import org.springframework.web.multipart.MultipartFile;
 @SecurityRequirement(name = "bearer")
 public class OrderController {
 
+    /** Los resultados de una búsqueda: suficientes para encontrar a un cliente, sin traer la base entera. */
+    static final int SEARCH_LIMIT = 50;
+
     private final OrderService orders;
 
     public OrderController(OrderService orders) {
@@ -54,6 +57,19 @@ public class OrderController {
     @Operation(summary = "Pedidos con entrega entre dos momentos", description = "from se incluye, to no. Fechas ISO 8601, por ejemplo 2026-12-10T06:00:00Z.")
     public List<OrderResponse> list(@RequestParam Instant from, @RequestParam Instant to) {
         return orders.findBetween(from, to);
+    }
+
+    /**
+     * La búsqueda de la pantalla Buscar, en todos los pedidos y no solo en los que la app tiene
+     * cargados. Es la misma que usa la herramienta search_orders del MCP.
+     *
+     * Spring prefiere una ruta fija como /search a una con variable como /{id}, así que "search"
+     * nunca se confunde con el id de un pedido.
+     */
+    @GetMapping("/search")
+    @Operation(summary = "Busca pedidos por cliente", description = "Por nombre (sin importar mayúsculas) o por parte del teléfono. Del pedido más reciente al más viejo, hasta 50.")
+    public List<OrderResponse> search(@RequestParam String q) {
+        return orders.searchByCustomer(q, SEARCH_LIMIT);
     }
 
     @GetMapping("/{id}")
