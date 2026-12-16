@@ -1,0 +1,133 @@
+package com.pedidosautomaticos.api.service;
+
+import com.pedidosautomaticos.api.dto.stats.ChannelRow;
+import com.pedidosautomaticos.api.dto.stats.CustomerRow;
+import com.pedidosautomaticos.api.dto.stats.ProductRow;
+import com.pedidosautomaticos.api.dto.stats.StatsResponse;
+import com.pedidosautomaticos.api.dto.stats.TeamRow;
+import com.pedidosautomaticos.api.dto.stats.TotalsDto;
+import com.pedidosautomaticos.api.mapper.ApiEnums;
+import com.pedidosautomaticos.api.model.Channel;
+import com.pedidosautomaticos.api.repository.StatsRepository;
+import com.pedidosautomaticos.api.repository.stats.ChannelSales;
+import com.pedidosautomaticos.api.repository.stats.PersonTotals;
+import com.pedidosautomaticos.api.repository.stats.Totals;
+import com.pedidosautomaticos.api.security.CurrentUserProvider;
+import com.pedidosautomaticos.api.security.Roles;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.data.domain.Limit;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Las estadísticas del Resumen. Es el único lugar que las calcula: lo llaman el endpoint de la
+ * pestaña y la herramienta sales_summary del MCP.
+ *
+ * El permiso va aquí y no en el controlador porque el MCP llama al servicio directo, sin pasar
+ * por ningún controlador. Spring revisa @PreAuthorize antes de entrar al método, en las dos rutas.
+ */
+@Service
+@Transactional(readOnly = true)
+public class StatsService {
+
+    static final int TOP = 5;
+    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+
+    private final StatsRepository stats;
+    private final ShopService shop;
+    private final CurrentUserProvider currentUser;
+    private final Clock clock;
+
+    public StatsService(StatsRepository stats, ShopService shop, CurrentUserProvider currentUser, Clock clock) {
+        this.stats = stats;
+        this.shop = shop;
+        this.currentUser = currentUser;
+        this.clock = clock;
+    }
+
+    /**
+     * El resumen del periodo que contiene a {@code date}, en la zona horaria de la pastelería.
+     * Sin fecha, el de hoy.
+     */
+    @PreAuthorize(Roles.OWNER_ONLY)
+    public StatsResponse summary(StatsPeriod period, LocalDate date) {
+        UUID shopId = currentUser.get().shopId();
+        ZoneId zone = shop.timeZone();
+        StatsPeriod.Range range = period.around(date != null ? date : LocalDate.now(clock.withZone(zone)));
+        StatsPeriod.Range previous = period.before(range);
+        Instant from = range.from(zone);
+        Instant to = range.to(zone);
+
+        return new StatsResponse(
+                ApiEnums.toApi(period),
+                range.first(),
+                range.last(),
+                compare(stats.sales(shopId, from, to), stats.sales(shopId, previous.from(zone), previous.to(zone))),
+                compare(stats.collected(shopId, from, to), stats.collected(shopId, previous.from(zone), previous.to(zone))),
+                stats.topProducts(shopId, from, to, Limit.of(TOP)).stream()
+                        .map(p -> new ProductRow(p.productName(), p.pieces(), p.amount()))
+                        .toList(),
+                channels(stats.channels(shopId, from, to)),
+                stats.topCustomers(shopId, from, to, Limit.of(TOP)).stream()
+                        .map(c -> new CustomerRow(c.name(), c.phone(), c.orders(), c.amount()))
+                        .toList(),
+                team(stats.createdBy(shopId, from, to), stats.receivedBy(shopId, from, to)));
+    }
+
+    /** "+18 %": cuánto cambió el monto contra el periodo anterior. Sin nada antes, no hay porcentaje. */
+    static Integer changePercent(BigDecimal now, BigDecimal before) {
+        if (before.signum() == 0) {
+            return null;
+        }
+        return now.subtract(before).multiply(HUNDRED).divide(before, 0, RoundingMode.HALF_UP).intValueExact();
+    }
+
+    private static TotalsDto compare(Totals now, Totals before) {
+        return new TotalsDto(now.count(), now.amount(), before.count(), before.amount(), changePercent(now.amount(), before.amount()));
+    }
+
+    /** Los cuatro canales siempre, en el mismo orden, aunque alguno no tenga pedidos. */
+    private static List<ChannelRow> channels(List<ChannelSales> found) {
+        Map<Channel, ChannelSales> byChannel = found.stream().collect(Collectors.toMap(ChannelSales::channel, Function.identity()));
+        return Arrays.stream(Channel.values())
+                .map(channel -> {
+                    ChannelSales sales = byChannel.get(channel);
+                    return sales == null
+                            ? new ChannelRow(ApiEnums.toApi(channel), 0, BigDecimal.ZERO)
+                            : new ChannelRow(ApiEnums.toApi(channel), sales.orders(), sales.amount());
+                })
+                .toList();
+    }
+
+    /**
+     * Junta lo que cada persona anotó con lo que cobró. Son dos consultas porque una persona
+     * puede cobrar pedidos que anotó alguien más, y viceversa. Se ordena por nombre.
+     */
+    private static List<TeamRow> team(List<PersonTotals> created, List<PersonTotals> received) {
+        Map<UUID, TeamRow> rows = new LinkedHashMap<>();
+        for (PersonTotals person : created) {
+            rows.put(person.userId(), new TeamRow(person.name(), person.count(), person.amount(), 0, BigDecimal.ZERO));
+        }
+        for (PersonTotals person : received) {
+            TeamRow row = rows.get(person.userId());
+            rows.put(person.userId(), row == null
+                    ? new TeamRow(person.name(), 0, BigDecimal.ZERO, person.count(), person.amount())
+                    : new TeamRow(row.name(), row.ordersCreated(), row.amountCreated(), person.count(), person.amount()));
+        }
+        return rows.values().stream().sorted(Comparator.comparing(TeamRow::name)).toList();
+    }
+}

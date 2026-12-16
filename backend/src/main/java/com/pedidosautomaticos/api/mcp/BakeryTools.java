@@ -8,7 +8,9 @@ import com.pedidosautomaticos.api.dto.order.LineInput;
 import com.pedidosautomaticos.api.dto.order.OrderResponse;
 import com.pedidosautomaticos.api.dto.order.PickupDto;
 import com.pedidosautomaticos.api.dto.shop.ShopResponse;
+import com.pedidosautomaticos.api.dto.stats.StatsResponse;
 import com.pedidosautomaticos.api.exception.InvalidRequestException;
+import com.pedidosautomaticos.api.mapper.ApiEnums;
 import com.pedidosautomaticos.api.mapper.OrderMapper;
 import com.pedidosautomaticos.api.mcp.ProductInputs.LineRequest;
 import com.pedidosautomaticos.api.mcp.Summaries.Catalog;
@@ -22,6 +24,8 @@ import com.pedidosautomaticos.api.service.OrderService;
 import com.pedidosautomaticos.api.service.ProductService;
 import com.pedidosautomaticos.api.service.RequestService;
 import com.pedidosautomaticos.api.service.ShopService;
+import com.pedidosautomaticos.api.service.StatsPeriod;
+import com.pedidosautomaticos.api.service.StatsService;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import java.math.BigDecimal;
@@ -64,6 +68,7 @@ public class BakeryTools {
     private final ProductService products;
     private final LinePricing pricing;
     private final ShopService shop;
+    private final StatsService stats;
     private final Validator validator;
     private final Clock clock;
 
@@ -73,6 +78,7 @@ public class BakeryTools {
             ProductService products,
             LinePricing pricing,
             ShopService shop,
+            StatsService stats,
             Validator validator,
             Clock clock) {
         this.orders = orders;
@@ -80,6 +86,7 @@ public class BakeryTools {
         this.products = products;
         this.pricing = pricing;
         this.shop = shop;
+        this.stats = stats;
         this.validator = validator;
         this.clock = clock;
     }
@@ -143,6 +150,24 @@ public class BakeryTools {
                 .filter(request -> "new".equals(request.status()))
                 .map(request -> Summaries.of(request, zone))
                 .toList();
+    }
+
+    @McpTool(
+            name = "sales_summary",
+            description = """
+                    Las estadísticas de un periodo, las mismas que la pestaña Resumen de la app: pedidos y \
+                    venta (por fecha de entrega, sin cancelados), dinero cobrado (por fecha del pago), los \
+                    productos y clientes con más venta, los pedidos por canal y lo que anotó y cobró cada \
+                    persona del equipo. Cada total trae el del periodo anterior y el cambio en porcentaje. \
+                    Usa estos números tal cual en lugar de sumar pedidos. Solo la dueña puede verlas.""",
+            annotations = @McpTool.McpAnnotations(title = "Resumen de ventas", readOnlyHint = true, destructiveHint = false))
+    public StatsResponse salesSummary(
+            @McpToolParam(description = "day, week (de lunes a domingo), month o year. Si no se manda, week.", required = false)
+            String period,
+            @McpToolParam(description = "Un día dentro del periodo, como AAAA-MM-DD. Si no se manda, hoy.", required = false)
+            String date) {
+        StatsPeriod chosen = period == null || period.isBlank() ? StatsPeriod.WEEK : ApiEnums.fromApi(StatsPeriod.class, period.trim(), "el periodo");
+        return stats.summary(chosen, date == null || date.isBlank() ? null : date(date, "date"));
     }
 
     @McpTool(

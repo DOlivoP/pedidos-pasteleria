@@ -166,12 +166,12 @@ class McpServerIntegrationTest {
     }
 
     @Test
-    void publicaLasSieteHerramientasYSoloUnaEscribe() throws Exception {
+    void publicaLasOchoHerramientasYSoloUnaEscribe() throws Exception {
         List<McpSchema.Tool> tools = connect(createKey(anaToken)).listTools().tools();
 
         assertThat(tools).extracting(McpSchema.Tool::name).containsExactlyInAnyOrder(
                 "list_orders", "search_orders", "pending_payments", "pending_requests", "list_products", "quote_order",
-                "create_order");
+                "create_order", "sales_summary");
         // Lo mínimo para crear un pedido; lo demás es opcional o se calcula.
         assertThat(tools.stream().filter(tool -> tool.name().equals("create_order")).findFirst().orElseThrow().inputSchema())
                 .extractingByKey("required").asInstanceOf(InstanceOfAssertFactories.LIST)
@@ -304,6 +304,46 @@ class McpServerIntegrationTest {
         assertThat(mcpStatus("Bearer " + second)).isEqualTo(401);
         mockMvc.perform(get("/api/connection-key").header(HttpHeaders.AUTHORIZATION, "Bearer " + anaToken))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void elResumenDaLosMismosNumerosQueLaApp() throws Exception {
+        McpSyncClient ana = connect(createKey(anaToken));
+        assertThat(call(ana, "create_order", cupcakeOrder("Lucía Prueba", "55 1234 5678", 3)).isError()).isFalse();
+
+        McpSchema.CallToolResult summary = call(ana, "sales_summary", Map.of("period", "day", "date", inDays(3)));
+        assertThat(summary.isError()).as(text(summary)).isFalse();
+        String fromTool = text(summary);
+        assertThat(JsonPath.<Number>read(fromTool, "$.sales.count").intValue()).isEqualTo(1);
+        assertThat(JsonPath.<Number>read(fromTool, "$.sales.amount").intValue()).isEqualTo(360);
+        assertThat(JsonPath.<String>read(fromTool, "$.topProducts[0].name")).isEqualTo("Cupcakes");
+
+        // La pestaña Resumen pide lo mismo por HTTP y recibe los mismos números.
+        String fromApp = mockMvc.perform(get("/api/stats").param("period", "day").param("date", inDays(3))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + anaToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<Object>read(fromTool, "$.sales")).isEqualTo(JsonPath.read(fromApp, "$.sales"));
+        assertThat(JsonPath.<Object>read(fromTool, "$.team")).isEqualTo(JsonPath.read(fromApp, "$.team"));
+    }
+
+    @Test
+    void siLaDuenaPasaAEquipoSuLlaveYaNoVeElResumen() throws Exception {
+        McpSyncClient ana = connect(createKey(anaToken));
+        // Otra persona queda como dueña y Ana pasa a equipo, con la llave que ya tenía.
+        users.findByEmail("luis@ejemplo.com").ifPresent(luis -> {
+            luis.changeRole(Role.OWNER);
+            users.save(luis);
+        });
+        users.findByEmail("ana@ejemplo.com").ifPresent(user -> {
+            user.changeRole(Role.STAFF);
+            users.save(user);
+        });
+
+        McpSchema.CallToolResult summary = call(ana, "sales_summary", Map.of());
+        assertThat(summary.isError()).isTrue();
+        // Las demás herramientas siguen funcionando para el equipo.
+        assertThat(call(ana, "list_products", Map.of()).isError()).isFalse();
     }
 
     @Test
