@@ -1,15 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CreateOrderInput } from '../types/order'
+import type { CreateOrderInput, LineInput } from '../types/order'
 import { getBlob } from './mock/photoStore'
+import { readStoredProducts, updateProduct } from './productsService'
 import { logout, requestLoginCode, verifyCode } from './authService'
 import { writeSession } from './session'
 import { addOrderPhoto, addPayment, createOrder, getOrder, getOrders, updateOrder, updateOrderStatus, removeOrderPhoto } from './ordersService'
 
+/** El pastel redondo de ejemplo con las opciones que se pidan por nombre, como "20 personas". */
+function cakeLine(optionNames: string[], quantity = 1): LineInput {
+  const product = readStoredProducts().find((p) => p.name === 'Pastel redondo')!
+  const optionIds = product.groups.flatMap((g) => g.options.filter((o) => optionNames.includes(o.name)).map((o) => o.id))
+  return { productId: product.id, quantity, optionIds }
+}
+
 function sampleInput(overrides: Partial<CreateOrderInput> = {}): CreateOrderInput {
   return {
     customer: { name: 'Cliente de prueba', phone: '55 123 4567', channel: 'whatsapp' },
-    items: [{ kind: 'cake', people: 20, shape: 'round', tiers: [{ flavor: 'Vainilla', filling: 'Fresa' }] }],
-    extras: [],
+    lines: [cakeLine(['20 personas', 'Vainilla', 'Fresa'])],
     design: 'Letrero "Feliz cumpleaños"',
     deliveryAt: new Date('2030-05-10T18:00:00Z'),
     delivery: { method: 'pickup' },
@@ -26,6 +33,51 @@ beforeEach(async () => {
 })
 
 describe('ordersService', () => {
+  it('arma cada renglón con el nombre y los precios del producto', async () => {
+    const created = await createOrder(sampleInput({ lines: [cakeLine(['20 personas', 'Chocolate', 'Topper', 'Velas'], 2)] }))
+    expect(created.lines).toHaveLength(1)
+    const [line] = created.lines
+    expect(line).toMatchObject({ productName: 'Pastel redondo', quantity: 2, unitPrice: 20 * 45 + 80 + 30 })
+    expect(line.options.map((o) => `${o.group}: ${o.name}`)).toEqual(['Tamaño: 20 personas', 'Sabor del pan: Chocolate', 'Extras: Topper', 'Extras: Velas'])
+  })
+
+  it('rechaza renglones que no cumplen con el producto, con el mismo mensaje que la API', async () => {
+    await expect(createOrder(sampleInput({ lines: [cakeLine(['Chocolate'])] }))).rejects.toMatchObject({ message: 'En Pastel redondo falta escoger Tamaño.' })
+    await expect(createOrder(sampleInput({ lines: [cakeLine(['20 personas', '30 personas'])] }))).rejects.toMatchObject({
+      message: 'En Pastel redondo solo se escoge una opción de Tamaño.',
+    })
+    await expect(createOrder(sampleInput({ lines: [{ ...cakeLine(['20 personas']), optionIds: ['no-existe'] }] }))).rejects.toMatchObject({ code: 'invalid' })
+    await expect(createOrder(sampleInput({ lines: [{ productId: 'no-existe', quantity: 1, optionIds: [] }] }))).rejects.toMatchObject({
+      message: 'Uno de los productos ya no existe. Recarga y vuelve a intentarlo.',
+    })
+    await expect(createOrder(sampleInput({ lines: [cakeLine(['20 personas'], 0)] }))).rejects.toMatchObject({ code: 'invalid' })
+  })
+
+  it('al editar, un renglón conservado guarda su precio aunque el producto haya subido', async () => {
+    const created = await createOrder(sampleInput({ lines: [cakeLine(['20 personas']), cakeLine(['10 personas'])] }))
+    const product = readStoredProducts().find((p) => p.name === 'Pastel redondo')!
+    await updateProduct(product.id, {
+      ...product,
+      groups: product.groups.map((g) => ({ ...g, options: g.options.map((o) => ({ ...o, price: o.price + 100 })) })),
+    })
+
+    const [kept, changed] = created.lines
+    const updated = await updateOrder(created.id, { ...sampleInput(), lines: [{ keepLineId: kept.id }, cakeLine(['10 personas'], 3)] }, created.version)
+    expect(updated.lines[0]).toEqual(kept)
+    expect(updated.lines[1].id).not.toBe(changed.id)
+    expect(updated.lines[1]).toMatchObject({ quantity: 3, unitPrice: 10 * 45 + 100 })
+  })
+
+  it('no acepta renglones conservados repetidos ni de otro pedido', async () => {
+    const created = await createOrder(sampleInput())
+    const other = await createOrder(sampleInput())
+    const keep = { keepLineId: created.lines[0].id }
+    await expect(updateOrder(created.id, { ...sampleInput(), lines: [keep, keep] }, created.version)).rejects.toMatchObject({ message: 'Un renglón viene repetido.' })
+    await expect(updateOrder(created.id, { ...sampleInput(), lines: [{ keepLineId: other.lines[0].id }] }, created.version)).rejects.toMatchObject({
+      message: 'Uno de los renglones ya no es de este pedido. Recárgalo y vuelve a intentarlo.',
+    })
+  })
+
   it('la primera vez carga pedidos de ejemplo', async () => {
     const orders = await getOrders()
     expect(orders.length).toBeGreaterThan(0)
@@ -76,7 +128,7 @@ describe('ordersService', () => {
 
   it('rechaza datos inválidos', async () => {
     await expect(createOrder(sampleInput({ totalPrice: 0 }))).rejects.toMatchObject({ code: 'invalid' })
-    await expect(createOrder(sampleInput({ items: [] }))).rejects.toMatchObject({ code: 'invalid' })
+    await expect(createOrder(sampleInput({ lines: [] }))).rejects.toMatchObject({ code: 'invalid' })
     await expect(createOrder(sampleInput({ delivery: { method: 'delivery', address: ' ' } }))).rejects.toMatchObject({ code: 'invalid' })
     const created = await createOrder(sampleInput())
     await expect(addPayment(created.id, 0)).rejects.toMatchObject({ code: 'invalid' })

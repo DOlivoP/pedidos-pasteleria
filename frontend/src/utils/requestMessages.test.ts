@@ -6,8 +6,18 @@ import { acceptedMessage, rejectedMessage } from './requestMessages'
 const request: OrderRequest = {
   id: 'r1',
   customer: { name: 'Valeria Fuentes', phone: '55 2345 6789' },
-  items: [{ kind: 'cupcake', quantity: 12, flavor: 'Chocolate', filling: 'Cajeta' }],
-  extras: [],
+  lines: [
+    {
+      productId: 'p1',
+      productName: 'Cupcakes',
+      quantity: 12,
+      unitPrice: 30,
+      options: [
+        { optionId: 'o1', group: 'Sabor', name: 'Chocolate', price: 0 },
+        { optionId: 'o2', group: 'Relleno', name: 'Cajeta', price: 0 },
+      ],
+    },
+  ],
   design: '',
   deliveryAt: new Date(2026, 11, 12, 17, 0),
   delivery: { method: 'pickup' },
@@ -20,7 +30,7 @@ describe('mensajes para el cliente', () => {
   it('confirma con el nombre de pila, la fecha, lo que pidió y el total', () => {
     expect(acceptedMessage('Dulce Lupe', request, 400)).toBe(
       `Hola Valeria, somos Dulce Lupe. Confirmamos tu pedido para el sábado 12 de diciembre a las 5:00 p. m.: ` +
-        '12 cupcakes · chocolate con cajeta. El total es de $400. Cualquier cambio, escríbenos por aquí.',
+        '12 × cupcakes · chocolate, cajeta. El total es de $400. Cualquier cambio, escríbenos por aquí.',
     )
   })
 

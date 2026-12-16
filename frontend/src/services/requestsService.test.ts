@@ -1,22 +1,29 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { brand } from '../config/brand'
+import type { LineInput } from '../types/order'
 import type { OrderRequestInput } from '../types/request'
 import { addDays, startOfDay } from '../utils/dates'
 import { logout, requestLoginCode, verifyCode } from './authService'
 import { createModel } from './catalogService'
 import { createOrder } from './ordersService'
-import { readStoredProducts } from './productsService'
+import { readStoredProducts, updateProduct } from './productsService'
 import { uploadPhoto, uploadPublicPhoto } from './photosService'
 import { getPublicShop, getRequests, rejectRequest, submitRequest } from './requestsService'
 import { writeSession } from './session'
+
+/** Una docena de cupcakes de chocolate: $30 la pieza, el chocolate no cuesta más. */
+function cupcakes(quantity = 12): LineInput {
+  const product = readStoredProducts().find((p) => p.name === 'Cupcakes')!
+  const chocolate = product.groups[0].options.find((o) => o.name === 'Chocolate')!
+  return { productId: product.id, quantity, optionIds: [chocolate.id] }
+}
 
 function sampleInput(overrides: Partial<OrderRequestInput> = {}): OrderRequestInput {
   const deliveryAt = addDays(startOfDay(new Date()), 3)
   deliveryAt.setHours(16)
   return {
     customer: { name: ' Cliente del link ', phone: '55 1111 2222' },
-    items: [{ kind: 'cupcake', quantity: 12, flavor: 'Chocolate', filling: '' }],
-    extras: [],
+    lines: [cupcakes()],
     design: '',
     deliveryAt,
     delivery: { method: 'pickup' },
@@ -34,10 +41,11 @@ beforeEach(() => {
 })
 
 describe('requestsService, parte pública', () => {
-  it('da el nombre y la lista de precios sin sesión', async () => {
+  it('da el nombre, los productos y el envío sin sesión', async () => {
     const shop = await getPublicShop(brand.slug)
     expect(shop.name).toBe(brand.name)
-    expect(shop.priceList.cupcake).toBeGreaterThan(0)
+    expect(shop.products.length).toBeGreaterThan(0)
+    expect(shop.deliveryFee).toBe(80)
   })
 
   it('no encuentra un link que no existe', async () => {
@@ -51,6 +59,24 @@ describe('requestsService, parte pública', () => {
     expect(request.status).toBe('new')
     expect(request.customer.name).toBe('Cliente del link')
     expect(request.estimatedPrice).toBe(12 * 30)
+    expect(request.lines).toEqual([
+      { productId: expect.any(String), productName: 'Cupcakes', quantity: 12, unitPrice: 30, options: [expect.objectContaining({ group: 'Sabor', name: 'Chocolate' })] },
+    ])
+  })
+
+  it('a domicilio, el precio aproximado suma el envío', async () => {
+    const { id } = await submitRequest(brand.slug, sampleInput({ delivery: { method: 'delivery', address: 'Calle 1' } }))
+    await signIn()
+    expect((await getRequests()).find((r) => r.id === id)?.estimatedPrice).toBe(12 * 30 + 80)
+  })
+
+  it('no deja pedir un producto oculto ni uno sin productos', async () => {
+    await expect(submitRequest(brand.slug, sampleInput({ lines: [] }))).rejects.toMatchObject({ message: 'Escoge al menos un producto.' })
+    await signIn()
+    const product = readStoredProducts().find((p) => p.name === 'Cupcakes')!
+    await updateProduct(product.id, { ...product, visible: false })
+    logout()
+    await expect(submitRequest(brand.slug, sampleInput())).rejects.toMatchObject({ message: 'Uno de los productos ya no está disponible. Recarga la página.' })
   })
 
   it('pide teléfono a 10 dígitos y entrega a partir de mañana', async () => {
@@ -88,6 +114,7 @@ describe('requestsService, bandeja', () => {
     const { id } = await submitRequest(brand.slug, input)
     const order = await createOrder({
       ...input,
+      lines: [cupcakes()],
       customer: { ...input.customer, channel: 'link' },
       totalPrice: 360,
       deposit: 100,

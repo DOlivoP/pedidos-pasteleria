@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
-import type { OrderItem } from '../types/order'
-import { describeItem, flavorLabel, tierLabel } from '../utils/orders'
+import type { RequestLine } from '../types/request'
+import { lineOptions, lineSubtotal, lineTitle } from '../utils/lines'
+import { formatPrice } from '../utils/payments'
 import { callUrl, whatsappUrl } from '../utils/phone'
 import { ChatIcon, PhoneIcon } from './icons'
 
@@ -42,16 +43,20 @@ export function InfoRow({ icon, title, detail }: { icon: ReactNode; title: React
   )
 }
 
-export function ItemBlock({ item, separated }: { item: OrderItem; separated: boolean }) {
+/** Un renglón: el producto con su subtotal y, abajo, las opciones. Los pedidos de antes de los productos no traen subtotal. */
+export function LineBlock({ line, separated }: { line: RequestLine; separated: boolean }) {
+  const subtotal = lineSubtotal(line)
+  const options = lineOptions(line.options)
   return (
     <>
       {separated && <div className="h-px bg-line" />}
-      <div className="font-bold">{describeItem(item)}</div>
-      {item.kind === 'cake' ? (
-        item.tiers.map((tier, i) => <Line key={i} label={tierLabel(i, item.tiers.length)} value={flavorLabel(tier.flavor, tier.filling) || 'Sin escoger'} />)
-      ) : (
-        <Line label="Sabor" value={flavorLabel(item.flavor, item.filling) || 'Sin escoger'} />
-      )}
+      <div>
+        <div className="flex items-baseline justify-between gap-4">
+          <span className="font-bold">{lineTitle(line)}</span>
+          {subtotal !== null && <span>{formatPrice(subtotal)}</span>}
+        </div>
+        {options && <div className="text-label font-normal text-ink-muted">{options}</div>}
+      </div>
     </>
   )
 }

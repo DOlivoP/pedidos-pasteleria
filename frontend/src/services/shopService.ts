@@ -19,14 +19,17 @@ export type Shop = {
   logoPhotoId: string | null
   /** Si la dueña ya terminó o saltó la configuración inicial. Mientras sea false, la app se la muestra al entrar. */
   setupCompleted: boolean
+  /** Lo que cuesta llevar un pedido a domicilio, en pesos. Se suma al precio sugerido. */
+  deliveryFee: number
 }
 
-export type BrandInput = Omit<Shop, 'id' | 'setupCompleted'>
+export type BrandInput = Omit<Shop, 'id' | 'setupCompleted' | 'deliveryFee'>
 
 /*
   Con la API:
     GET /api/shop         -> la pastelería y su marca
     PUT /api/shop/brand   -> cambia nombre, link, paleta y logo. Solo la dueña (403); 409 si otra pastelería ya usa el link
+    PUT /api/shop/delivery-fee -> cambia lo que cuesta el envío. Solo la dueña (403)
     POST /api/shop/setup-complete -> marca la configuración inicial como terminada. Solo la dueña (403)
     DELETE /api/shop      -> borra la pastelería con todos sus datos. Solo un admin (403)
   En modo muestra solo hay una pastelería: la de brand.ts, con los cambios guardados en localStorage.
@@ -44,7 +47,7 @@ function storedPalette(stored: { palette?: unknown } & Legacy): PaletteId {
 
 /** La pastelería del modo muestra. La usan también el link público y sus fotos. */
 export function readStoredShop(): Shop {
-  const defaults: Shop = { id: brand.slug, name: brand.name, slug: brand.slug, palette: brand.palette, logoPhotoId: null, setupCompleted: true }
+  const defaults: Shop = { id: brand.slug, name: brand.name, slug: brand.slug, palette: brand.palette, logoPhotoId: null, setupCompleted: true, deliveryFee: 80 }
   const stored = readJson<Partial<Shop> & Legacy>(KEY)
   if (!stored) return defaults
   // El color viejo solo sirve para escoger la paleta; no se queda en la pastelería.
@@ -82,10 +85,30 @@ export async function updateBrand(input: BrandInput): Promise<Shop> {
     palette: input.palette,
     logoPhotoId: input.logoPhotoId,
     setupCompleted: previous.setupCompleted,
+    deliveryFee: previous.deliveryFee,
   }
   writeJson(KEY, saved)
   // Igual que en la API: el logo anterior se borra cuando el nuevo ya quedó guardado.
   if (previous.logoPhotoId && previous.logoPhotoId !== saved.logoPhotoId) void deletePhoto(previous.logoPhotoId)
+  return saved
+}
+
+/** Las mismas reglas que DeliveryFeeInput en la API. */
+export function deliveryFeeError(fee: number): string | undefined {
+  if (!Number.isFinite(fee)) return 'Falta el costo de envío.'
+  if (fee < 0) return 'El costo de envío no puede ser negativo.'
+  if (!Number.isInteger(fee) || fee >= 100_000_000) return 'El costo de envío debe ser en pesos enteros.'
+  return undefined
+}
+
+export async function updateDeliveryFee(deliveryFee: number): Promise<Shop> {
+  const error = deliveryFeeError(deliveryFee)
+  if (error) throw new ServiceError('invalid', error)
+  if (isApiEnabled()) return apiRequest<Shop>('PUT', '/shop/delivery-fee', { deliveryFee })
+  await simulateNetwork()
+  requireOwner()
+  const saved: Shop = { ...readStoredShop(), deliveryFee }
+  writeJson(KEY, saved)
   return saved
 }
 

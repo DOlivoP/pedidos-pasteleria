@@ -6,7 +6,7 @@ import { ListSkeleton, LoadError, StateMessage } from '../components/states'
 import { useRequests } from '../store/context'
 import type { OrderRequest } from '../types/request'
 import { formatShortDay, formatTime, timeAgo } from '../utils/dates'
-import { describeItem } from '../utils/orders'
+import { describeLines } from '../utils/lines'
 import { formatPrice } from '../utils/payments'
 import { useNow } from '../utils/useNow'
 
@@ -68,7 +68,7 @@ function RequestList({ requests }: { requests: OrderRequest[] }) {
                 <span className="truncate font-bold">{r.customer.name}</span>
                 <span className="shrink-0 text-caption text-ink-muted">{timeAgo(r.createdAt, now)}</span>
               </div>
-              <div className="truncate text-label font-normal text-ink-muted">{r.items.map(describeItem).join(' + ')}</div>
+              <div className="truncate text-label font-normal text-ink-muted">{describeLines(r.lines)}</div>
               <div className="flex items-baseline justify-between gap-2 text-label font-normal">
                 <span>
                   Para el {formatShortDay(r.deliveryAt)}, {formatTime(r.deliveryAt)}

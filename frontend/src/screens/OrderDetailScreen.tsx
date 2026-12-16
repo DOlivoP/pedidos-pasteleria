@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Banner, ContactButtons, InfoRow, ItemBlock, Line } from '../components/details'
+import { Banner, ContactButtons, InfoRow, Line, LineBlock } from '../components/details'
 import { CameraIcon, ChatIcon, CheckIcon, ClockIcon, PinIcon, StoreIcon } from '../components/icons'
 import { PhotoPicker, PhotoViewer, StoredPhoto } from '../components/photos'
 import { Link } from '../components/Link'
@@ -66,11 +66,10 @@ export function OrderDetailScreen({ id }: { id: string }) {
         </Card>
 
         <Card>
-          {order.items.map((item, i) => (
-            <ItemBlock key={i} item={item} separated={i > 0} />
+          {order.lines.map((line, i) => (
+            <LineBlock key={i} line={line} separated={i > 0} />
           ))}
           <div className="h-px bg-line" />
-          {order.extras.length > 0 && <Line label="Extras" value={order.extras.join(', ')} />}
           <div>
             <div className="text-label">Diseño y detalles extra</div>
             <div className="whitespace-pre-line">{order.design.trim() || 'Sin detalles extra.'}</div>

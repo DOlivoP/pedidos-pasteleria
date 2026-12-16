@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Shop } from '../services/shopService'
 import { ChatIcon, CopyIcon, ShareIcon } from './icons'
 import { Card } from './ui'
@@ -13,9 +13,10 @@ function shopLink(slug: string): string {
 
 /**
  * El link que la pastelería pega en su WhatsApp, Facebook o Instagram, con botones para copiarlo,
- * compartirlo y abrirlo. Con whatsapp, agrega uno para mandarlo directo por WhatsApp.
+ * compartirlo y abrirlo. Con whatsapp, agrega uno para mandarlo directo por WhatsApp. `children` va
+ * al final de la tarjeta, como el costo de envío en Ajustes.
  */
-export function ShareLink({ shop, whatsapp = false }: { shop: Shop; whatsapp?: boolean }) {
+export function ShareLink({ shop, whatsapp = false, children }: { shop: Shop; whatsapp?: boolean; children?: ReactNode }) {
   const [copied, setCopied] = useState(false)
   const url = shopLink(shop.slug)
   const message = `Haz tu pedido en ${shop.name}`
@@ -67,6 +68,7 @@ export function ShareLink({ shop, whatsapp = false }: { shop: Shop; whatsapp?: b
           Mandar por WhatsApp
         </a>
       )}
+      {children}
     </Card>
   )
 }

@@ -1,17 +1,18 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { InboxIcon } from '../components/icons'
-import { ExtrasPicker, FormSection, ProductsFields } from '../components/OrderFields'
+import { LineCustomizer, LineList, ProductPicker } from '../components/LinePicker'
 import { PhotoField } from '../components/photos'
 import { ListSkeleton, MissingOrder, StateMessage } from '../components/states'
-import { BackHeader, Choice, Field, inputClass, MoneyInput, PrimaryButton, TextInput } from '../components/ui'
+import { BackHeader, Choice, Field, FormSection, inputClass, MoneyInput, PrimaryButton, TextInput } from '../components/ui'
 import { goBack, navigate } from '../router'
-import { useOrders, usePrices, useRequests } from '../store/context'
+import { useBrand, useOrders, useProducts, useRequests } from '../store/context'
 import type { Channel, Order, OrderInput } from '../types/order'
+import type { Product } from '../types/product'
 import type { OrderRequest } from '../types/request'
 import { combineDateTime, dateKey, timeKey } from '../utils/dates'
-import { emptyProduct, fromDraft, toDraft, type ProductDraft } from '../utils/productDraft'
+import { linesTotal } from '../utils/lines'
+import { draftFromChoice, draftsFromOrder, draftsFromRequest, isOrphan, linesToInput, newLinesToInput, type LineDraft } from '../utils/orderLines'
 import { formatPrice, totalPaid } from '../utils/payments'
-import { quoteOrder } from '../utils/quote'
 
 /* ---------- Borrador del formulario ---------- */
 
@@ -19,8 +20,7 @@ type Draft = {
   name: string
   phone: string
   channel: Channel
-  products: ProductDraft[]
-  extras: string[]
+  lines: LineDraft[]
   design: string
   /** Foto de referencia para un pedido nuevo. Se sube después de crear el pedido. */
   photo: Blob | undefined
@@ -31,29 +31,34 @@ type Draft = {
   total: string
   /**
    * Si la persona ya escribió el precio a mano. Mientras sea false, el precio
-   * total sigue al sugerido por el cotizador.
+   * total sigue al sugerido: los productos más el envío.
    */
   priceTouched: boolean
   deposit: string
 }
 
-type Errors = Partial<Record<'name' | 'day' | 'time' | 'address' | 'total' | 'deposit', string>>
+type Errors = Partial<Record<'name' | 'lines' | 'day' | 'time' | 'address' | 'total' | 'deposit', string>>
 
-function initialDraft(order: Order | undefined, day: string | undefined, request?: OrderRequest): Draft {
+/** Lo que se ve: el pedido, la lista de productos o las opciones de uno. */
+type View = { name: 'form' } | { name: 'pick' } | { name: 'customize'; product: Product; editing?: LineDraft }
+
+/** Un pedido lleva a lo más 20 renglones, igual que en la API. */
+const MAX_LINES = 20
+
+function initialDraft(order: Order | undefined, day: string | undefined, request: OrderRequest | undefined, products: Product[]): Draft {
   if (request) {
     return {
       name: request.customer.name,
       phone: request.customer.phone,
       channel: 'link',
-      products: request.items.map(toDraft),
-      extras: [...request.extras],
+      lines: draftsFromRequest(request.lines, products),
       // El nombre del modelo queda escrito en el diseño para que el equipo sepa de cuál se trata.
       design: request.modelName ? `Como el modelo "${request.modelName}". ${request.design}`.trim() : request.design,
       day: dateKey(request.deliveryAt),
       time: timeKey(request.deliveryAt),
       method: request.delivery.method,
       address: request.delivery.method === 'delivery' ? request.delivery.address : '',
-      // Se parte del precio que vio el cliente. Si la lista cambió desde entonces, aparece "Usar el sugerido".
+      // Se parte del precio que vio el cliente. Si los precios cambiaron desde entonces, aparece "Usar el sugerido".
       total: String(request.estimatedPrice),
       priceTouched: true,
       deposit: '',
@@ -62,7 +67,7 @@ function initialDraft(order: Order | undefined, day: string | undefined, request
   }
   if (!order) {
     return {
-      name: '', phone: '', channel: 'whatsapp', products: [emptyProduct()], extras: [], design: '', photo: undefined,
+      name: '', phone: '', channel: 'whatsapp', lines: [], design: '', photo: undefined,
       day: day ?? dateKey(new Date()), time: '', method: 'delivery', address: '', total: '', priceTouched: false, deposit: '',
     }
   }
@@ -70,8 +75,7 @@ function initialDraft(order: Order | undefined, day: string | undefined, request
     name: order.customer.name,
     phone: order.customer.phone,
     channel: order.customer.channel,
-    products: order.items.map(toDraft),
-    extras: [...order.extras],
+    lines: draftsFromOrder(order.lines),
     design: order.design,
     day: dateKey(order.deliveryAt),
     time: timeKey(order.deliveryAt),
@@ -99,17 +103,19 @@ export function OrderFormScreen({ orderId, day, requestId }: { orderId?: string;
   return <OrderForm existing={existing} day={day} />
 }
 
-/** Nuevo pedido a partir de una solicitud del link: espera a que cargue la bandeja. */
+/** Nuevo pedido a partir de una solicitud del link: espera a que carguen la bandeja y los productos. */
 function FromRequest({ requestId }: { requestId: string }) {
   const { status, getRequest } = useRequests()
+  const products = useProducts()
   const request = getRequest(requestId)
 
-  if (request?.status === 'new') return <OrderForm existing={undefined} day={undefined} request={request} />
+  // Si los productos no cargan, los renglones se quedan con la copia de la solicitud.
+  if (request?.status === 'new' && products.status !== 'loading') return <OrderForm existing={undefined} day={undefined} request={request} />
   return (
     <div className="flex h-full min-h-0 flex-col">
       <BackHeader title="Nuevo pedido" fallback="/solicitudes" />
       <div className="p-4">
-        {status === 'loading' ? (
+        {status === 'loading' || (request?.status === 'new' && products.status === 'loading') ? (
           <ListSkeleton label="Cargando la solicitud…" />
         ) : (
           <StateMessage icon={<InboxIcon />} title={request ? 'Esta solicitud ya se revisó' : 'No encontramos esta solicitud'}>
@@ -124,22 +130,22 @@ function FromRequest({ requestId }: { requestId: string }) {
 function OrderForm({ existing, day, request }: { existing: Order | undefined; day: string | undefined; request?: OrderRequest }) {
   const { createOrder, updateOrder } = useOrders()
   const { refresh: refreshRequests } = useRequests()
-  const prices = usePrices()
+  const products = useProducts()
+  const { deliveryFee } = useBrand()
   const [saving, setSaving] = useState(false)
-  const [draft, setDraft] = useState<Draft>(() => initialDraft(existing, day, request))
+  const [draft, setDraft] = useState<Draft>(() => initialDraft(existing, day, request, products.products))
   const [errors, setErrors] = useState<Errors>({})
+  const [view, setView] = useState<View>({ name: 'form' })
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     setDraft((d) => ({ ...d, [key]: value }))
     if (key in errors) setErrors((e) => ({ ...e, [key]: undefined }))
   }
 
-  const items = useMemo(() => draft.products.map(fromDraft), [draft.products])
-  const quote = useMemo(
-    () => (prices.priceList ? quoteOrder({ items, extras: draft.extras, delivery: draft.method === 'delivery' ? { method: 'delivery', address: '' } : { method: 'pickup' } }, prices.priceList) : undefined),
-    [items, draft.extras, draft.method, prices.priceList],
-  )
-  const totalText = !draft.priceTouched && quote ? String(quote.total) : draft.total
+  const productsTotal = linesTotal(draft.lines.map((d) => d.line))
+  const fee = draft.method === 'delivery' ? (deliveryFee ?? 0) : 0
+  const suggested = draft.lines.length > 0 ? productsTotal + fee : undefined
+  const totalText = !draft.priceTouched && suggested !== undefined ? String(suggested) : draft.total
   const total = toNumber(totalText)
   const alreadyPaid = existing ? totalPaid(existing) : toNumber(draft.deposit)
   const remaining = Math.max(0, total - alreadyPaid)
@@ -148,6 +154,8 @@ function OrderForm({ existing, day, request }: { existing: Order | undefined; da
     if (saving) return
     const found: Errors = {}
     if (!draft.name.trim()) found.name = 'Escribe el nombre del cliente.'
+    if (draft.lines.length === 0) found.lines = 'Agrega al menos un producto.'
+    else if (draft.lines.some(isOrphan)) found.lines = 'Quita los productos que ya no existen.'
     if (!draft.day) found.day = 'Escoge el día.'
     if (!draft.time) found.time = 'Escoge la hora.'
     if (draft.method === 'delivery' && !draft.address.trim()) found.address = 'Escribe a dónde se lleva.'
@@ -159,14 +167,13 @@ function OrderForm({ existing, day, request }: { existing: Order | undefined; da
 
     setErrors(found)
     if (Object.keys(found).length > 0 || !deliveryAt) {
-      requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
+      requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid="true"]')?.focus())
       return
     }
 
     const input: OrderInput = {
       customer: { name: draft.name.trim(), phone: draft.phone.trim(), channel: draft.channel },
-      items,
-      extras: draft.extras,
+      lines: linesToInput(draft.lines),
       design: draft.design.trim(),
       deliveryAt,
       delivery: draft.method === 'delivery' ? { method: 'delivery', address: draft.address.trim() } : { method: 'pickup' },
@@ -175,7 +182,7 @@ function OrderForm({ existing, day, request }: { existing: Order | undefined; da
 
     // Si falla, el aviso de error aparece arriba y el formulario se queda como estaba.
     setSaving(true)
-    const saved = existing ? await updateOrder(existing.id, input, existing.version) : await createOrder({ ...input, deposit: toNumber(draft.deposit), requestId: request?.id }, draft.photo)
+    const saved = existing ? await updateOrder(existing.id, input, existing.version) : await createOrder({ ...input, lines: newLinesToInput(draft.lines), deposit: toNumber(draft.deposit), requestId: request?.id }, draft.photo)
     if (!saved) {
       setSaving(false)
       return
@@ -187,6 +194,44 @@ function OrderForm({ existing, day, request }: { existing: Order | undefined; da
       navigate(`/solicitud/${encodeURIComponent(request.id)}`, { replace: true })
     } else if (existing) goBack(`/pedido/${encodeURIComponent(saved.id)}`)
     else navigate(`/pedido/${encodeURIComponent(saved.id)}`, { replace: true })
+  }
+
+  function saveLine(product: Product, quantity: number, optionIds: string[], previous: LineDraft | undefined) {
+    const line = draftFromChoice(product, quantity, optionIds, previous)
+    setDraft((d) => ({ ...d, lines: previous ? d.lines.map((l) => (l.key === previous.key ? line : l)) : [...d.lines, line] }))
+    setErrors((e) => ({ ...e, lines: undefined }))
+    setView({ name: 'form' })
+  }
+
+  function removeLine(key: string) {
+    setDraft((d) => ({ ...d, lines: d.lines.filter((l) => l.key !== key) }))
+    setErrors((e) => ({ ...e, lines: undefined }))
+  }
+
+  if (view.name === 'pick') {
+    return (
+      <ProductPicker
+        status={products.status}
+        onRetry={products.retry}
+        products={products.products}
+        onPick={(product) => setView({ name: 'customize', product })}
+        onClose={() => setView({ name: 'form' })}
+      />
+    )
+  }
+  if (view.name === 'customize') {
+    const { product, editing } = view
+    return (
+      <LineCustomizer
+        product={product}
+        initialQuantity={editing?.quantity}
+        initialOptionIds={editing?.optionIds}
+        editing={editing !== undefined}
+        onSave={(quantity, optionIds) => saveLine(product, quantity, optionIds, editing)}
+        // Al editar se regresa al pedido; al agregar, a la lista para escoger otro.
+        onClose={() => setView(editing ? { name: 'form' } : { name: 'pick' })}
+      />
+    )
   }
 
   return (
@@ -225,8 +270,21 @@ function OrderForm({ existing, day, request }: { existing: Order | undefined; da
           )}
         </FormSection>
 
-        <FormSection title={draft.products.length > 1 ? 'Productos' : 'Producto'}>
-          <ProductsFields products={draft.products} priceList={prices.priceList} onChange={(products) => set('products', products)} />
+        <FormSection title="Productos">
+          <LineList
+            lines={draft.lines}
+            emptyText="Este pedido aún no tiene productos."
+            problem={(line) => (isOrphan(line) ? 'Este producto ya no existe.' : undefined)}
+            error={errors.lines}
+            canAdd={draft.lines.length < MAX_LINES}
+            onAdd={() => setView({ name: 'pick' })}
+            onEdit={(line) => {
+              const product = products.products.find((p) => p.id === line.productId)
+              if (product) setView({ name: 'customize', product, editing: line })
+            }}
+            canEdit={(line) => products.products.some((p) => p.id === line.productId)}
+            onRemove={removeLine}
+          />
         </FormSection>
 
         <FormSection title="Diseño">
@@ -241,7 +299,6 @@ function OrderForm({ existing, day, request }: { existing: Order | undefined; da
               onChange={(photo) => set('photo', photo)}
             />
           )}
-          <ExtrasPicker priceList={prices.priceList} selected={draft.extras} onChange={(extras) => set('extras', extras)} />
           <Field label="Diseño y detalles extra" htmlFor="diseno">
             <textarea
               id="diseno"
@@ -302,9 +359,10 @@ function OrderForm({ existing, day, request }: { existing: Order | undefined; da
             )}
           </div>
           <SuggestedPrice
-            status={prices.status}
-            onRetry={prices.retry}
-            quote={quote}
+            productsTotal={productsTotal}
+            fee={draft.method === 'delivery' ? deliveryFee : 0}
+            suggested={suggested}
+            hasOldLines={draft.lines.some((d) => d.line.unitPrice === null)}
             total={total}
             onUse={() => {
               setDraft((d) => ({ ...d, priceTouched: false }))
@@ -328,55 +386,47 @@ function OrderForm({ existing, day, request }: { existing: Order | undefined; da
 
 /* ---------- Piezas del formulario ---------- */
 
-/** El precio sugerido por el cotizador, con su desglose. */
+/** El precio sugerido: la suma de los productos más el envío, con su desglose. */
 function SuggestedPrice({
-  status,
-  onRetry,
-  quote,
+  productsTotal,
+  fee,
+  suggested,
+  hasOldLines,
   total,
   onUse,
 }: {
-  status: 'loading' | 'ready' | 'error'
-  onRetry: () => void
-  quote: ReturnType<typeof quoteOrder> | undefined
+  productsTotal: number
+  /** undefined si no se pudo saber cuánto cuesta el envío. */
+  fee: number | undefined
+  suggested: number | undefined
+  hasOldLines: boolean
   total: number
   onUse: () => void
 }) {
-  if (status === 'loading') return <p className="text-caption text-ink-muted">Cargando la lista de precios…</p>
-  if (status === 'error' || !quote) {
-    return (
-      <p className="text-caption text-ink-muted">
-        No pudimos cargar la lista de precios, así que no hay precio sugerido.{' '}
-        <button type="button" onClick={onRetry} className="font-bold text-primary-ink underline underline-offset-2">
-          Intentar de nuevo
-        </button>
-      </p>
-    )
-  }
+  if (suggested === undefined) return <p className="text-caption text-ink-muted">Al agregar productos aparece el precio sugerido.</p>
 
-  const differs = total !== quote.total
   return (
-    <div className="flex flex-col gap-2 rounded-md bg-primary-soft px-4 py-3 text-primary-ink">
+    <div className="flex flex-col gap-1 rounded-md bg-primary-soft px-4 py-3 text-primary-ink">
+      <div className="flex justify-between gap-3 text-label font-normal">
+        <span>Productos</span>
+        <span>{formatPrice(productsTotal)}</span>
+      </div>
+      {fee !== 0 && (
+        <div className="flex justify-between gap-3 text-label font-normal">
+          <span>Envío</span>
+          <span>{fee === undefined ? 'No se pudo cargar' : formatPrice(fee)}</span>
+        </div>
+      )}
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-label">Precio sugerido</span>
-        <span className="text-amount">{formatPrice(quote.total)}</span>
+        <span className="text-amount">{formatPrice(suggested)}</span>
       </div>
-      {differs && (
-        <button type="button" onClick={onUse} className="self-start text-label underline underline-offset-2">
-          Usar el sugerido ({formatPrice(quote.total)})
+      {hasOldLines && <p className="text-caption">Los productos de antes no guardaron su precio, así que no cuentan en el sugerido.</p>}
+      {total !== suggested && (
+        <button type="button" onClick={onUse} className="mt-1 self-start text-label underline underline-offset-2">
+          Usar el sugerido ({formatPrice(suggested)})
         </button>
       )}
-      <details className="text-caption">
-        <summary className="cursor-pointer py-1 font-bold">Desglose</summary>
-        <ul className="mt-1 flex flex-col gap-0.5">
-          {quote.lines.map((line, i) => (
-            <li key={i} className="flex justify-between gap-3">
-              <span>{line.label}</span>
-              <span>{formatPrice(line.amount)}</span>
-            </li>
-          ))}
-        </ul>
-      </details>
     </div>
   )
 }

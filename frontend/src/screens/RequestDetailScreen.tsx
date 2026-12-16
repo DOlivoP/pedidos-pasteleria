@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Banner, ContactButtons, InfoRow, ItemBlock, Line } from '../components/details'
+import { Banner, ContactButtons, InfoRow, Line, LineBlock } from '../components/details'
 import { ChatIcon, CheckIcon, ClockIcon, InboxIcon, PinIcon, StoreIcon } from '../components/icons'
 import { Link } from '../components/Link'
 import { PhotoViewer, StoredPhoto } from '../components/photos'
@@ -110,11 +110,10 @@ function RequestDetail({ request }: { request: OrderRequest }) {
         )}
 
         <Card>
-          {request.items.map((item, i) => (
-            <ItemBlock key={i} item={item} separated={i > 0} />
+          {request.lines.map((line, i) => (
+            <LineBlock key={i} line={line} separated={i > 0} />
           ))}
           <div className="h-px bg-line" />
-          {request.extras.length > 0 && <Line label="Extras" value={request.extras.join(', ')} />}
           <div>
             <div className="text-label">Lo que pidió del diseño</div>
             <div className="whitespace-pre-line">{request.design.trim() || 'No escribió nada.'}</div>

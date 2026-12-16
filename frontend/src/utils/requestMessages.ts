@@ -1,6 +1,6 @@
 import type { OrderRequest } from '../types/request'
 import { formatLongDate, formatTime } from './dates'
-import { describeItem } from './orders'
+import { describeLines } from './lines'
 import { formatPrice } from './payments'
 
 /*
@@ -16,7 +16,7 @@ function firstName(name: string): string {
 /** `shopName` es el nombre de la pastelería; `paid`, lo que ya pagó; si es más de cero, el mensaje dice cuánto falta. */
 export function acceptedMessage(shopName: string, request: OrderRequest, total: number, paid = 0): string {
   const when = `el ${formatLongDate(request.deliveryAt)} a las ${formatTime(request.deliveryAt)}`
-  const what = request.items.map(describeItem).join(' + ').toLocaleLowerCase('es-MX')
+  const what = describeLines(request.lines).toLocaleLowerCase('es-MX')
   return (
     `Hola ${firstName(request.customer.name)}, somos ${shopName}. ` +
     `Confirmamos tu pedido para ${when}: ${what}. ` +

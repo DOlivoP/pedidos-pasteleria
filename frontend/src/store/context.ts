@@ -190,6 +190,10 @@ export type BrandStore = {
   setup: SetupStatus
   /** Después de terminar o saltar la configuración inicial. */
   finishSetup: () => void
+  /** Lo que cuesta el envío. undefined mientras llega la pastelería o si no se pudo cargar. */
+  deliveryFee: number | undefined
+  /** Después de cambiarlo en Ajustes. */
+  setDeliveryFee: (fee: number) => void
 }
 
 export type SetupStatus = 'unknown' | 'pending' | 'done'

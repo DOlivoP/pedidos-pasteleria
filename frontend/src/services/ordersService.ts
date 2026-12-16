@@ -9,7 +9,10 @@ import { createSampleOrders } from './mock/sampleOrders'
 import { assertReviewable, markAccepted } from './requestsService'
 import { readModel } from './catalogService'
 import { copyPhoto, deletePhoto, uploadPhoto } from './photosService'
-import type { OrderPhoto } from '../types/order'
+import type { OrderLine, OrderLineInput, OrderPhoto } from '../types/order'
+import { buildLine } from './mock/linePricing'
+import { readStoredProducts } from './productsService'
+import { readStoredShop } from './shopService'
 import * as api from './api/ordersApi'
 import { isApiEnabled } from './http'
 
@@ -20,7 +23,8 @@ import { isApiEnabled } from './http'
   Las pantallas no saben cuál de las dos se usa.
 */
 
-const ORDERS_KEY = 'orders.v1'
+// v2: desde la Fase 26 los pedidos llevan renglones de productos en lugar de pasteles y extras.
+const ORDERS_KEY = 'orders.v2'
 /** El día en que se crearon los pedidos de ejemplo ("2026-12-08"). */
 const SEED_DAY_KEY = 'orders.seedDay'
 
@@ -32,7 +36,7 @@ function loadAll(): OrderDto[] {
   const today = dateKey(new Date())
   const stored = readJson<OrderDto[]>(ORDERS_KEY)
   if (stored && readJson<string>(SEED_DAY_KEY) === today) return stored
-  const seeded = createSampleOrders().map(orderToDto)
+  const seeded = createSampleOrders(readStoredProducts(), readStoredShop().deliveryFee).map(orderToDto)
   saveAll(seeded)
   writeJson(SEED_DAY_KEY, today)
   return seeded
@@ -66,7 +70,8 @@ function change(id: string, apply: (order: OrderDto) => OrderDto): Order {
 /** Las mismas reglas que pondrá el backend con Bean Validation. */
 function validate(input: OrderInput): void {
   if (!input.customer.name.trim()) throw new ServiceError('invalid', 'Falta el nombre del cliente.')
-  if (input.items.length === 0) throw new ServiceError('invalid', 'El pedido necesita al menos un producto.')
+  if (input.lines.length === 0) throw new ServiceError('invalid', 'El pedido necesita al menos un producto.')
+  if (input.lines.length > 20) throw new ServiceError('invalid', 'El pedido tiene demasiados productos.')
   if (!(input.totalPrice > 0)) throw new ServiceError('invalid', 'El precio debe ser mayor a cero.')
   if (Number.isNaN(input.deliveryAt.getTime())) throw new ServiceError('invalid', 'Revisa la fecha de entrega.')
   if (input.delivery.method === 'delivery' && !input.delivery.address.trim()) throw new ServiceError('invalid', 'Falta la dirección de entrega.')
@@ -108,8 +113,10 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
   const photos = request ? await photosFromRequest(request.referencePhotoId, request.modelId) : []
   const now = new Date().toISOString()
   const id = newId()
+  const products = readStoredProducts()
   const order: OrderDto = {
     ...orderInputToDto(input),
+    lines: input.lines.map((line) => ({ id: newId(), ...buildLine(products, line) })),
     id,
     payments: input.deposit > 0 ? [{ id: newId(), amount: input.deposit, paidAt: now, receivedBy: user }] : [],
     photos,
@@ -135,7 +142,24 @@ export async function updateOrder(id: string, input: OrderInput, version: number
     if ((order.version ?? 0) !== version) throw new ServiceError('conflict', 'Alguien más cambió este pedido. Recárgalo y vuelve a intentarlo.')
     const paid = paidSoFar(order)
     if (input.totalPrice < paid) throw new ServiceError('invalid', `El precio no puede ser menor a lo que ya pagaron (${formatPrice(paid)}).`)
-    return { ...order, ...orderInputToDto(input) }
+    return { ...order, ...orderInputToDto(input), lines: keepOrBuild(order.lines, input.lines) }
+  })
+}
+
+/**
+ * Los renglones al editar, como OrderService en la API. Uno con keepLineId se queda tal cual,
+ * con sus precios de cuando se pidió; los demás se arman con los precios de hoy.
+ */
+function keepOrBuild(current: OrderLine[], inputs: OrderLineInput[]): OrderLine[] {
+  const products = readStoredProducts()
+  const kept = new Set<string>()
+  return inputs.map((input) => {
+    if (!('keepLineId' in input)) return { id: newId(), ...buildLine(products, input) }
+    if (kept.has(input.keepLineId)) throw new ServiceError('invalid', 'Un renglón viene repetido.')
+    kept.add(input.keepLineId)
+    const line = current.find((l) => l.id === input.keepLineId)
+    if (!line) throw new ServiceError('invalid', 'Uno de los renglones ya no es de este pedido. Recárgalo y vuelve a intentarlo.')
+    return line
   })
 }
 

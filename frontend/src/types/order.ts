@@ -16,27 +16,41 @@ export type Customer = {
   channel: Channel
 }
 
-export type Tier = {
-  flavor: string
-  filling: string
+/** Una opción escogida, copiada del producto: si después cambia de nombre o precio, el pedido no cambia. */
+export type LineOption = {
+  /** La opción del producto de la que salió. Puede ya no existir. */
+  optionId: string
+  group: string
+  name: string
+  price: number
 }
 
-export type Cake = {
-  kind: 'cake'
-  people: number
-  shape: 'round' | 'sheet'
-  tiers: Tier[]
-}
-
-export type Cupcake = {
-  kind: 'cupcake'
+/**
+ * Un renglón del pedido: un producto con sus opciones y cuántas piezas. Guarda una copia del
+ * nombre y de los precios de cuando se pidió (decisión 30).
+ */
+export type OrderLine = {
+  id: string
+  /** null si el producto ya se borró. */
+  productId: string | null
+  productName: string
   quantity: number
-  flavor: string
-  filling: string
+  /** El precio de una pieza con sus opciones. null en los pedidos de antes de los productos. */
+  unitPrice: number | null
+  options: LineOption[]
 }
 
-/** Una línea del pedido. `kind` dice de qué tipo es (unión discriminada). */
-export type OrderItem = Cake | Cupcake
+/** Un renglón nuevo o cambiado. El servidor pone el nombre y los precios actuales del producto. */
+export type LineInput = {
+  productId: string
+  quantity: number
+  optionIds: string[]
+}
+
+/** Al editar un pedido, un renglón que no cambió viaja solo con su id y conserva sus precios. */
+export type KeptLine = { keepLineId: string }
+
+export type OrderLineInput = LineInput | KeptLine
 
 export type HomeDelivery = {
   method: 'delivery'
@@ -68,9 +82,7 @@ export type OrderStatus = 'pending' | 'delivered' | 'cancelled'
 export type Order = {
   id: string
   customer: Customer
-  items: OrderItem[]
-  /** Nombres de los extras elegidos de la lista de precios (topper, letrero…). */
-  extras: string[]
+  lines: OrderLine[]
   design: string
   deliveryAt: Date
   delivery: DeliveryMethod
@@ -95,8 +107,7 @@ export type Order = {
  */
 export type OrderInput = {
   customer: Customer
-  items: OrderItem[]
-  extras: string[]
+  lines: OrderLineInput[]
   design: string
   deliveryAt: Date
   delivery: DeliveryMethod
@@ -104,7 +115,9 @@ export type OrderInput = {
 }
 
 /** Al crear un pedido se puede registrar el anticipo en el mismo paso. */
-export type CreateOrderInput = OrderInput & {
+export type CreateOrderInput = Omit<OrderInput, 'lines'> & {
+  /** Un pedido nuevo no tiene renglones que conservar. */
+  lines: LineInput[]
   deposit: number
   /** Si el pedido sale de una solicitud del link público, cuál. Se marca como aceptada en el mismo paso. */
   requestId?: string

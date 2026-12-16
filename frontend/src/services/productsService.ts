@@ -21,9 +21,10 @@ import { deletePhoto } from './photosService'
 const KEY = 'products.v1'
 
 /** La API puede mandar null en la categoría o la descripción de productos viejos. */
-type ProductDto = Omit<Product, 'category' | 'description'> & { category: string | null; description: string | null }
+/** Como llega de la API: sin categoría ni descripción viene null. */
+export type ProductDto = Omit<Product, 'category' | 'description'> & { category: string | null; description: string | null }
 
-function fromDto(dto: ProductDto): Product {
+export function productFromDto(dto: ProductDto): Product {
   return { ...dto, category: dto.category ?? '', description: dto.description ?? '' }
 }
 
@@ -48,7 +49,7 @@ function indexOf(products: Product[], id: string): number {
 }
 
 export async function getProducts(): Promise<Product[]> {
-  if (isApiEnabled()) return (await apiRequest<ProductDto[]>('GET', '/products')).map(fromDto)
+  if (isApiEnabled()) return (await apiRequest<ProductDto[]>('GET', '/products')).map(productFromDto)
   await simulateNetwork()
   requireCurrentUser()
   return readStoredProducts()
@@ -57,7 +58,7 @@ export async function getProducts(): Promise<Product[]> {
 export async function createProduct(input: ProductInput): Promise<Product> {
   const clean = normalize(input)
   validate(clean)
-  if (isApiEnabled()) return fromDto(await apiRequest<ProductDto>('POST', '/products', clean))
+  if (isApiEnabled()) return productFromDto(await apiRequest<ProductDto>('POST', '/products', clean))
   await simulateNetwork()
   requireOwner()
   const products = readStoredProducts()
@@ -71,7 +72,7 @@ export async function updateProduct(id: string, input: ProductInput): Promise<Pr
   const clean = normalize(input)
   validate(clean)
   // El servidor borra la foto anterior si cambió.
-  if (isApiEnabled()) return fromDto(await apiRequest<ProductDto>('PUT', `/products/${encodeURIComponent(id)}`, clean))
+  if (isApiEnabled()) return productFromDto(await apiRequest<ProductDto>('PUT', `/products/${encodeURIComponent(id)}`, clean))
   await simulateNetwork()
   requireOwner()
   const products = readStoredProducts()

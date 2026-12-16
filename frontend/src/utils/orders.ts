@@ -1,39 +1,10 @@
-import type { Channel, Order, OrderItem } from '../types/order'
+import type { Channel, Order } from '../types/order'
+import { describeLines } from './lines'
 import { isSameDay } from './dates'
 import { getPaymentSummary } from './payments'
 
-function withFilling(flavor: string, filling: string): string {
-  return filling.trim() ? `${flavor} con ${filling.toLocaleLowerCase('es-MX')}` : flavor
-}
-
-/** "Pastel para 20 · redondo · 2 pisos", "12 cupcakes · chocolate con cajeta" */
-export function describeItem(item: OrderItem): string {
-  switch (item.kind) {
-    case 'cake': {
-      const floors = item.tiers.length
-      const shape = item.shape === 'round' ? 'redondo' : 'plancha'
-      return `Pastel para ${item.people} · ${shape} · ${floors} ${floors === 1 ? 'piso' : 'pisos'}`
-    }
-    case 'cupcake':
-      return `${item.quantity} ${item.quantity === 1 ? 'cupcake' : 'cupcakes'} · ${withFilling(item.flavor, item.filling).toLocaleLowerCase('es-MX')}`
-  }
-}
-
 export function describeOrder(order: Order): string {
-  return order.items.map(describeItem).join(' + ')
-}
-
-/** Sabor con relleno, con mayúscula: "Vainilla con fresa". */
-export function flavorLabel(flavor: string, filling: string): string {
-  return withFilling(flavor, filling)
-}
-
-/** "Piso 1, abajo", "Piso 2, en medio", "Piso 3, arriba" */
-export function tierLabel(index: number, total: number): string {
-  if (total === 1) return 'Sabor'
-  if (index === 0) return 'Piso 1, abajo'
-  if (index === total - 1) return `Piso ${index + 1}, arriba`
-  return `Piso ${index + 1}, en medio`
+  return describeLines(order.lines)
 }
 
 export const CHANNEL_LABELS: Record<Channel, string> = {

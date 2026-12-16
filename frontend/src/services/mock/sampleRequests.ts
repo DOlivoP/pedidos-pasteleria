@@ -1,13 +1,29 @@
-import type { OrderRequest } from '../../types/request'
+import type { Product } from '../../types/product'
+import type { OrderRequest, RequestLine } from '../../types/request'
 import { addDays, startOfDay } from '../../utils/dates'
-import { quoteOrder } from '../../utils/quote'
+import { linesTotal } from '../../utils/lines'
+import { buildLine } from './linePricing'
 import { DEMO_USERS } from './users'
-import { createDefaultPriceList } from './priceList'
+
+/**
+ * Un renglón a partir de nombres, como lo habría escogido un cliente. Si la pastelería ya cambió
+ * sus productos, usa el primero y las opciones que todavía existan.
+ */
+function lineFrom(products: Product[], productName: string, quantity: number, optionNames: string[]): RequestLine {
+  const product = products.find((p) => p.name === productName) ?? products[0]
+  if (!product) return { productId: null, productName, quantity, unitPrice: null, options: [] }
+  const optionIds = product.groups.flatMap((group) => {
+    const named = group.options.filter((o) => optionNames.includes(o.name))
+    // Un grupo obligatorio sin opción conocida toma la primera, para que el renglón sea válido.
+    const chosen = named.length > 0 ? named : group.required ? [group.options[0]] : []
+    return (group.multiple ? chosen : chosen.slice(0, 1)).map((o) => o.id)
+  })
+  return buildLine(products, { productId: product.id, quantity, optionIds })
+}
 
 /** Solicitudes de ejemplo, inventadas, como si las hubieran mandado clientes desde el link. */
-export function createSampleRequests(now: Date = new Date()): OrderRequest[] {
+export function createSampleRequests(products: Product[], deliveryFee: number, now: Date = new Date()): OrderRequest[] {
   const today = startOfDay(now)
-  const prices = createDefaultPriceList()
   const at = (days: number, hour: number) => {
     const d = addDays(today, days)
     d.setHours(hour, 0, 0, 0)
@@ -19,8 +35,7 @@ export function createSampleRequests(now: Date = new Date()): OrderRequest[] {
     {
       id: 'solicitud-1',
       customer: { name: 'Valeria Fuentes', phone: '55 2345 6789' },
-      items: [{ kind: 'cake', people: 30, shape: 'round', tiers: [{ flavor: 'Red velvet', filling: 'Queso crema' }] }],
-      extras: ['Topper', 'Velas'],
+      lines: [lineFrom(products, 'Pastel redondo', 1, ['30 personas', 'Red velvet', 'Queso crema', 'Topper', 'Velas'])],
       design: 'Para los 30 de mi hermana, en tonos lila. El topper que diga "Fer 30".',
       deliveryAt: at(3, 17),
       delivery: { method: 'pickup' },
@@ -30,8 +45,7 @@ export function createSampleRequests(now: Date = new Date()): OrderRequest[] {
     {
       id: 'solicitud-2',
       customer: { name: 'Ernesto Galindo', phone: '55 8765 4321' },
-      items: [{ kind: 'cupcake', quantity: 24, flavor: 'Chocolate', filling: 'Nutella' }],
-      extras: [],
+      lines: [lineFrom(products, 'Cupcakes', 24, ['Chocolate', 'Nutella'])],
       design: 'Para una junta en la oficina, sin letreros.',
       deliveryAt: at(2, 9),
       delivery: { method: 'delivery', address: 'Col. Industrial, calle Fresno #210' },
@@ -41,18 +55,10 @@ export function createSampleRequests(now: Date = new Date()): OrderRequest[] {
     {
       id: 'solicitud-3',
       customer: { name: 'Silvia Robles', phone: '55 3456 7812' },
-      items: [
-        {
-          kind: 'cake',
-          people: 60,
-          shape: 'round',
-          tiers: [
-            { flavor: 'Tres leches', filling: 'Durazno' },
-            { flavor: 'Vainilla', filling: 'Fresa' },
-          ],
-        },
+      lines: [
+        lineFrom(products, 'Pastel redondo', 1, ['50 personas', 'Tres leches', 'Durazno', 'Flores naturales']),
+        lineFrom(products, 'Cupcakes', 12, ['Vainilla', 'Fresa']),
       ],
-      extras: ['Flores naturales'],
       design: 'Boda civil, blanco con flores naturales en cascada.',
       deliveryAt: at(10, 13),
       delivery: { method: 'delivery', address: 'Salón Los Arcos, Av. Juárez #45' },
@@ -62,8 +68,7 @@ export function createSampleRequests(now: Date = new Date()): OrderRequest[] {
     {
       id: 'solicitud-4',
       customer: { name: 'Bruno Esquivel', phone: '55 4567 1290' },
-      items: [{ kind: 'cupcake', quantity: 6, flavor: 'Zanahoria', filling: 'Nuez' }],
-      extras: [],
+      lines: [lineFrom(products, 'Cupcakes', 6, ['Zanahoria', 'Nuez'])],
       design: '',
       deliveryAt: at(1, 12),
       delivery: { method: 'pickup' },
@@ -74,5 +79,5 @@ export function createSampleRequests(now: Date = new Date()): OrderRequest[] {
     },
   ]
 
-  return drafts.map((r) => ({ ...r, estimatedPrice: quoteOrder(r, prices).total }))
+  return drafts.map((r) => ({ ...r, estimatedPrice: linesTotal(r.lines) + (r.delivery.method === 'delivery' ? deliveryFee : 0) }))
 }

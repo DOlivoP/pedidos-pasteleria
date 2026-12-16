@@ -5,7 +5,7 @@ import { writeJson } from './mock/network'
 import { getBlob } from './mock/photoStore'
 import { uploadPhoto } from './photosService'
 import { getPublicShop } from './requestsService'
-import { cacheBrand, completeSetup, deleteMyShop, getMyShop, readCachedBrand, updateBrand, type BrandInput } from './shopService'
+import { cacheBrand, completeSetup, deleteMyShop, getMyShop, readCachedBrand, updateBrand, updateDeliveryFee, type BrandInput } from './shopService'
 
 const png = () => new Blob([new Uint8Array(4)], { type: 'image/png' })
 
@@ -64,6 +64,22 @@ describe('shopService', () => {
     expect((await getMyShop()).setupCompleted).toBe(false)
     expect((await completeSetup()).setupCompleted).toBe(true)
     expect(await getMyShop()).toMatchObject({ name: 'Dulce Lupe', setupCompleted: true })
+  })
+
+  it('cambia el envío, que también ve el link, sin tocar la marca', async () => {
+    expect((await getMyShop()).deliveryFee).toBe(80)
+    expect((await updateDeliveryFee(0)).deliveryFee).toBe(0)
+    await updateBrand(input())
+    expect(await getMyShop()).toMatchObject({ name: 'Dulce Lupe', deliveryFee: 0 })
+    expect((await getPublicShop('dulce-lupe')).deliveryFee).toBe(0)
+  })
+
+  it('rechaza un envío negativo o con centavos, y solo la dueña lo cambia', async () => {
+    await expect(updateDeliveryFee(-1)).rejects.toMatchObject({ message: 'El costo de envío no puede ser negativo.' })
+    await expect(updateDeliveryFee(12.5)).rejects.toMatchObject({ message: 'El costo de envío debe ser en pesos enteros.' })
+    const { demoCode } = await requestLoginCode('luis@ejemplo.com')
+    await verifyCode('luis@ejemplo.com', demoCode!)
+    await expect(updateDeliveryFee(50)).rejects.toMatchObject({ code: 'forbidden' })
   })
 
   it('solo la dueña termina la configuración inicial', async () => {

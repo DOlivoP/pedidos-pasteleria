@@ -29,13 +29,7 @@ export function paymentToDto(payment: Payment): PaymentDto {
 export function orderFromDto(dto: OrderDto): Order {
   return {
     ...dto,
-    // El modo muestra puede tener guardados pasteles individuales, que la app ya no maneja.
-    items: dto.items.filter((item) => item.kind === 'cake' || item.kind === 'cupcake'),
-    // Los pedidos guardados antes de la Fase 3 no traen extras.
-    extras: dto.extras ?? [],
-    // Ni los de antes de la Fase 5 traen fotos.
     photos: dto.photos ?? [],
-    // Ni los de antes de la Fase 9 traen versión.
     version: dto.version ?? 0,
     deliveryAt: new Date(dto.deliveryAt),
     createdAt: new Date(dto.createdAt),
@@ -55,8 +49,7 @@ export function orderToDto(order: Order): OrderDto {
 export function orderInputToDto(input: OrderInput): OrderInputDto {
   return {
     customer: input.customer,
-    items: input.items,
-    extras: input.extras,
+    lines: input.lines,
     design: input.design,
     deliveryAt: input.deliveryAt.toISOString(),
     delivery: input.delivery,

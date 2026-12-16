@@ -1,22 +1,23 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AlertIcon, BackIcon, CheckIcon } from '../components/icons'
 import { LogoBadge } from '../components/Logo'
 import { applyBrand } from '../config/applyBrand'
 import { PhotoField, StoredPhoto } from '../components/photos'
-import { ExtrasPicker, FormSection, ProductsFields } from '../components/OrderFields'
+import { LineCustomizer, LineList, ProductPicker } from '../components/LinePicker'
 import { ListSkeleton, LoadError, StateMessage } from '../components/states'
-import { Choice, Field, inputClass, PrimaryButton, SecondaryButton, TextInput } from '../components/ui'
+import { Choice, Field, FormSection, inputClass, PrimaryButton, SecondaryButton, TextInput } from '../components/ui'
 import { errorMessage, ServiceError } from '../services/errors'
 import * as requestsService from '../services/requestsService'
 import type { CatalogModel } from '../types/catalog'
+import type { Product } from '../types/product'
 import type { OrderRequestInput, PublicShop } from '../types/request'
 import * as photosService from '../services/photosService'
 import { addDays, combineDateTime, dateKey, formatLongDate, startOfDay } from '../utils/dates'
-import { emptyProduct, fromDraft, type ProductDraft } from '../utils/productDraft'
 import { choose, modelPriceLabel } from '../utils/linePrice'
+import { linesTotal } from '../utils/lines'
+import { draftFromChoice, newLinesToInput, type LineDraft } from '../utils/orderLines'
 import { formatPrice } from '../utils/payments'
 import { formatPhone, phoneDigits } from '../utils/phone'
-import { quoteOrder } from '../utils/quote'
 import { useBrand } from '../store/context'
 
 /*
@@ -29,8 +30,7 @@ import { useBrand } from '../store/context'
 type Draft = {
   name: string
   phone: string
-  products: ProductDraft[]
-  extras: string[]
+  lines: LineDraft[]
   design: string
   day: string
   time: string
@@ -40,7 +40,7 @@ type Draft = {
   photo: Blob | undefined
 }
 
-type Errors = Partial<Record<'name' | 'phone' | 'day' | 'time' | 'address', string>>
+type Errors = Partial<Record<'name' | 'phone' | 'lines' | 'day' | 'time' | 'address', string>>
 
 type Load = { status: 'loading' } | { status: 'ready'; shop: PublicShop } | { status: 'not-found' } | { status: 'error' }
 
@@ -100,15 +100,31 @@ function usePublicBrand(shop: PublicShop) {
   }, [shop, app])
 }
 
-// TODO fase 26: el formulario todavía arma pasteles y cupcakes; al escoger un modelo empieza vacío y solo lleva el modelo.
-function emptyDraft(): Draft {
+/**
+ * Si el cliente partió de un modelo, el pedido empieza con su producto y sus opciones. Lo que el
+ * modelo deja sin escoger, como el tamaño, lo escoge el cliente antes de mandar.
+ */
+function emptyDraft(shop: PublicShop, model: CatalogModel | undefined): Draft {
+  const product = model && shop.products.find((p) => p.id === model.productId)
   return {
     name: '', phone: '',
-    products: [emptyProduct()],
-    extras: [],
+    lines: product && model ? [draftFromChoice(product, 1, model.optionIds)] : [],
     design: '', day: '', time: '', method: 'pickup', address: '', photo: undefined,
   }
 }
+
+/** Lo que le falta escoger a un renglón, en palabras para el cliente. */
+function lineProblem(shop: PublicShop, line: LineDraft): string | undefined {
+  const product = shop.products.find((p) => p.id === line.productId)
+  if (!product) return 'Este producto ya no está disponible.'
+  const missing = choose(product, line.optionIds).missing
+  return missing.length > 0 ? `Falta escoger ${missing.map((g) => g.name.toLocaleLowerCase('es-MX')).join(' y ')}.` : undefined
+}
+
+/** Un pedido desde el link lleva a lo más 20 productos, igual que en la API. */
+const MAX_LINES = 20
+
+type FormView = { name: 'form' } | { name: 'pick' } | { name: 'customize'; product: Product; editing?: LineDraft }
 
 type View = { name: 'catalog' } | { name: 'model'; model: CatalogModel } | { name: 'form'; model?: CatalogModel }
 
@@ -238,8 +254,9 @@ function PublicForm({
   onBackToCatalog: (() => void) | undefined
   onRestart: () => void
 }) {
-  const [draft, setDraft] = useState<Draft>(emptyDraft)
+  const [draft, setDraft] = useState<Draft>(() => emptyDraft(shop, model))
   const [errors, setErrors] = useState<Errors>({})
+  const [view, setView] = useState<FormView>({ name: 'form' })
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState('')
   const [sent, setSent] = useState<{ name: string; phone: string; deliveryAt: Date } | undefined>()
@@ -250,9 +267,11 @@ function PublicForm({
     setSendError('')
   }
 
-  const items = useMemo(() => draft.products.map(fromDraft), [draft.products])
   const delivery = draft.method === 'delivery' ? { method: 'delivery' as const, address: draft.address.trim() } : { method: 'pickup' as const }
-  const estimate = quoteOrder({ items, extras: draft.extras, delivery }, shop.priceList).total
+  // El mismo cálculo que hace el servidor con la solicitud: los productos más el envío.
+  const estimate = linesTotal(draft.lines.map((l) => l.line)) + (draft.method === 'delivery' ? shop.deliveryFee : 0)
+  // Mientras falte escoger algo, como el tamaño, el precio todavía no es el bueno.
+  const incomplete = draft.lines.some((l) => lineProblem(shop, l))
   const tomorrow = dateKey(addDays(startOfDay(new Date()), 1))
 
   async function submit() {
@@ -260,6 +279,8 @@ function PublicForm({
     const found: Errors = {}
     if (!draft.name.trim()) found.name = 'Escribe tu nombre.'
     if (phoneDigits(draft.phone).length !== 10) found.phone = 'Escribe tu WhatsApp a 10 dígitos.'
+    if (draft.lines.length === 0) found.lines = 'Escoge al menos un producto.'
+    else if (draft.lines.some((l) => lineProblem(shop, l))) found.lines = 'Revisa los productos marcados.'
     if (!draft.day) found.day = 'Escoge el día.'
     else if (draft.day < tomorrow) found.day = 'Tiene que ser a partir de mañana.'
     if (!draft.time) found.time = 'Escoge la hora.'
@@ -267,14 +288,13 @@ function PublicForm({
     const deliveryAt = combineDateTime(draft.day, draft.time)
     setErrors(found)
     if (Object.keys(found).length > 0 || !deliveryAt) {
-      requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
+      requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid="true"]')?.focus())
       return
     }
 
     const input: OrderRequestInput = {
       customer: { name: draft.name, phone: draft.phone },
-      items,
-      extras: draft.extras,
+      lines: newLinesToInput(draft.lines),
       design: draft.design,
       deliveryAt,
       delivery,
@@ -292,6 +312,40 @@ function PublicForm({
     } finally {
       setSending(false)
     }
+  }
+
+  function saveLine(product: Product, quantity: number, optionIds: string[], previous: LineDraft | undefined) {
+    const line = draftFromChoice(product, quantity, optionIds, previous)
+    setDraft((d) => ({ ...d, lines: previous ? d.lines.map((l) => (l.key === previous.key ? line : l)) : [...d.lines, line] }))
+    setErrors((e) => ({ ...e, lines: undefined }))
+    setSendError('')
+    setView({ name: 'form' })
+  }
+
+  if (view.name === 'pick') {
+    return (
+      <ProductPicker
+        status="ready"
+        onRetry={() => undefined}
+        products={shop.products}
+        emptyHint="Por ahora esta pastelería no tiene productos en línea. Escríbele por WhatsApp."
+        onPick={(product) => setView({ name: 'customize', product })}
+        onClose={() => setView({ name: 'form' })}
+      />
+    )
+  }
+  if (view.name === 'customize') {
+    const { product, editing } = view
+    return (
+      <LineCustomizer
+        product={product}
+        initialQuantity={editing?.quantity}
+        initialOptionIds={editing?.optionIds}
+        editing={editing !== undefined}
+        onSave={(quantity, optionIds) => saveLine(product, quantity, optionIds, editing)}
+        onClose={() => setView(editing ? { name: 'form' } : { name: 'pick' })}
+      />
+    )
   }
 
   if (sent) {
@@ -359,11 +413,26 @@ function PublicForm({
           </FormSection>
 
           <FormSection title="Qué quieres">
-            <ProductsFields products={draft.products} priceList={shop.priceList} onChange={(products) => set('products', products)} />
+            <LineList
+              lines={draft.lines}
+              emptyText="Aún no escoges ningún producto."
+              problem={(line) => lineProblem(shop, line)}
+              error={errors.lines}
+              canAdd={draft.lines.length < MAX_LINES}
+              onAdd={() => setView({ name: 'pick' })}
+              onEdit={(line) => {
+                const product = shop.products.find((p) => p.id === line.productId)
+                if (product) setView({ name: 'customize', product, editing: line })
+              }}
+              canEdit={(line) => shop.products.some((p) => p.id === line.productId)}
+              onRemove={(key) => {
+                setDraft((d) => ({ ...d, lines: d.lines.filter((l) => l.key !== key) }))
+                setErrors((e) => ({ ...e, lines: undefined }))
+              }}
+            />
           </FormSection>
 
           <FormSection title="Diseño">
-            <ExtrasPicker priceList={shop.priceList} selected={draft.extras} onChange={(extras) => set('extras', extras)} />
             <PhotoField
               label="Foto de referencia (opcional)"
               alt="Tu foto de referencia"
@@ -405,9 +474,11 @@ function PublicForm({
         <div className="flex shrink-0 flex-col gap-2 border-t border-line bg-surface px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
           <div className="flex items-baseline justify-between gap-3">
             <span className="text-label">Precio aproximado</span>
-            <span className="text-amount">{formatPrice(estimate)}</span>
+            <span className="text-amount">{incomplete || draft.lines.length === 0 ? 'Por definir' : formatPrice(estimate)}</span>
           </div>
-          <p className="-mt-1 text-caption text-ink-muted">La pastelería te confirma el precio final.</p>
+          <p className="-mt-1 text-caption text-ink-muted">
+            {incomplete ? 'Escoge lo que falta en tus productos para ver el precio.' : 'La pastelería te confirma el precio final.'}
+          </p>
           <div aria-live="polite">{sendError && <p className="text-label font-bold text-unpaid">{sendError}</p>}</div>
           <PrimaryButton type="submit" disabled={sending}>
             {sending ? 'Enviando…' : 'Enviar pedido'}

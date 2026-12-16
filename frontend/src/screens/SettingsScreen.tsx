@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react'
 import { ForwardIcon } from '../components/icons'
 import { Link } from '../components/Link'
 import { ShareLink } from '../components/ShareLink'
-import { BackHeader, Card } from '../components/ui'
+import { BackHeader, Card, Field, MoneyInput, SecondaryButton } from '../components/ui'
 import { errorMessage } from '../services/errors'
-import { deleteMyShop, getMyShop, type Shop } from '../services/shopService'
-import { useSession } from '../store/context'
+import { deleteMyShop, deliveryFeeError, getMyShop, updateDeliveryFee, type Shop } from '../services/shopService'
+import { useBrand, useOrders, useSession } from '../store/context'
+import { formatPrice } from '../utils/payments'
 
 /** Ajustes: la cuenta, el link para clientes, la marca, los productos, el equipo, la conexión con IA, cerrar sesión y borrar la pastelería. */
 export function SettingsScreen() {
@@ -29,7 +30,7 @@ export function SettingsScreen() {
           <div className="text-caption text-ink-muted">{isOwner ? 'Admin' : 'Equipo'}</div>
         </Card>
 
-        <ShareLinkCard />
+        <ShareLinkCard isOwner={isOwner} />
 
         <nav aria-label="Ajustes de la pastelería" className="overflow-hidden rounded-lg border border-line bg-surface">
           {links.map((link, index) => (
@@ -57,8 +58,8 @@ export function SettingsScreen() {
   )
 }
 
-/** La tarjeta del link para clientes, con sus estados de carga y error. */
-function ShareLinkCard() {
+/** La tarjeta del link para clientes, con sus estados de carga y error, y lo que cuesta el envío. */
+function ShareLinkCard({ isOwner }: { isOwner: boolean }) {
   const [shop, setShop] = useState<Shop>()
   const [failed, setFailed] = useState(false)
 
@@ -86,7 +87,78 @@ function ShareLinkCard() {
       </Card>
     )
   }
-  return <ShareLink shop={shop} />
+  return (
+    <ShareLink shop={shop}>
+      <DeliveryFee initial={shop.deliveryFee} isOwner={isOwner} />
+    </ShareLink>
+  )
+}
+
+/**
+ * El costo de envío a domicilio. Se suma al precio aproximado del link y al sugerido de cada
+ * pedido. Solo la dueña lo cambia; el equipo lo ve para saber cuánto cobrar.
+ */
+function DeliveryFee({ initial, isOwner }: { initial: number; isOwner: boolean }) {
+  const { setDeliveryFee } = useBrand()
+  const { showSuccess, showError } = useOrders()
+  const [saved, setSaved] = useState(initial)
+  const [text, setText] = useState(String(initial))
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  if (!isOwner) {
+    return (
+      <div className="flex items-baseline justify-between gap-3 border-t border-line pt-3">
+        <span>Envío a domicilio</span>
+        <span>{formatPrice(initial)}</span>
+      </div>
+    )
+  }
+
+  const fee = text === '' ? Number.NaN : Number(text)
+  async function save() {
+    const problem = deliveryFeeError(fee)
+    if (problem) {
+      setError(problem)
+      return
+    }
+    setSaving(true)
+    try {
+      const shop = await updateDeliveryFee(fee)
+      setSaved(shop.deliveryFee)
+      setDeliveryFee(shop.deliveryFee)
+      showSuccess('Envío guardado')
+    } catch (e) {
+      showError(e, 'No pudimos guardar el envío. Intenta otra vez.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2 border-t border-line pt-3">
+      <Field label="Envío a domicilio" htmlFor="envio" hint="Se suma al precio de los pedidos a domicilio. Escribe 0 si no lo cobras." error={error}>
+        <div className="flex gap-2">
+          <div className="grow">
+            <MoneyInput
+              id="envio"
+              value={text}
+              invalid={!!error}
+              onChange={(v) => {
+                setText(v)
+                setError('')
+              }}
+            />
+          </div>
+          {fee !== saved && (
+            <SecondaryButton type="button" disabled={saving} onClick={() => void save()}>
+              {saving ? 'Guardando…' : 'Guardar'}
+            </SecondaryButton>
+          )}
+        </div>
+      </Field>
+    </div>
+  )
 }
 
 /**
