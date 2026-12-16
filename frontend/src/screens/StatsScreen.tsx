@@ -1,0 +1,337 @@
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { BottomNav } from '../components/BottomNav'
+import { HelpButton, HelpNote } from '../components/Help'
+import { BackIcon, ChartIcon, ForwardIcon } from '../components/icons'
+import { ListSkeleton, LoadError, StateMessage } from '../components/states'
+import { Card } from '../components/ui'
+import { ServiceError } from '../services/errors'
+import { getStats } from '../services/statsService'
+import { useSession } from '../store/context'
+import type { Channel } from '../types/order'
+import type { Stats, StatsPeriod, StatsTotals } from '../types/stats'
+import { capitalize, dateKey, formatDayMonth, formatLongDate, isSameDay, MONTHS } from '../utils/dates'
+import { formatPrice } from '../utils/payments'
+import { periodAfter, periodAround, periodBefore, type Range } from '../utils/stats'
+import { useHelp } from '../utils/useHelp'
+import { useNow } from '../utils/useNow'
+
+/*
+  El Resumen: cómo va el negocio en un día, una semana, un mes o un año. Solo lo ve la dueña.
+  Los números salen de getStats, el mismo cálculo que usa la IA (decisión 34).
+*/
+
+const PERIODS: { value: StatsPeriod; label: string }[] = [
+  { value: 'day', label: 'Día' },
+  { value: 'week', label: 'Semana' },
+  { value: 'month', label: 'Mes' },
+  { value: 'year', label: 'Año' },
+]
+
+const CHANNELS: Record<Channel, { label: string; color: string }> = {
+  whatsapp: { label: 'WhatsApp', color: 'bg-primary' },
+  link: { label: 'Tu link', color: 'bg-primary/65' },
+  'in-person': { label: 'En persona', color: 'bg-primary/40' },
+  facebook: { label: 'Facebook', color: 'bg-primary/20' },
+}
+
+type Load = { status: 'loading' } | { status: 'error'; forbidden: boolean } | { status: 'ready'; stats: Stats }
+
+/** Lo que regresó una petición, marcado con lo que se pidió. */
+type Result = { key: string; load: Load }
+
+export function StatsScreen() {
+  const { user } = useSession()
+  const isOwner = user?.role === 'owner'
+  const help = useHelp('stats')
+  const now = useNow()
+  const [period, setPeriod] = useState<StatsPeriod>('week')
+  const [day, setDay] = useState(() => new Date())
+  const [attempt, setAttempt] = useState(0)
+  const [result, setResult] = useState<Result>()
+
+  const range = periodAround(period, day)
+  // No hay flecha hacia adelante si el periodo ya incluye hoy.
+  const isCurrent = range.end > now
+  const key = `${period}|${dateKey(range.first)}|${attempt}`
+  // Mientras no llegue la respuesta de lo que se ve ahora, se muestra cargando.
+  const load: Load = result?.key === key ? result.load : { status: 'loading' }
+
+  useEffect(() => {
+    // Al equipo no se le piden: el servidor respondería 403.
+    if (!isOwner) return
+    let cancelled = false
+    getStats(period, day).then(
+      (stats) => !cancelled && setResult({ key, load: { status: 'ready', stats } }),
+      (error: unknown) => !cancelled && setResult({ key, load: { status: 'error', forbidden: error instanceof ServiceError && error.code === 'forbidden' } }),
+    )
+    return () => {
+      cancelled = true
+    }
+    // key ya incluye el periodo, el día y el intento.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, isOwner])
+
+  const retry = useCallback(() => setAttempt((n) => n + 1), [])
+
+  if (!isOwner) {
+    return (
+      <Layout help={null}>
+        <OnlyOwner />
+      </Layout>
+    )
+  }
+
+  return (
+    <Layout help={<HelpButton open={help.open} onOpen={help.reopen} />}>
+      <HelpNote open={help.open} onClose={help.close}>
+        Son las mismas cuentas que hace la IA cuando le preguntas por tu negocio, así que puedes comparar sus respuestas.
+      </HelpNote>
+
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center justify-between">
+          <button type="button" aria-label="Periodo anterior" onClick={() => setDay(periodBefore(period, range).first)} className="inline-flex size-12 items-center justify-center rounded-md text-ink">
+            <BackIcon />
+          </button>
+          <h2 className="font-heading text-section" aria-live="polite">
+            {periodLabel(period, range, now)}
+          </h2>
+          <button
+            type="button"
+            aria-label="Periodo siguiente"
+            disabled={isCurrent}
+            onClick={() => setDay(periodAfter(period, range).first)}
+            className="inline-flex size-12 items-center justify-center rounded-md text-ink disabled:text-line-strong"
+          >
+            <ForwardIcon />
+          </button>
+        </div>
+        <div role="radiogroup" aria-label="Periodo" className="flex gap-1 rounded-md bg-muted p-1">
+          {PERIODS.map((p) => (
+            <button
+              key={p.value}
+              type="button"
+              role="radio"
+              aria-checked={p.value === period}
+              // Al cambiar de tamaño se queda en el periodo que contiene al día que se veía.
+              onClick={() => setPeriod(p.value)}
+              className={`h-10 flex-1 basis-0 rounded-sm text-label ${p.value === period ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted'}`}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {load.status === 'loading' ? (
+        <ListSkeleton label="Cargando el resumen…" rows={3} />
+      ) : load.status === 'error' ? (
+        load.forbidden ? (
+          <OnlyOwner />
+        ) : (
+          <LoadError onRetry={retry} title="No pudimos cargar el resumen" message="Puede ser el internet. Vuelve a intentarlo en un momento." />
+        )
+      ) : load.stats.sales.count === 0 && load.stats.collected.count === 0 ? (
+        <StateMessage icon={<ChartIcon size={24} />} title="Sin movimiento en este periodo">
+          No hay entregas ni pagos en estas fechas. Prueba con el periodo anterior o uno más largo.
+        </StateMessage>
+      ) : (
+        <StatsCards stats={load.stats} />
+      )}
+    </Layout>
+  )
+}
+
+function Layout({ help, children }: { help: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="flex shrink-0 items-center px-4 pt-5 pb-2">
+        <h1 className="grow font-heading text-title">Resumen</h1>
+        {help}
+      </header>
+      <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-2 pb-6 *:shrink-0">{children}</main>
+      <BottomNav active="stats" />
+    </div>
+  )
+}
+
+function OnlyOwner() {
+  return (
+    <StateMessage icon={<ChartIcon size={24} />} title="Solo un admin ve el Resumen">
+      Aquí están las ventas y lo que cobró cada quien. Si lo necesitas, pídele a un admin que te dé ese permiso en Ajustes.
+    </StateMessage>
+  )
+}
+
+function StatsCards({ stats }: { stats: Stats }) {
+  const compareTo = previousLabel(stats.period, stats.from)
+  const maxPieces = Math.max(1, ...stats.topProducts.map((p) => p.pieces))
+  const channelOrders = stats.channels.reduce((sum, c) => sum + c.orders, 0)
+
+  return (
+    <>
+      <Card>
+        <CardTitle title="Ventas" caption="Entregas del periodo, sin los cancelados." />
+        <div className="flex flex-col gap-1">
+          <span className="text-[2rem] leading-10 font-bold tracking-tight">{formatPrice(stats.sales.amount)}</span>
+          <span>
+            {plural(stats.sales.count, 'pedido', 'pedidos')} · <Change totals={stats.sales} compareTo={compareTo} />
+          </span>
+        </div>
+      </Card>
+
+      <Card>
+        <CardTitle title="Dinero que entró" caption="Pagos recibidos en el periodo, de cualquier pedido." />
+        <div className="flex items-baseline justify-between gap-3">
+          <span>{plural(stats.collected.count, 'pago', 'pagos')}</span>
+          <span className="text-amount">{formatPrice(stats.collected.amount)}</span>
+        </div>
+        <span className="text-label font-normal">
+          <Change totals={stats.collected} compareTo={compareTo} />
+        </span>
+      </Card>
+
+      {stats.topProducts.length > 0 && (
+        <Card>
+          <CardTitle title="Lo que más se vende" caption="Por piezas entregadas." />
+          <ul className="flex flex-col gap-3">
+            {stats.topProducts.map((p) => (
+              <li key={p.name} className="flex flex-col gap-1.5">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 truncate font-bold">{p.name}</span>
+                  <span className="shrink-0 font-bold">{plural(p.pieces, 'pieza', 'piezas')}</span>
+                </div>
+                <span aria-hidden="true" className="h-2.5 overflow-hidden rounded-pill bg-muted">
+                  <span className="block h-full rounded-pill bg-primary" style={{ width: `${Math.round((p.pieces / maxPieces) * 100)}%` }} />
+                </span>
+                <span className="text-label font-normal text-ink-muted">{formatPrice(p.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {channelOrders > 0 && (
+        <Card>
+          <CardTitle title="De dónde vienen" caption="Por dónde llegó cada pedido." />
+          <div aria-hidden="true" className="flex h-3.5 gap-0.5 overflow-hidden rounded-pill">
+            {stats.channels
+              .filter((c) => c.orders > 0)
+              .map((c) => (
+                <span key={c.channel} className={CHANNELS[c.channel].color} style={{ flex: c.orders }} />
+              ))}
+          </div>
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-2">
+            {stats.channels.map((c) => (
+              <li key={c.channel} className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2">
+                  <span aria-hidden="true" className={`size-2.5 rounded-[3px] ${CHANNELS[c.channel].color}`} />
+                  {CHANNELS[c.channel].label}
+                </span>
+                <span className="font-bold">{c.orders}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {stats.topCustomers.length > 0 && (
+        <Card>
+          <CardTitle title="Clientes" caption="Los que más te compraron." />
+          <ul className="flex flex-col gap-2">
+            {stats.topCustomers.map((c) => (
+              <li key={`${c.name}-${c.phone}`} className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0 truncate">{c.name}</span>
+                <span className="shrink-0 text-label font-normal">
+                  {plural(c.orders, 'pedido', 'pedidos')} · <b>{formatPrice(c.amount)}</b>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {stats.team.length > 0 && (
+        <Card>
+          <CardTitle title="Equipo" caption="Lo que anotó y lo que cobró cada quien." />
+          <table className="w-full text-left">
+            <thead className="text-label text-ink-muted">
+              <tr>
+                <th className="pb-1 font-semibold">Persona</th>
+                <th className="pb-1 text-right font-semibold">Anotó</th>
+                <th className="pb-1 text-right font-semibold">Cobró</th>
+              </tr>
+            </thead>
+            <tbody>
+              {stats.team.map((t) => (
+                <tr key={t.name}>
+                  <td className="py-1">{t.name}</td>
+                  <td className="py-1 text-right">{plural(t.ordersCreated, 'pedido', 'pedidos')}</td>
+                  <td className="py-1 text-right font-bold">{formatPrice(t.amountReceived)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
+    </>
+  )
+}
+
+function CardTitle({ title, caption }: { title: string; caption: string }) {
+  return (
+    <div className="flex flex-col">
+      <h2 className="font-heading text-section">{title}</h2>
+      <p className="text-label font-normal text-ink-muted">{caption}</p>
+    </div>
+  )
+}
+
+/** "34 % más que la semana anterior". Dice más o menos con palabras, no solo con el color. */
+function Change({ totals, compareTo }: { totals: StatsTotals; compareTo: string }) {
+  if (totals.changePercent === null) return <span className="text-ink-muted">sin nada {compareTo.replace(/^que /, '')} para comparar</span>
+  if (totals.changePercent === 0) return <span>igual {compareTo}</span>
+  const up = totals.changePercent > 0
+  return (
+    <span>
+      <span className={`font-bold ${up ? 'text-paid' : 'text-unpaid'}`}>
+        {Math.abs(totals.changePercent)} % {up ? 'más' : 'menos'}
+      </span>{' '}
+      {compareTo}
+    </span>
+  )
+}
+
+function plural(n: number, one: string, many: string): string {
+  return `${n.toLocaleString('es-MX')} ${n === 1 ? one : many}`
+}
+
+/** "Hoy, martes 15", "14 al 20 de diciembre", "Diciembre 2026" o "2026". */
+function periodLabel(period: StatsPeriod, range: Range, today: Date): string {
+  const last = new Date(range.end.getFullYear(), range.end.getMonth(), range.end.getDate() - 1)
+  switch (period) {
+    case 'day':
+      return isSameDay(range.first, today) ? `Hoy, ${formatLongDate(range.first).replace(/ de .*$/, '')}` : capitalize(formatLongDate(range.first))
+    case 'week':
+      return range.first.getMonth() === last.getMonth()
+        ? `${range.first.getDate()} al ${formatDayMonth(last)}`
+        : `${formatDayMonth(range.first)} al ${formatDayMonth(last)}`
+    case 'month':
+      return `${capitalize(MONTHS[range.first.getMonth()])} ${range.first.getFullYear()}`
+    case 'year':
+      return String(range.first.getFullYear())
+  }
+}
+
+/** Contra qué se compara: "que el día anterior", "que en noviembre"… */
+function previousLabel(period: StatsPeriod, from: Date): string {
+  switch (period) {
+    case 'day':
+      return 'que el día anterior'
+    case 'week':
+      return 'que la semana anterior'
+    case 'month':
+      return `que en ${MONTHS[(from.getMonth() + 11) % 12]}`
+    case 'year':
+      return `que en ${from.getFullYear() - 1}`
+  }
+}

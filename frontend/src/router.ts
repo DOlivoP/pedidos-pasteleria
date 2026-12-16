@@ -19,6 +19,7 @@ import { useMemo, useSyncExternalStore } from 'react'
  *   #/ajustes/productos/<id>/modelos/<id>     Editar un modelo
  *   #/ajustes/catalogo/nuevo?pedido=&foto=    Nuevo modelo a partir de la foto de un pedido
  *   #/solicitudes            Bandeja de solicitudes
+ *   #/resumen               Resumen del negocio (solo la dueña)
  *   #/solicitud/<id>         Una solicitud
  *   #/p/<slug>               Formulario público para clientes (sin sesión)
  */
@@ -37,6 +38,7 @@ export type Route =
   | { name: 'product'; id?: string; group?: string }
   | { name: 'model'; productId?: string; id?: string; fromOrder?: string; photo?: string }
   | { name: 'requests' }
+  | { name: 'stats' }
   | { name: 'request'; id: string }
   | { name: 'public'; slug: string }
 
@@ -58,6 +60,8 @@ function parse(hash: string): Route {
       return { name: 'new', day: params.get('dia') ?? undefined, requestId: params.get('solicitud') ?? undefined }
     case 'buscar':
       return { name: 'search', q: params.get('q') ?? '' }
+    case 'resumen':
+      return { name: 'stats' }
     case 'solicitudes':
       return { name: 'requests' }
     case 'solicitud':

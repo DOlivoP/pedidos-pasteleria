@@ -18,6 +18,7 @@ import { SearchScreen } from './screens/SearchScreen'
 import { AiConnectionScreen } from './screens/AiConnectionScreen'
 import { BrandScreen } from './screens/BrandScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
+import { StatsScreen } from './screens/StatsScreen'
 import { SetupScreen } from './screens/SetupScreen'
 import { TeamScreen } from './screens/TeamScreen'
 import { TodayScreen } from './screens/TodayScreen'
@@ -59,6 +60,8 @@ function CurrentScreen() {
       return <ProductFormScreen key={route.id ?? 'nuevo'} id={route.id} group={route.group} />
     case 'model':
       return <ModelFormScreen key={route.id ?? `nuevo-${route.productId ?? ''}-${route.photo ?? ''}`} productId={route.productId} id={route.id} fromOrder={route.fromOrder} photo={route.photo} />
+    case 'stats':
+      return <StatsScreen />
     case 'requests':
       return <RequestsScreen />
     case 'request':
