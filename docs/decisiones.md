@@ -1252,3 +1252,46 @@ Calcular el precio sugerido en el servidor con un endpoint de cotización. Serí
 Un pedido de hace un mes tiene un pastel de 20 personas a $900. Hoy el tamaño cuesta $1,000. La dueña abre el pedido solo para cambiar la hora y guarda. ¿Qué precio queda en el renglón y cómo lo sabe el servidor?
 
 Queda en $900. El formulario manda ese renglón como `{ keepLineId }` porque nadie cambió su producto, cantidad ni opciones, y el servidor copia el renglón guardado tal cual. Si la dueña hubiera cambiado el relleno, el renglón viajaría completo y el servidor lo armaría con los $1,000 de hoy. El servidor además revisa que el id sea de ese mismo pedido y que no venga repetido.
+
+## 33. El link en pasos y los productos de la configuración inicial
+
+15 de diciembre de 2026, fase 27, en la rama `productos`.
+
+### Decisión
+
+El link para clientes ya no es un formulario largo. Va en cuatro vistas, dentro de la misma pantalla:
+
+- Tienda: el nombre y el logo de la pastelería y sus productos visibles, con foto, "Desde $450" y cuántos modelos tiene. Si el cliente ya escogió algo, abajo aparece "Ver mi pedido" con el total.
+- Producto: los modelos del catálogo de ese producto y una tarjeta "Mi propio diseño". Al tocar un modelo se ve qué lleva; "Cambiar opciones" abre los grupos, y "Deshacer" regresa a como era el modelo. Si el modelo deja algo obligatorio sin escoger, como el tamaño, las opciones ya salen abiertas.
+- Fecha y datos: los productos escogidos (con "Editar", "Quitar" y "Agregar otro producto"), "¿Algo más?" con la idea y la foto de referencia, la fecha y la entrega, y el nombre y el WhatsApp. Abajo, el total estimado con el desglose del envío y "No pagas nada todavía".
+- Enviado: qué pidió, cuándo, cómo lo recibe y el total, con "Pedir algo más", que guarda su nombre y su WhatsApp para la siguiente.
+
+Una solicitud puede llevar varios productos. Como la solicitud guarda un solo `modelId`, se queda el del primer producto que salió del catálogo, y los demás se anotan en el diseño ("Pastel redondo como el modelo Flores").
+
+El paso 2 de la configuración inicial pasó de "Tus precios" a "¿Qué vendes?": seis plantillas para marcar (pasteles, cupcakes, galletas, pays, gelatinas y mesa de postres), con opciones y precios inventados. Arranca con lo que la cuenta ya tiene marcado. Al seguir, crea lo que se marcó y no existe y borra los productos de plantilla que se desmarcaron, con los endpoints de productos que ya había. Las plantillas viven en `services/productTemplates.ts`.
+
+Con esto se borró lo que quedaba de la lista de precios: `pricesService`, `PricesProvider`, `usePrices`, `PricesForm`, `types/prices` y `mock/priceList`.
+
+### Por qué
+
+En el celular, un formulario con productos, diseño, fecha y datos en una sola página obligaba a bajar mucho antes de entender qué se estaba pidiendo. Con la tienda primero, el cliente ve lo que vende la pastelería antes de que le pidan nada.
+
+Varios productos por solicitud, porque es lo normal en una fiesta (un pastel y cupcakes) y la API ya aceptaba varios renglones. Con un producto por solicitud, la pastelería recibiría dos solicitudes que luego tendría que juntar a mano.
+
+Las plantillas en el frontend, porque no tocan la API ni sus pruebas. Quien salta el paso se queda con los productos que la API crea al abrir la cuenta y puede tomar pedidos el mismo día.
+
+Las plantillas solo tocan productos con el nombre de una plantilla. Si la dueña ya agregó "Brownies" por su cuenta, el paso no lo borra aunque no esté en la lista.
+
+### Otras opciones
+
+Un solo producto por solicitud, como en el diseño. Más simple, pero parte un pedido de fiesta en dos.
+
+Que la API deje de crear productos al registrarse y exponga las plantillas con un endpoint. Es más limpio a la larga, porque las plantillas quedan en un solo lugar, pero cambia el backend y deja sin productos a quien salta el paso.
+
+Guardar varios modelos en la solicitud (`modelIds`). Es lo correcto si los clientes empiezan a pedir varios modelos seguido; por ahora cambiaría la tabla, el DTO y la pantalla de la solicitud por un caso raro.
+
+### Pregunta de entrevista
+
+En el paso "¿Qué vendes?", la dueña desmarca Cupcakes y marca Pays. La primera llamada (borrar los cupcakes) funciona y la segunda (crear el pay) falla por la red. ¿En qué estado queda la pastelería y qué ve ella?
+
+Queda sin cupcakes y sin pay, porque cada producto es una llamada aparte y no hay una transacción que las junte. La pantalla muestra el error, recarga la lista de productos y deja las marcas como estaban. Al volver a intentar, el plan se calcula otra vez contra la lista nueva: los cupcakes ya no existen, así que solo falta crear el pay.
