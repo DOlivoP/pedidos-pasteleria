@@ -1213,3 +1213,42 @@ Varias fotos por modelo. Se dejó para después porque necesita un cambio en la 
 La dueña agrega un grupo "Cobertura" a un producto y, antes de guardar, quiere agregar al catálogo un modelo con cobertura de fondant. ¿Por qué la app no la deja y qué tendría que cambiar para permitirlo?
 
 El grupo nuevo solo existe en el borrador, sin id. Un modelo guarda los ids de sus opciones, así que no hay nada que apuntar hasta que el servidor guarde el producto y regrese los ids. Para permitirlo habría que guardar el producto en automático al abrir el catálogo, o dejar que el modelo apunte a ids temporales y traducirlos al guardar todo junto. Las dos opciones complican el flujo; pedir que se guarde primero es más claro.
+
+## 32. Los pedidos con renglones de productos
+
+15 de diciembre de 2026, fase 26, en la rama `productos`.
+
+### Decisión
+
+Un pedido y una solicitud ya no guardan pasteles, cupcakes y extras. Guardan renglones, igual que la API: cada uno con su producto, la cantidad, las opciones escogidas y una copia del nombre y de los precios de ese momento (`OrderLine`). Los extras pasaron a ser un grupo de opciones del producto.
+
+- El formulario de pedido cambia entre tres vistas dentro de la misma pantalla: el pedido, "Agregar producto" (búsqueda y filtro por categoría) y "Personalizar producto" (opciones por grupo, cantidad y "Agregar al pedido · $X"). Cada renglón se ve como tarjeta con "Editar" y "Quitar".
+- El precio sugerido es la suma de los renglones más el envío si es a domicilio. El precio total se sigue pudiendo escribir a mano.
+- Al editar un pedido, un renglón que nadie tocó viaja solo como `{ keepLineId }` y conserva sus precios. Abrirlo y guardarlo sin cambios tampoco lo cambia. Uno editado se manda completo y toma los precios de hoy.
+- Al aceptar una solicitud, sus renglones pasan al pedido nuevo armados con los precios de hoy. Si un producto ya se borró, el renglón queda marcado y hay que quitarlo antes de guardar.
+- El envío se cambia en Ajustes, dentro de la tarjeta del link. Solo la dueña lo edita; el equipo lo ve.
+- El link público usa las mismas vistas para escoger productos. Si el cliente viene de un modelo, el pedido empieza con su renglón; si el modelo deja el tamaño libre, el renglón dice "Falta escoger tamaño" y el precio aproximado dice "Por definir" hasta que lo escoja.
+- En modo muestra, `mock/linePricing.ts` arma los renglones con las mismas reglas y los mismos mensajes que `LinePricing` en la API. Los datos de ejemplo se guardan con claves nuevas (`orders.v2`, `requests.v2`) y se arman con los productos guardados.
+- Se borraron `OrderFields`, `productDraft` y `quote`, que armaban pasteles con la lista de precios. `pricesService` sigue porque la configuración inicial todavía lo usa; se va en la fase 27.
+
+### Por qué
+
+La copia del precio en cada renglón es lo que permite que la dueña suba sus precios sin cambiar lo que ya cobró. Para que eso funcione al editar, el frontend tiene que decirle al servidor cuáles renglones no cambiaron. Si mandara todo otra vez, el servidor volvería a calcular cada renglón con los precios nuevos y un pedido de hace un mes cambiaría de precio solo por corregir la dirección.
+
+Las vistas viven dentro del formulario, sin cambiar la dirección, porque el borrador del pedido está en el estado del componente. Es lo mismo que ya hacía el link público con su catálogo.
+
+En el link, mostrar $80 para un pastel sin tamaño era peor que no mostrar nada: el cliente leía que el pastel costaba lo que cuesta el topper.
+
+### Otras opciones
+
+Mandar siempre los renglones completos y que el servidor compare si cambiaron. Funciona mientras los precios no cambien; en cuanto cambian, el servidor no tiene cómo saber si la persona quiso el precio nuevo o solo estaba revisando.
+
+Hojas que suben desde abajo en lugar de vistas completas. Se ven como en los diseños, pero en el celular el botón de atrás cerraría el formulario entero y se perdería lo escrito.
+
+Calcular el precio sugerido en el servidor con un endpoint de cotización. Sería una sola fuente de verdad, pero cada toque en una opción costaría una llamada. El frontend usa la misma regla (`choose`) que tiene sus pruebas, y el servidor recalcula al guardar.
+
+### Pregunta de entrevista
+
+Un pedido de hace un mes tiene un pastel de 20 personas a $900. Hoy el tamaño cuesta $1,000. La dueña abre el pedido solo para cambiar la hora y guarda. ¿Qué precio queda en el renglón y cómo lo sabe el servidor?
+
+Queda en $900. El formulario manda ese renglón como `{ keepLineId }` porque nadie cambió su producto, cantidad ni opciones, y el servidor copia el renglón guardado tal cual. Si la dueña hubiera cambiado el relleno, el renglón viajaría completo y el servidor lo armaría con los $1,000 de hoy. El servidor además revisa que el id sea de ese mismo pedido y que no venga repetido.
