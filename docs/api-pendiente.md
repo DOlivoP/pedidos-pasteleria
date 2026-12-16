@@ -42,6 +42,7 @@ El servidor guarda solo el hash del código, lo vence a los 10 minutos y lo borr
 | Método y ruta | Estado | Qué hace |
 |---|---|---|
 | `GET /api/orders?from=&to=` | Hecho (Fase 9) | Los pedidos de un rango de fechas, de hasta dos años |
+| `GET /api/orders/search?q=` | Hecho (Fase 31) | Busca en todos los pedidos por nombre (sin mayúsculas ni acentos) o por parte del teléfono. Del más reciente al más viejo, hasta 50. 400 con menos de dos letras |
 | `GET /api/orders/{id}` | Hecho (Fase 9) | Un pedido |
 | `POST /api/orders` | Hecho (Fase 9) | Crea un pedido, con anticipo opcional |
 | `PUT /api/orders/{id}` | Hecho (Fase 9) | Cambia los datos del pedido. Lleva `version`; si ya no es la del pedido, responde 409 |
@@ -50,7 +51,7 @@ El servidor guarda solo el hash del código, lo vence a los 10 minutos y lo borr
 | `POST /api/orders/{id}/photos` | Hecho (Fase 12) | Sube una foto (multipart, con `kind`) y regresa el pedido |
 | `DELETE /api/orders/{id}/photos/{photoId}` | Hecho (Fase 12) | Quita la foto y borra el archivo |
 
-Todos piden sesión desde la Fase 10, y cada uno ve solo los pedidos de la pastelería del token. Desde la Fase 11, `POST /api/orders` recibe `requestId`: crea el pedido y marca la solicitud como aceptada en la misma transacción, y responde 409 si ya se revisó. Desde la Fase 12, el pedido se queda con copias de la foto del cliente y de la foto del modelo.
+Todos piden sesión desde la Fase 10, y cada uno ve solo los pedidos de la pastelería del token. Al abrir, la app pide de 90 días atrás a un año adelante; desde la Fase 31 pide aparte los meses del Calendario que quedan fuera, los pedidos sueltos que abren por link y la búsqueda (decisión 37). Desde la Fase 11, `POST /api/orders` recibe `requestId`: crea el pedido y marca la solicitud como aceptada en la misma transacción, y responde 409 si ya se revisó. Desde la Fase 12, el pedido se queda con copias de la foto del cliente y de la foto del modelo.
 
 ### Productos
 

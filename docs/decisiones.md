@@ -1412,3 +1412,43 @@ Un endpoint aparte, `/api/stats/series`. Separa responsabilidades, pero la panta
 ¿Cuándo vale la pena salirse de JPQL y escribir SQL nativo, y qué se pierde?
 
 Cuando se necesita algo que JPQL no tiene y que la base hace mejor, como `AT TIME ZONE` o `date_trunc` aquí. Se pierde la revisión de Hibernate: la consulta usa nombres de tablas y columnas, y un error solo aparece al correrla, por eso necesita una prueba de integración contra la base real. También se pierde la portabilidad a otra base, y el resultado ya no se puede mapear con `SELECT new`: se usa una proyección con interfaz.
+
+## 37. La app carga una ventana de fechas y pide el resto cuando hace falta
+
+16 de diciembre de 2026, fase 31.
+
+### Decisión
+
+Al abrir, la app sigue cargando los pedidos de 90 días atrás a un año adelante. Lo que queda fuera se pide en el momento en que una pantalla lo necesita, y se junta con lo que ya está en memoria.
+
+- `OrdersProvider` guarda la lista de rangos que ya cargó. `ensureRange` pide un rango solo si esos rangos no lo cubren, y una segunda llamada mientras la primera va en camino no pide otra vez. El Calendario lo llama con el mes que se ve, más una semana de cada lado.
+- `fetchOrder` pide un pedido suelto con `GET /api/orders/{id}`. Lo usa el detalle (y el formulario de editar) cuando el pedido no está en memoria, por ejemplo uno viejo abierto desde un link. Si el servidor dice que no existe, se ve "No encontramos este pedido"; si falla la red, se puede volver a intentar.
+- Buscar pregunta al servidor con `GET /api/orders/search?q=`, 300 ms después de la última letra. Busca en todos los pedidos por nombre (sin importar mayúsculas ni acentos) o por parte del teléfono, del más reciente al más viejo, hasta 50. Es la misma búsqueda que ya usaba la herramienta `search_orders` del MCP.
+- Todo lo que llega se junta en la misma lista por id. Un pedido existe una sola vez en memoria, así que si se cobra desde Buscar, el cambio se ve en Hoy y en el Calendario.
+- En modo muestra los servicios respetan el rango y buscan con las mismas reglas, para que la app se porte igual con y sin API.
+
+### Por qué
+
+Ya existían el rango en la petición, el índice `(shop_id, delivery_at)` y el límite de dos años por consulta. Lo que faltaba estaba en la interfaz: el Calendario mostraba como libres los días de hace más de 90 días, Buscar no encontraba a un cliente de hace un año y el link a un pedido viejo decía que no existía. Las tres cosas salen de suponer que todo está en memoria.
+
+La ventana inicial cubre lo que se usa a diario (la agenda, los atrasados, lo que falta por cobrar) en una sola petición, y la app sigue funcionando sin internet con eso. Pedir solo el día de hoy haría lenta cada pantalla.
+
+Buscar en el servidor porque el historial completo puede tener miles de pedidos. El límite de 50 evita mandar media base cuando alguien escribe "ma"; la pantalla avisa cuando llega al límite para que escriban más.
+
+Los acentos se quitan de los dos lados: Java normaliza el texto que llega, y en la consulta `translate()` de PostgreSQL cambia las letras con acento del nombre guardado. Así "lucia" encuentra a "Lucía", igual que en el modo muestra.
+
+### Otras opciones
+
+React Query o SWR, que ya resuelven caché por llave, peticiones duplicadas y reintentos. Es lo que usaría en una app más grande. Aquí cada pantalla guardaría su propia copia de los pedidos, y habría que invalidar varias llaves después de cada cambio para que Hoy, el Calendario y Buscar coincidan. Con un solo almacén eso sale solo.
+
+Cargar todo el historial al abrir. Simple, pero crece con cada pedido y en un celular con mala señal tarda más cada mes.
+
+Un índice `pg_trgm` para que `LIKE '%texto%'` no recorra la tabla. Hoy no hace falta: la consulta ya filtra por pastelería primero, y una pastelería con 10,000 pedidos se recorre en milisegundos. Conviene cuando la búsqueda empiece a tardar, y se agrega con una migración de Flyway sin cambiar el código.
+
+La extensión `unaccent` de PostgreSQL para los acentos. Es más completa que `translate()`, pero hay que instalarla en la base, y para nombres en español bastan las vocales con acento, la ü y la ñ.
+
+### Pregunta de entrevista
+
+Si el Calendario pide el mes de junio dos veces seguidas (el usuario da clic rápido), ¿cómo evitas mandar dos peticiones, y por qué ese registro no va en el estado de React?
+
+Antes de pedir, `ensureRange` revisa un `Set` de rangos en camino y la lista de rangos cargados. El `Set` vive en un `useRef`: cambia en el momento, sin esperar a que React vuelva a pintar, así que la segunda llamada ya lo ve aunque llegue en el mismo instante. Con `useState` la segunda llamada leería el valor viejo y pediría otra vez. Además, cambiar ese registro no tiene que redibujar nada; lo que sí se ve (los rangos cargados y los errores) va en estado.
