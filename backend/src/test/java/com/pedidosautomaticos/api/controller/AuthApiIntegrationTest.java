@@ -164,6 +164,42 @@ class AuthApiIntegrationTest {
     }
 
     @Test
+    void creaLaCuentaConContrasenaUsandoElCodigoDelRegistro() throws Exception {
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON).content(SIGNUP))
+                .andExpect(status().isAccepted());
+        assertThat(users.count()).isZero();
+
+        // Es lo que hace la app al crear la cuenta: el código del registro va con la contraseña.
+        mockMvc.perform(post("/api/auth/password").contentType(MediaType.APPLICATION_JSON)
+                        .content(passwordBody(lastSentCode(), "tres leches 2026")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.name").value("Ana"))
+                .andExpect(jsonPath("$.user.role").value("owner"))
+                .andExpect(jsonPath("$.user.hasPassword").value(true));
+        assertThat(shops.findAll()).extracting("name").containsExactly("Pastelería Doña Lupe");
+
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(loginBody("ana@ejemplo.com", "tres leches 2026")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void siLaContrasenaDelRegistroNoSirveNoSeCreaLaCuenta() throws Exception {
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON).content(SIGNUP))
+                .andExpect(status().isAccepted());
+        String code = lastSentCode();
+
+        mockMvc.perform(post("/api/auth/password").contentType(MediaType.APPLICATION_JSON).content(passwordBody(code, "corta")))
+                .andExpect(status().isBadRequest());
+        assertThat(users.count()).isZero();
+        assertThat(shops.count()).isZero();
+
+        // El código sigue sirviendo para intentar con otra.
+        mockMvc.perform(post("/api/auth/password").contentType(MediaType.APPLICATION_JSON).content(passwordBody(code, "una más larga")))
+                .andExpect(status().isOk());
+        assertThat(users.count()).isOne();
+    }
+
+    @Test
     void creaLaContrasenaConUnCodigoYDespuesEntraConElla() throws Exception {
         createAccount();
 
