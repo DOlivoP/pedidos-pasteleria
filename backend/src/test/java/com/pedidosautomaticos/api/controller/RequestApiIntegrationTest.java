@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -239,6 +241,27 @@ class RequestApiIntegrationTest {
 
         mockMvc.perform(as(anaToken, post("/api/requests/" + id + "/reject")))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void laBandejaRespondeSinCuerpoSiNoCambio() throws Exception {
+        submit();
+        String etag = mockMvc.perform(as(anaToken, get("/api/requests")))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-cache, private"))
+                .andReturn().getResponse().getHeader(HttpHeaders.ETAG);
+        assertThat(etag).isNotBlank();
+
+        // Mismo contenido: 304 y nada de cuerpo.
+        mockMvc.perform(as(anaToken, get("/api/requests")).header(HttpHeaders.IF_NONE_MATCH, etag))
+                .andExpect(status().isNotModified())
+                .andExpect(content().string(""));
+
+        // Llegó otra solicitud: la lista cambió y viaja completa.
+        submit();
+        mockMvc.perform(as(anaToken, get("/api/requests")).header(HttpHeaders.IF_NONE_MATCH, etag))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
     }
 
     @Test

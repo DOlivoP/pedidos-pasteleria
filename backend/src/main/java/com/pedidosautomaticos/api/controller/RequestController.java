@@ -7,6 +7,8 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -30,9 +32,13 @@ public class RequestController {
     }
 
     @GetMapping
-    @Operation(summary = "La bandeja: primero las nuevas")
-    public List<OrderRequestResponse> inbox() {
-        return requests.inbox();
+    @Operation(summary = "La bandeja: primero las nuevas. Responde 304 si no cambió desde el ETag que manda el navegador")
+    public ResponseEntity<List<OrderRequestResponse>> inbox() {
+        // Spring Security manda no-store por defecto, y así el navegador nunca guardaría la lista.
+        // Con no-cache sí la guarda, pero la confirma con el servidor (If-None-Match) cada vez.
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noCache().cachePrivate())
+                .body(requests.inbox());
     }
 
     @PostMapping("/{id}/reject")
