@@ -1,22 +1,19 @@
 import type { CreateOrderInput, Order, OrderInput, OrderPhoto, OrderStatus } from '../../types/order'
-import { addDays, startOfDay } from '../../utils/dates'
 import { orderFromDto, orderInputToDto, type OrderDto } from '../dto'
 import { apiRequest } from '../http'
 import { photoForm } from '../photosService'
 
 /* Los pedidos en la API. Cada respuesta es un OrderDto, con sus fotos. */
 
-/**
- * Los pedidos de 90 días atrás a un año adelante: lo que usan la agenda y los pendientes.
- * TODO backend: pedir por rango cuando haya una pantalla de historial.
- */
-export async function getOrders(): Promise<Order[]> {
-  const today = startOfDay(new Date())
-  const params = new URLSearchParams({
-    from: addDays(today, -90).toISOString(),
-    to: addDays(today, 366).toISOString(),
-  })
+/** Los que se entregan de from (incluido) a to (sin incluir). La API acepta hasta dos años. */
+export async function getOrdersBetween(from: Date, to: Date): Promise<Order[]> {
+  const params = new URLSearchParams({ from: from.toISOString(), to: to.toISOString() })
   return (await apiRequest<OrderDto[]>('GET', `/orders?${params}`)).map(orderFromDto)
+}
+
+/** En todos los pedidos, por nombre o teléfono del cliente. */
+export async function searchOrders(q: string): Promise<Order[]> {
+  return (await apiRequest<OrderDto[]>('GET', `/orders/search?${new URLSearchParams({ q })}`)).map(orderFromDto)
 }
 
 export async function getOrder(id: string): Promise<Order> {

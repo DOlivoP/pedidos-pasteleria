@@ -1,5 +1,6 @@
 import type { CreateOrderInput, Order, OrderInput, OrderStatus } from '../types/order'
-import { dateKey } from '../utils/dates'
+import { addDays, dateKey, startOfDay } from '../utils/dates'
+import { normalizeText } from '../utils/orders'
 import { currentAuthor, requireCurrentUser } from './authService'
 import { orderFromDto, orderInputToDto, orderToDto, type OrderDto } from './dto'
 import { ServiceError } from './errors'
@@ -82,11 +83,54 @@ export function readStoredOrders(): Order[] {
   return loadAll().map(orderFromDto)
 }
 
+/** Del día from (incluido) al día to (sin incluir), a medianoche en la hora del teléfono. */
+export type DateRange = { from: Date; to: Date }
+
+/**
+ * Lo que la app carga al abrir: de 90 días atrás a un año adelante. Cubre la agenda, los
+ * atrasados y lo que falta por cobrar. Lo de fuera se pide cuando una pantalla lo necesita.
+ */
+export function initialRange(today = new Date()): DateRange {
+  const start = startOfDay(today)
+  return { from: addDays(start, -90), to: addDays(start, 366) }
+}
+
 export async function getOrders(): Promise<Order[]> {
-  if (isApiEnabled()) return api.getOrders()
+  return getOrdersBetween(initialRange())
+}
+
+/** Los pedidos que se entregan en el rango, como GET /api/orders?from=&to=. */
+export async function getOrdersBetween({ from, to }: DateRange): Promise<Order[]> {
+  if (isApiEnabled()) return api.getOrdersBetween(from, to)
   await simulateNetwork()
   requireCurrentUser()
-  return loadAll().map(orderFromDto)
+  // En modo muestra también se respeta el rango, para que la app se porte igual que con la API.
+  return loadAll()
+    .map(orderFromDto)
+    .filter((o) => o.deliveryAt >= from && o.deliveryAt < to)
+}
+
+export const SEARCH_MIN_LENGTH = 2
+export const SEARCH_LIMIT = 50
+
+/**
+ * Busca en todos los pedidos, no solo en los cargados: por nombre del cliente (sin importar
+ * mayúsculas ni acentos) o por parte del teléfono. Del más reciente al más viejo, hasta 50.
+ */
+export async function searchOrders(text: string): Promise<Order[]> {
+  const q = text.trim()
+  if (q.length < SEARCH_MIN_LENGTH) throw new ServiceError('invalid', 'Escribe al menos dos letras o números para buscar.')
+  if (isApiEnabled()) return api.searchOrders(q)
+  await simulateNetwork()
+  requireCurrentUser()
+  // Las mismas reglas que OrderRepository.searchByCustomer en el backend.
+  const name = normalizeText(q)
+  const digits = q.replace(/\D/g, '')
+  return loadAll()
+    .map(orderFromDto)
+    .filter((o) => normalizeText(o.customer.name).includes(name) || (digits !== '' && o.customer.phone.replace(/[\s-]/g, '').includes(digits)))
+    .sort((a, b) => b.deliveryAt.getTime() - a.deliveryAt.getTime())
+    .slice(0, SEARCH_LIMIT)
 }
 
 export async function getOrder(id: string): Promise<Order> {

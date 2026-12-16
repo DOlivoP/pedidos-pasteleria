@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { errorMessage, ServiceError } from '../services/errors'
 import * as ordersService from '../services/ordersService'
+import type { DateRange } from '../services/ordersService'
 import type { CreateOrderInput, Order, OrderStatus } from '../types/order'
+import { covers, rangeKey } from '../utils/ranges'
 import { OrdersContext, type LoadStatus, type Notice, type OrdersStore } from './context'
 
 /*
@@ -22,6 +24,13 @@ function upsert(list: Order[], order: Order): Order[] {
   return list.some((o) => o.id === order.id) ? list.map((o) => (o.id === order.id ? order : o)) : [...list, order]
 }
 
+function without(set: ReadonlySet<string>, key: string): ReadonlySet<string> {
+  if (!set.has(key)) return set
+  const next = new Set(set)
+  next.delete(key)
+  return next
+}
+
 function isUnauthorized(error: unknown): error is ServiceError {
   return error instanceof ServiceError && error.code === 'unauthorized'
 }
@@ -32,13 +41,24 @@ export function OrdersProvider({ children, onUnauthorized }: { children: ReactNo
   const [attempt, setAttempt] = useState(0)
   const [savingIds, setSavingIds] = useState<ReadonlySet<string>>(NO_IDS)
   const [notice, setNotice] = useState<Notice>()
+  // Los rangos que ya están en memoria, y lo que se pidió aparte y no llegó (por clave).
+  const [loaded, setLoaded] = useState<DateRange[]>([])
+  const [rangeErrors, setRangeErrors] = useState<ReadonlySet<string>>(NO_IDS)
+  const [fetches, setFetches] = useState<Readonly<Record<string, LoadStatus | 'missing'>>>({})
+  // Lo que ya va en camino. Es un ref y no estado para que dos llamadas seguidas no pidan dos veces.
+  const requested = useRef(new Set<string>())
+  // Copia de loaded para leerla dentro de ensureRange sin volver a crear la función.
+  const loadedRef = useRef<DateRange[]>([])
 
   useEffect(() => {
     let cancelled = false
-    ordersService.getOrders().then(
+    const range = ordersService.initialRange()
+    ordersService.getOrdersBetween(range).then(
       (list) => {
         if (cancelled) return
         setOrders(list)
+        loadedRef.current = [range]
+        setLoaded(loadedRef.current)
         setStatus('ready')
       },
       (error) => {
@@ -127,6 +147,58 @@ export function OrdersProvider({ children, onUnauthorized }: { children: ReactNo
     [run, showNotice],
   )
 
+  const ensureRange = useCallback(
+    (range: DateRange) => {
+      const key = rangeKey(range)
+      if (requested.current.has(key) || covers(loadedRef.current, range)) return
+      requested.current.add(key)
+      setRangeErrors((current) => without(current, key))
+      ordersService.getOrdersBetween(range).then(
+        (list) => {
+          setOrders((current) => list.reduce(upsert, current))
+          loadedRef.current = [...loadedRef.current, range]
+          setLoaded(loadedRef.current)
+        },
+        (error) => {
+          console.error('No se pudieron cargar los pedidos de esas fechas', error)
+          // Se olvida la petición para que "Intentar de nuevo" la vuelva a mandar.
+          requested.current.delete(key)
+          if (isUnauthorized(error)) onUnauthorized(error.message)
+          else setRangeErrors((current) => new Set(current).add(key))
+        },
+      )
+    },
+    [onUnauthorized],
+  )
+
+  const fetchOrder = useCallback(
+    (id: string) => {
+      const key = `pedido:${id}`
+      if (requested.current.has(key)) return
+      requested.current.add(key)
+      setFetches((current) => ({ ...current, [id]: 'loading' }))
+      ordersService.getOrder(id).then(
+        (order) => {
+          setOrders((current) => upsert(current, order))
+          setFetches((current) => ({ ...current, [id]: 'ready' }))
+        },
+        (error) => {
+          requested.current.delete(key)
+          if (isUnauthorized(error)) onUnauthorized(error.message)
+          const missing = error instanceof ServiceError && error.code === 'not-found'
+          setFetches((current) => ({ ...current, [id]: missing ? 'missing' : 'error' }))
+        },
+      )
+    },
+    [onUnauthorized],
+  )
+
+  const searchOrders = useCallback(async (text: string) => {
+    const found = await ordersService.searchOrders(text)
+    setOrders((current) => found.reduce(upsert, current))
+    return found
+  }, [])
+
   const store = useMemo<OrdersStore>(
     () => ({
       status,
@@ -141,6 +213,11 @@ export function OrdersProvider({ children, onUnauthorized }: { children: ReactNo
       showSuccess: (message) => showNotice('success', message),
       showError,
       getOrder: (id) => orders.find((o) => o.id === id),
+      ensureRange,
+      rangeStatus: (range) => (covers(loaded, range) ? 'ready' : rangeErrors.has(rangeKey(range)) ? 'error' : 'loading'),
+      fetchOrder,
+      fetchStatus: (id) => fetches[id] ?? 'loading',
+      searchOrders,
       createOrder,
       updateOrder: (id, input, version) => run(id, 'Cambios guardados', () => ordersService.updateOrder(id, input, version)),
       addPayment: (id, amount) => run(id, 'Pago registrado', () => ordersService.addPayment(id, amount)),
@@ -148,7 +225,7 @@ export function OrdersProvider({ children, onUnauthorized }: { children: ReactNo
       addPhoto: (id, blob, kind) => run(id, 'Foto agregada', () => ordersService.addOrderPhoto(id, blob, kind)),
       removePhoto: (id, photoId) => run(id, 'Foto quitada', () => ordersService.removeOrderPhoto(id, photoId)),
     }),
-    [orders, status, savingIds, notice, run, showNotice, showError, createOrder],
+    [orders, status, savingIds, notice, run, showNotice, showError, createOrder, ensureRange, loaded, rangeErrors, fetchOrder, fetches, searchOrders],
   )
 
   return <OrdersContext.Provider value={store}>{children}</OrdersContext.Provider>

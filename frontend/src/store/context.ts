@@ -5,6 +5,7 @@ import type { Product, ProductInput } from '../types/product'
 import type { OrderRequest } from '../types/request'
 import type { PaletteId } from '../config/palettes'
 import type { CodeChallenge, SessionUser } from '../types/user'
+import type { DateRange } from '../services/ordersService'
 
 export type LoadStatus = 'loading' | 'ready' | 'error'
 
@@ -30,6 +31,21 @@ export type OrdersStore = {
   /** Muestra el aviso de error, o regresa a la entrada si la sesión ya no sirve. */
   showError: (error: unknown, fallback: string) => void
   getOrder: (id: string) => Order | undefined
+  /*
+    Al abrir solo se cargan los pedidos de 90 días atrás a un año adelante (initialRange).
+    Lo de fuera se pide con estas funciones y se junta con lo que ya hay: cada pedido está una
+    sola vez en memoria, así que un cambio se ve en todas las pantallas.
+  */
+  /** Pide los pedidos del rango si todavía no están. Se puede llamar varias veces: solo pide una. */
+  ensureRange: (range: DateRange) => void
+  /** ready cuando todo el rango está en memoria. */
+  rangeStatus: (range: DateRange) => LoadStatus
+  /** Pide un pedido que no está en memoria, por ejemplo uno viejo abierto desde un link. */
+  fetchOrder: (id: string) => void
+  /** missing si el servidor dice que no existe. */
+  fetchStatus: (id: string) => LoadStatus | 'missing'
+  /** Busca en todos los pedidos, no solo en los cargados. Lo que encuentra se queda en memoria. */
+  searchOrders: (text: string) => Promise<Order[]>
   /*
     Cada cambio regresa el pedido como quedó, o undefined si falló
     (en ese caso el aviso de error ya se muestra; quien llama no tiene que hacer nada).

@@ -4,7 +4,7 @@ import { getBlob } from './mock/photoStore'
 import { readStoredProducts, updateProduct } from './productsService'
 import { logout, requestLoginCode, verifyCode } from './authService'
 import { writeSession } from './session'
-import { addOrderPhoto, addPayment, createOrder, getOrder, getOrders, updateOrder, updateOrderStatus, removeOrderPhoto } from './ordersService'
+import { addOrderPhoto, addPayment, createOrder, getOrder, getOrders, getOrdersBetween, searchOrders, updateOrder, updateOrderStatus, removeOrderPhoto } from './ordersService'
 
 /** El pastel redondo de ejemplo con las opciones que se pidan por nombre, como "20 personas". */
 function cakeLine(optionNames: string[], quantity = 1): LineInput {
@@ -101,8 +101,25 @@ describe('ordersService', () => {
 
   it('guarda los pedidos aunque se recargue la página', async () => {
     const created = await createOrder(sampleInput())
-    const all = await getOrders()
+    const all = await getOrdersBetween({ from: new Date('2030-05-10T00:00:00Z'), to: new Date('2030-05-11T00:00:00Z') })
     expect(all.some((o) => o.id === created.id)).toBe(true)
+  })
+
+  it('al abrir solo trae de 90 días atrás a un año adelante, como la API', async () => {
+    const far = await createOrder(sampleInput())
+    const all = await getOrders()
+    expect(all.some((o) => o.id === far.id)).toBe(false)
+    expect(await getOrder(far.id)).toMatchObject({ id: far.id })
+  })
+
+  it('busca en todos los pedidos por nombre sin acentos o por parte del teléfono', async () => {
+    const old = await createOrder(sampleInput({ customer: { name: 'Zoé Prueba', phone: '55 1122 3344', channel: 'whatsapp' }, deliveryAt: new Date('2024-12-20T18:00:00Z') }))
+    const recent = await createOrder(sampleInput({ customer: { name: 'Zoé Prueba', phone: '55 1122 3344', channel: 'whatsapp' } }))
+    const byName = await searchOrders('ZOE PRUEBA')
+    expect(byName.map((o) => o.id)).toEqual([recent.id, old.id])
+    const byPhone = await searchOrders('1122 33')
+    expect(byPhone.map((o) => o.id)).toEqual([recent.id, old.id])
+    await expect(searchOrders(' a ')).rejects.toMatchObject({ code: 'invalid' })
   })
 
   it('edita un pedido sin tocar pagos ni estado', async () => {
