@@ -1,12 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { AlertIcon, BackIcon } from '../components/icons'
-import { LogoFull } from '../components/Logo'
+import { AlertIcon, BackIcon, CalendarIcon, InboxIcon, TodayIcon } from '../components/icons'
+import { LogoBadge, LogoFull } from '../components/Logo'
 import { Field, PasswordInput, PrimaryButton, SecondaryButton, TextInput } from '../components/ui'
 import { CODE_LENGTH, lastLoginMethod, MIN_PASSWORD_LENGTH, passwordError, type LoginMethod } from '../services/authService'
 import { errorMessage, ServiceError } from '../services/errors'
 import { isApiEnabled } from '../services/http'
 import { DEMO_PASSWORD } from '../services/mock/users'
-import { useSession } from '../store/context'
+import { useBrand, useSession } from '../store/context'
 import type { CodeChallenge } from '../types/user'
 
 /** login: entrar. signup: crear cuenta. reset: crear una contraseña nueva con un código. */
@@ -38,53 +38,103 @@ export function LoginScreen() {
   }
 
   return (
-    <main className="flex h-full flex-col gap-6 overflow-y-auto px-6 pt-12 pb-6 *:shrink-0">
-      <div className="flex justify-center">
-        <LogoFull />
+    <div className="flex h-full">
+      <BrandPanel />
+      <main className="flex h-full min-w-0 flex-1 flex-col overflow-y-auto px-6 pt-12 pb-6 lg:px-10 lg:py-10">
+        {/* En el celular el formulario va arriba; en computadora, centrado junto al panel. */}
+        <div className="mx-auto flex w-full max-w-[432px] flex-col gap-6 *:shrink-0 lg:my-auto lg:max-w-[400px]">
+          <div className="flex justify-center lg:hidden">
+            <LogoFull />
+          </div>
+
+          {signedOutReason && !challenge && (
+            <p role="alert" className="flex items-start gap-2 rounded-md bg-deposit-soft px-4 py-3 text-label font-normal text-deposit">
+              <AlertIcon size={18} className="mt-0.5 shrink-0" />
+              {signedOutReason}
+            </p>
+          )}
+
+          {challenge ? (
+            <CodeStep
+              mode={mode}
+              email={email}
+              signupPassword={newPassword}
+              challenge={challenge}
+              onResent={setChallenge}
+              resend={() => (mode === 'signup' ? requestSignupCode(name, shopName, email) : requestLoginCode(email))}
+              onBack={() => setChallenge(undefined)}
+            />
+          ) : mode === 'login' && method === 'password' ? (
+            <PasswordStep
+              email={email}
+              onEmail={setEmail}
+              onUseCode={() => setMethod('code')}
+              onForgot={() => changeMode('reset')}
+              onSignup={() => changeMode('signup')}
+            />
+          ) : (
+            <EmailStep
+              mode={mode}
+              name={name}
+              shopName={shopName}
+              email={email}
+              password={newPassword}
+              onName={setName}
+              onShopName={setShopName}
+              onEmail={setEmail}
+              onPassword={setNewPassword}
+              onMode={changeMode}
+              onUsePassword={() => setMethod('password')}
+              onSent={setChallenge}
+            />
+          )}
+        </div>
+      </main>
+    </div>
+  )
+}
+
+const BRAND_POINTS = [
+  { Icon: TodayIcon, text: 'Los pedidos del día y lo que falta cobrar.' },
+  { Icon: CalendarIcon, text: 'El calendario con la carga de cada día.' },
+  { Icon: InboxIcon, text: 'Un link para que tus clientes te pidan.' },
+]
+
+/**
+ * El panel del color de la pastelería que acompaña a la entrada en computadora. Explica en
+ * tres líneas qué hace la app, para quien llega sin conocerla. En el celular no se muestra.
+ */
+function BrandPanel() {
+  const { brand } = useBrand()
+  return (
+    <aside
+      aria-label="Sobre la app"
+      className="hidden w-[420px] shrink-0 flex-col justify-center gap-7 overflow-y-auto bg-primary p-12 text-white lg:flex xl:w-[520px] xl:p-14"
+    >
+      <div className="flex items-center gap-3">
+        <span className="rounded-md bg-surface p-0.5">
+          <LogoBadge />
+        </span>
+        <span className="font-heading text-section">{brand.name}</span>
       </div>
-
-      {signedOutReason && !challenge && (
-        <p role="alert" className="flex items-start gap-2 rounded-md bg-deposit-soft px-4 py-3 text-label font-normal text-deposit">
-          <AlertIcon size={18} className="mt-0.5 shrink-0" />
-          {signedOutReason}
-        </p>
-      )}
-
-      {challenge ? (
-        <CodeStep
-          mode={mode}
-          email={email}
-          signupPassword={newPassword}
-          challenge={challenge}
-          onResent={setChallenge}
-          resend={() => (mode === 'signup' ? requestSignupCode(name, shopName, email) : requestLoginCode(email))}
-          onBack={() => setChallenge(undefined)}
-        />
-      ) : mode === 'login' && method === 'password' ? (
-        <PasswordStep
-          email={email}
-          onEmail={setEmail}
-          onUseCode={() => setMethod('code')}
-          onForgot={() => changeMode('reset')}
-          onSignup={() => changeMode('signup')}
-        />
-      ) : (
-        <EmailStep
-          mode={mode}
-          name={name}
-          shopName={shopName}
-          email={email}
-          password={newPassword}
-          onName={setName}
-          onShopName={setShopName}
-          onEmail={setEmail}
-          onPassword={setNewPassword}
-          onMode={changeMode}
-          onUsePassword={() => setMethod('password')}
-          onSent={setChallenge}
-        />
-      )}
-    </main>
+      <p className="font-heading text-[32px] leading-[40px] font-bold xl:text-[36px] xl:leading-[44px]">Los pedidos de tu pastelería, en un solo lugar.</p>
+      <ul className="flex flex-col gap-3.5">
+        {BRAND_POINTS.map(({ Icon, text }) => (
+          <li key={text} className="flex items-center gap-3 text-[16px] leading-[22px] font-medium">
+            <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-md bg-white/15">
+              <Icon size={20} />
+            </span>
+            {text}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-6 text-caption">
+        Diseño y desarrollo:{' '}
+        <a href="https://danielolivo-omega.vercel.app/" target="_blank" rel="noopener noreferrer" className="font-bold text-white underline underline-offset-2">
+          Daniel Olivo
+        </a>
+      </p>
+    </aside>
   )
 }
 
