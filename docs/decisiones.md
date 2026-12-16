@@ -1173,3 +1173,43 @@ Borrar los datos y empezar con productos vacíos. Más simple, pero las pasteler
 Un cliente pidió hace un mes un pastel de 20 personas a $900. Hoy la pastelería subió ese tamaño a $1,000 y abre el pedido para cambiar la hora de entrega. ¿Qué precio debe quedar en el renglón y cómo lo garantizas?
 
 Debe quedar $900. Al abrir el pedido, la app manda ese renglón con `keepLineId` y sin producto ni opciones. `OrderService` busca el renglón dentro del mismo pedido y lo conserva tal cual, con su copia del nombre y de los precios. Solo los renglones nuevos o cambiados pasan por `LinePricing` con los precios actuales. Además, el servidor revisa que el renglón sea de ese pedido, para que nadie copie un renglón de otro pedido con precios viejos.
+
+## 31. La pantalla de Productos y su convivencia con la lista de precios
+
+16 de diciembre de 2026, fase 25, en la rama `productos`.
+
+### Decisión
+
+Ajustes tiene una sola entrada, Productos, en lugar de "Lista de precios" y "Catálogo". Cada producto se abre en su propia pantalla, con su foto, sus datos, su precio, sus grupos de opciones y, abajo, su catálogo de fotos.
+
+- Un grupo de opciones se edita dentro del borrador del producto. El editor se abre en la misma pantalla con `?grupo=<clave>` y su botón dice "Listo": regresa el grupo al borrador, pero nada se guarda hasta "Guardar cambios". Así se manda el producto completo en un solo `PUT`, como lo espera la API.
+- Mientras el producto tenga cambios sin guardar, su catálogo queda bloqueado con un aviso. Un modelo apunta a ids de opciones, y un grupo nuevo no tiene id hasta que el producto se guarda.
+- Un modelo del catálogo tiene una sola foto y escoge opciones del producto con botones por grupo. El precio de abajo dice "Desde" cuando el modelo deja el tamaño para el cliente.
+- Las ayudas de la pantalla se cierran con una equis y vuelven con un botón de info en el encabezado. Que están cerradas se recuerda en el navegador (`useHelp`).
+- Quien no es admin ve el producto sin poder cambiarlo, pero sí puede agregar fotos al catálogo, igual que en la API.
+- La lista de precios vieja sigue en el código, sin entrada en Ajustes, hasta la fase 26. La usan el formulario de pedidos, el formulario del link y la configuración inicial en modo muestra. En el link, los modelos ya muestran su precio y sus opciones como texto, y "Quiero uno así" abre el formulario vacío con la referencia al modelo.
+- El frontend ya no usa "mover producto": la lista se ordena por categoría y no tiene botones para subir o bajar. El endpoint sigue en la API.
+
+### Por qué
+
+Separar precios y catálogo obligaba a la pastelería a ir y venir entre dos pantallas para algo que piensa junto: "mis pasteles, cuánto cuestan y cómo se ven". Con todo dentro del producto, el catálogo siempre sabe de qué producto es cada foto.
+
+Guardar el grupo por separado habría necesitado endpoints para cada grupo y un producto a medias en la base mientras se edita. Con el borrador, el producto pasa de un estado válido a otro en una sola llamada, y el servidor revisa las reglas (un solo grupo define el precio) sobre el producto completo.
+
+El grupo va en la dirección (`?grupo=`) para que el botón de atrás del celular cierre el editor sin perder el producto. La pantalla del producto usa como `key` solo el id, así que abrir y cerrar el grupo no reinicia el borrador.
+
+Las pantallas viejas no se borraron de una vez porque el formulario de pedidos todavía cotiza con la lista de precios. Cambiar todo en una sola fase dejaba la rama sin poder tomar pedidos varios días.
+
+### Otras opciones
+
+Guardar cada grupo en cuanto se cierra su editor. Es lo que esperaría alguien acostumbrado a formularios cortos, pero cada guardado sería un `PUT` del producto entero y un error a la mitad dejaría cambios guardados y otros no.
+
+Abrir el editor del grupo en una hoja que sube desde abajo. En el celular, el botón de atrás cerraría la pantalla del producto y se perdería el borrador.
+
+Varias fotos por modelo. Se dejó para después porque necesita un cambio en la API y en el link.
+
+### Pregunta de entrevista
+
+La dueña agrega un grupo "Cobertura" a un producto y, antes de guardar, quiere agregar al catálogo un modelo con cobertura de fondant. ¿Por qué la app no la deja y qué tendría que cambiar para permitirlo?
+
+El grupo nuevo solo existe en el borrador, sin id. Un modelo guarda los ids de sus opciones, así que no hay nada que apuntar hasta que el servidor guarde el producto y regrese los ids. Para permitirlo habría que guardar el producto en automático al abrir el catálogo, o dejar que el modelo apunte a ids temporales y traducirlos al guardar todo junto. Las dos opciones complican el flujo; pedir que se guarde primero es más claro.
