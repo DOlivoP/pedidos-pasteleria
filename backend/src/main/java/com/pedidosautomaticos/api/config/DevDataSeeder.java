@@ -39,6 +39,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -57,6 +58,8 @@ public class DevDataSeeder implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DevDataSeeder.class);
     private static final ZoneId ZONE = ZoneId.of("America/Mexico_City");
+    /** La contraseña de prueba de Ana y Luis en desarrollo. También entran con código. */
+    static final String DEMO_PASSWORD = "pastel-de-prueba";
 
     private final ShopRepository shops;
     private final UserRepository users;
@@ -66,6 +69,7 @@ public class DevDataSeeder implements ApplicationRunner {
     private final ProductService products;
     private final LinePricing pricing;
     private final RequestMapper requestMapper;
+    private final PasswordEncoder passwordEncoder;
 
     public DevDataSeeder(
             ShopRepository shops,
@@ -75,7 +79,8 @@ public class DevDataSeeder implements ApplicationRunner {
             ProductRepository productRepository,
             ProductService products,
             LinePricing pricing,
-            RequestMapper requestMapper) {
+            RequestMapper requestMapper,
+            PasswordEncoder passwordEncoder) {
         this.shops = shops;
         this.users = users;
         this.orders = orders;
@@ -84,6 +89,7 @@ public class DevDataSeeder implements ApplicationRunner {
         this.products = products;
         this.pricing = pricing;
         this.requestMapper = requestMapper;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
@@ -95,6 +101,13 @@ public class DevDataSeeder implements ApplicationRunner {
         // Las solicitudes llegaron en la Fase 11, cuando la base de desarrollo ya tenía pedidos.
         if (requests.count() == 0) {
             shops.findBySlug("muestra").ifPresent(this::seedRequests);
+        }
+        // Las contraseñas llegaron en la Fase 35. Las cuentas de ejemplo que no tienen una reciben
+        // DEMO_PASSWORD, solo en desarrollo: el perfil prod no corre esta clase.
+        for (String email : new String[] {"ana@ejemplo.com", "luis@ejemplo.com"}) {
+            users.findByEmail(email)
+                    .filter(user -> !user.hasPassword())
+                    .ifPresent(user -> user.changePassword(passwordEncoder.encode(DEMO_PASSWORD)));
         }
     }
 
