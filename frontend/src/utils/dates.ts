@@ -1,6 +1,8 @@
 export const DAY_NAMES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
 export const DAY_SHORT = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 export const DAY_INITIALS = ['D', 'L', 'M', 'M', 'J', 'V', 'S']
+/** Las iniciales en el orden de los calendarios, que empiezan en lunes. */
+export const WEEK_INITIALS = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
 export const MONTHS = [
   'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
   'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
@@ -17,6 +19,16 @@ export function startOfDay(date: Date): Date {
 
 export function addDays(date: Date, days: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days, date.getHours(), date.getMinutes())
+}
+
+/** Cuántos días van desde el lunes: 0 el lunes, 6 el domingo. getDay() en cambio da 0 el domingo. */
+export function daysSinceMonday(date: Date): number {
+  return (date.getDay() + 6) % 7
+}
+
+/** El lunes de la semana de date, a la misma hora. */
+export function startOfWeek(date: Date): Date {
+  return addDays(date, -daysSinceMonday(date))
 }
 
 export function isSameDay(a: Date, b: Date): boolean {

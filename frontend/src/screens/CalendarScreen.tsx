@@ -7,7 +7,7 @@ import { ListSkeleton, LoadError, StateMessage } from '../components/states'
 import { SearchButton } from '../components/ui'
 import { navigate } from '../router'
 import { useOrders } from '../store/context'
-import { addDays, capitalize, DAY_INITIALS, DAY_NAMES, dateKey, formatLongDate, isSameDay, MONTHS, parseDateKey, startOfDay } from '../utils/dates'
+import { addDays, capitalize, DAY_NAMES, dateKey, daysSinceMonday, formatLongDate, isSameDay, MONTHS, parseDateKey, startOfDay, startOfWeek, WEEK_INITIALS } from '../utils/dates'
 import { ordersOnDay, pluralOrders, remainingTotal } from '../utils/orders'
 import { formatPrice } from '../utils/payments'
 import { useNow } from '../utils/useNow'
@@ -94,7 +94,7 @@ export function CalendarScreen({ day }: { day?: string }) {
               </div>
               <WeekdayHeader />
               <div className="flex gap-0.5">
-                {Array.from({ length: 7 }, (_, i) => addDays(selected, i - selected.getDay())).map((date) => (
+                {Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(selected), i)).map((date) => (
                   <DayCell key={dateKey(date)} {...cellProps(date)} />
                 ))}
               </div>
@@ -159,12 +159,12 @@ export function CalendarScreen({ day }: { day?: string }) {
   )
 }
 
-/** Las semanas del mes, con huecos (null) antes del día 1 y después del último. */
+/** Las semanas del mes, de lunes a domingo, con huecos (null) antes del día 1 y después del último. */
 function monthWeeks(date: Date): (Date | null)[][] {
   const year = date.getFullYear()
   const month = date.getMonth()
   const daysInMonth = new Date(year, month + 1, 0).getDate()
-  const cells: (Date | null)[] = Array.from({ length: new Date(year, month, 1).getDay() }, () => null)
+  const cells: (Date | null)[] = Array.from({ length: daysSinceMonday(new Date(year, month, 1)) }, () => null)
   for (let d = 1; d <= daysInMonth; d++) cells.push(new Date(year, month, d))
   while (cells.length % 7 !== 0) cells.push(null)
   return Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7))
@@ -173,7 +173,7 @@ function monthWeeks(date: Date): (Date | null)[][] {
 function WeekdayHeader() {
   return (
     <div className="flex gap-0.5" aria-hidden="true">
-      {DAY_INITIALS.map((d, i) => (
+      {WEEK_INITIALS.map((d, i) => (
         <div key={i} className="flex-1 basis-0 text-center text-caption leading-5 font-bold text-primary-ink">
           {d}
         </div>
