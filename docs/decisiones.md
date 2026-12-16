@@ -1554,3 +1554,40 @@ Una opción en Ajustes para elegir el día de inicio de semana. Sería otra pant
 ¿Por qué `(date.getDay() + 6) % 7` da los días desde el lunes?
 
 `getDay()` numera desde el domingo: domingo 0, lunes 1, sábado 6. Sumar 6 corre todo un lugar hacia atrás en una rueda de 7: el lunes queda en 7, que con `% 7` es 0, y el domingo en 6. Restar 1 no sirve, porque el domingo daría -1.
+
+## 41. La contraseña es una opción junto al código, y se crea con un código
+
+16 de diciembre de 2026, fase 35.
+
+### Decisión
+
+Cada cuenta puede tener una contraseña, además de entrar con código. Crear la cuenta sigue siendo solo con código.
+
+- `POST /api/auth/login` recibe correo y contraseña y regresa el JWT. Si el correo no existe, si no tiene contraseña o si no coincide, responde 401 con el mismo mensaje: "Correo o contraseña incorrectos." Cuando el correo no tiene contraseña, igual compara contra un hash falso, para que la respuesta tarde lo mismo.
+- `POST /api/auth/password` recibe correo, código y contraseña nueva. Con eso se crea la primera contraseña, se cambia y se recupera si se olvidó. Guarda el hash de BCrypt en `users.password_hash` (migración V14) y regresa el JWT.
+- La contraseña va de 8 caracteres a 72 bytes. Si no cumple, el código no se gasta y se puede probar con otra.
+- Entrar con contraseña tiene dos límites por hora: 20 intentos desde una IP y 10 a un mismo correo.
+- `SessionUser` dice si la persona ya tiene contraseña (`hasPassword`), para que la app ofrezca crearla o cambiarla.
+- En desarrollo, Ana y Luis tienen la contraseña de prueba de `DevDataSeeder.DEMO_PASSWORD`.
+
+### Por qué
+
+La decisión 9 descartó las contraseñas para no construir la recuperación. Pedir la contraseña nueva junto con un código resuelve eso: el código ya demuestra que el correo es de quien lo escribe, así que el mismo endpoint sirve para crear, cambiar y recuperar.
+
+Entrar con código depende de que llegue el correo. Brevo manda hasta 300 al día y caduca la clave si pasa 90 días sin usarse; con contraseña, la app sigue funcionando aunque el correo falle. También es más rápido para quien entra seguido.
+
+El límite por correo evita que alguien pruebe contraseñas para una sola cuenta cambiando de IP. El costo es que un atacante puede gastar los 10 intentos de una cuenta y dejarla una hora sin poder entrar con contraseña; la persona todavía puede entrar con código.
+
+### Otras opciones
+
+Cambiar todo a contraseña y recuperar con un enlace por correo. Es lo más común, pero quita la entrada con código y obliga a construir el enlace, su vencimiento y su pantalla.
+
+Pedir la contraseña anterior para cambiarla, con la sesión abierta. Protege si alguien toma el celular con la sesión abierta, pero no sirve a quien la olvidó, y habría dos flujos en lugar de uno.
+
+Argon2 en lugar de BCrypt. Es más moderno y Spring Security tiene un `PasswordEncoder` para él, pero BCrypt ya se usaba para los códigos, es el que más se ve en proyectos de Spring y sigue siendo seguro con un costo adecuado.
+
+### Pregunta de entrevista
+
+Si dos contraseñas iguales guardan hashes distintos, ¿cómo sabe BCrypt que la contraseña es correcta?
+
+Cada hash lleva adentro su sal y su costo: `$2a$10$` más 22 caracteres de sal y 31 de hash. `matches` lee la sal y el costo del hash guardado, vuelve a calcular el hash de lo que escribió la persona con esos mismos datos y compara. La sal distinta en cada hash hace que una tabla de hashes precalculados no sirva.

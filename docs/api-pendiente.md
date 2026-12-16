@@ -33,7 +33,9 @@ Cada función de `src/services/` corresponde a un endpoint. Cuando la API exista
 | `POST /api/auth/signup` `{ name, shopName, email }` | No | Hecho (Fase 10) | Manda el código. La cuenta y su pastelería se crean al confirmarlo. 409 si ya existe |
 | `POST /api/auth/code` `{ email }` | No | Hecho (Fase 10) | Manda un código para entrar. 404 si no hay cuenta, 429 si pasaron menos de 30 segundos desde el anterior |
 | `POST /api/auth/verify` `{ email, code }` | No | Hecho (Fase 10) | Regresa `{ token, user }` |
-| `GET /api/auth/me` | Sí | Hecho (Fase 10) | Regresa el usuario con su rol (desde la Fase 14), o 401 si el token venció o la persona ya no está en el equipo |
+| `POST /api/auth/login` `{ email, password }` | No | Hecho (Fase 35) | Regresa `{ token, user }`. 401 con el mismo mensaje si el correo no existe, no tiene contraseña o no coincide; 429 tras 20 intentos por hora desde una IP o 10 a un mismo correo. La app la usa desde la Fase 36 |
+| `POST /api/auth/password` `{ email, code, password }` | No | Hecho (Fase 35) | Crea o cambia la contraseña con un código de `/api/auth/code` y regresa `{ token, user }`. 400 si tiene menos de 8 caracteres o más de 72 bytes, y el código sigue sirviendo |
+| `GET /api/auth/me` | Sí | Hecho (Fase 10) | Regresa el usuario con su rol (desde la Fase 14) y `hasPassword` (desde la Fase 35), o 401 si el token venció o la persona ya no está en el equipo |
 
 El servidor guarda solo el hash del código, lo vence a los 10 minutos y lo borra al quinto intento fallido. Desde la Fase 15 se entra solo con correo, y el código sale por SMTP: a Mailpit en desarrollo y a la cuenta que diga el `.env` en producción (decisión 21). Si el correo no sale, la API responde 503 y no guarda el código. Con el perfil `dev` la respuesta también trae `demoCode` para que la app lo muestre.
 
