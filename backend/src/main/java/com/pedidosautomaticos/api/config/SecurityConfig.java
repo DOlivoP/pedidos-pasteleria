@@ -58,7 +58,7 @@ public class SecurityConfig {
 
     /** Rutas que se usan sin sesión: entrar, crear cuenta, la salud de la API y Swagger. */
     private static final String[] PUBLIC_PATHS = {
-        "/api/auth/signup", "/api/auth/code", "/api/auth/verify",
+        "/api/auth/signup", "/api/auth/code", "/api/auth/verify", "/api/auth/login", "/api/auth/password",
         // El link para clientes: la pastelería y su formulario.
         "/api/public/**",
         "/api/health",

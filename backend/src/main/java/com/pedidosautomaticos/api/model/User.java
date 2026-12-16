@@ -48,6 +48,10 @@ public class User {
     @Column(name = "removed_at")
     private Instant removedAt;
 
+    /** El hash de BCrypt de su contraseña. null si nunca creó una y entra solo con código. */
+    @Column(name = "password_hash", length = 60)
+    private String passwordHash;
+
     protected User() {
     }
 
@@ -89,6 +93,19 @@ public class User {
 
     public void changeRole(Role role) {
         this.role = role;
+    }
+
+    public String getPasswordHash() {
+        return passwordHash;
+    }
+
+    public boolean hasPassword() {
+        return passwordHash != null;
+    }
+
+    /** Guarda el hash, nunca la contraseña. Quien llama ya la pasó por el PasswordEncoder. */
+    public void changePassword(String passwordHash) {
+        this.passwordHash = passwordHash;
     }
 
     public boolean isRemoved() {

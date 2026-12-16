@@ -139,4 +139,100 @@ class AuthApiIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.shopName").value("Escribe el nombre de tu pastelería."));
     }
+
+    /** Crea la cuenta de Ana con código, sin contraseña. */
+    private void createAccount() throws Exception {
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON).content(SIGNUP))
+                .andExpect(status().isAccepted());
+        mockMvc.perform(post("/api/auth/verify").contentType(MediaType.APPLICATION_JSON).content(verifyBody(lastSentCode())))
+                .andExpect(status().isOk());
+    }
+
+    /** Pide un código para la cuenta que ya existe y regresa el que "se mandó". */
+    private String requestCode() throws Exception {
+        mockMvc.perform(post("/api/auth/code").contentType(MediaType.APPLICATION_JSON).content("{\"email\": \"ana@ejemplo.com\"}"))
+                .andExpect(status().isAccepted());
+        return lastSentCode();
+    }
+
+    private static String passwordBody(String code, String password) {
+        return "{\"email\": \"ana@ejemplo.com\", \"code\": \"" + code + "\", \"password\": \"" + password + "\"}";
+    }
+
+    private static String loginBody(String email, String password) {
+        return "{\"email\": \"" + email + "\", \"password\": \"" + password + "\"}";
+    }
+
+    @Test
+    void creaLaContrasenaConUnCodigoYDespuesEntraConElla() throws Exception {
+        createAccount();
+
+        String session = mockMvc.perform(post("/api/auth/password").contentType(MediaType.APPLICATION_JSON)
+                        .content(passwordBody(requestCode(), "tres leches 2026")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.hasPassword").value(true))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(codes.count()).isZero();
+
+        // Se guarda el hash de BCrypt, nunca la contraseña.
+        String hash = users.findByEmail("ana@ejemplo.com").orElseThrow().getPasswordHash();
+        assertThat(hash).startsWith("$2a$").doesNotContain("tres leches");
+
+        mockMvc.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + JsonPath.read(session, "$.token")))
+                .andExpect(jsonPath("$.hasPassword").value(true));
+
+        // El correo se escribe como sea: se normaliza igual que al pedir un código.
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(loginBody(" Ana@Ejemplo.com ", "tres leches 2026")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.name").value("Ana"))
+                .andExpect(jsonPath("$.token").isNotEmpty());
+
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(loginBody("ana@ejemplo.com", "tres leches 2025")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Correo o contraseña incorrectos."));
+    }
+
+    @Test
+    void daElMismoErrorSiElCorreoNoExisteONoTieneContrasena() throws Exception {
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(loginBody("nadie@ejemplo.com", "una contraseña")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Correo o contraseña incorrectos."));
+
+        // Ana existe, pero entra solo con código.
+        createAccount();
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(loginBody("ana@ejemplo.com", "una contraseña")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Correo o contraseña incorrectos."));
+    }
+
+    @Test
+    void laContrasenaVaDe8CaracteresA72BytesYElCodigoNoSeGastaSiNoSirve() throws Exception {
+        createAccount();
+        String code = requestCode();
+
+        mockMvc.perform(post("/api/auth/password").contentType(MediaType.APPLICATION_JSON).content(passwordBody(code, "pastel")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Usa al menos 8 caracteres."));
+
+        // 37 letras ñ: son 37 caracteres, pero 74 bytes en UTF-8.
+        mockMvc.perform(post("/api/auth/password").contentType(MediaType.APPLICATION_JSON).content(passwordBody(code, "ñ".repeat(37))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Esa contraseña es demasiado larga. Usa una más corta."));
+
+        // El mismo código sigue sirviendo con una contraseña válida.
+        mockMvc.perform(post("/api/auth/password").contentType(MediaType.APPLICATION_JSON).content(passwordBody(code, "ñ".repeat(36))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void sinElCodigoCorrectoNoCambiaLaContrasena() throws Exception {
+        createAccount();
+        String wrong = requestCode().equals("000000") ? "111111" : "000000";
+
+        mockMvc.perform(post("/api/auth/password").contentType(MediaType.APPLICATION_JSON).content(passwordBody(wrong, "tres leches 2026")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Ese código no es. Revisa los 6 números."));
+
+        assertThat(users.findByEmail("ana@ejemplo.com").orElseThrow().hasPassword()).isFalse();
+    }
 }

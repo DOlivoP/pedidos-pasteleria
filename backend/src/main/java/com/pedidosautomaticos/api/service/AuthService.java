@@ -3,7 +3,9 @@ package com.pedidosautomaticos.api.service;
 import com.pedidosautomaticos.api.dto.auth.AuthResponse;
 import com.pedidosautomaticos.api.dto.auth.CodeChallengeResponse;
 import com.pedidosautomaticos.api.dto.auth.CodeRequest;
+import com.pedidosautomaticos.api.dto.auth.PasswordLoginRequest;
 import com.pedidosautomaticos.api.dto.auth.SessionUser;
+import com.pedidosautomaticos.api.dto.auth.SetPasswordRequest;
 import com.pedidosautomaticos.api.dto.auth.SignupRequest;
 import com.pedidosautomaticos.api.dto.auth.VerifyRequest;
 import com.pedidosautomaticos.api.exception.ConflictException;
@@ -23,19 +25,22 @@ import com.pedidosautomaticos.api.security.AuthProperties;
 import com.pedidosautomaticos.api.security.CodeSender;
 import com.pedidosautomaticos.api.security.CurrentUserProvider;
 import com.pedidosautomaticos.api.security.TokenService;
+import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.HexFormat;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Entrar sin contraseña: la persona pide un código, le llega y lo escribe en la app. Si es
- * correcto, recibe un JWT. Crear una cuenta es igual, y la cuenta (con su pastelería) se crea
- * hasta que confirma el código, así nadie registra un correo que no es suyo.
+ * Dos formas de entrar. Con código: la persona pide un código, le llega al correo y lo escribe
+ * en la app. Con contraseña, si ya creó una (con un código, en setPassword). Las dos regresan un
+ * JWT. Crear una cuenta siempre es con código, y la cuenta (con su pastelería) se crea hasta que
+ * lo confirma, así nadie registra un correo que no es suyo.
  */
 @Service
 @Transactional
@@ -46,12 +51,17 @@ public class AuthService {
     static final Duration RESEND_AFTER = Duration.ofSeconds(30);
     static final int MAX_ATTEMPTS = 5;
     static final ZoneId DEFAULT_ZONE = ZoneId.of("America/Mexico_City");
+    static final int MIN_PASSWORD_LENGTH = 8;
+    static final int MAX_PASSWORD_BYTES = 72;
 
     static final String EXPIRED = "El código ya venció. Pide uno nuevo.";
     static final String WRONG_CODE = "Ese código no es. Revisa los 6 números.";
     static final String TOO_MANY_ATTEMPTS = "Fallaron demasiados intentos. Pide un código nuevo.";
     static final String REMOVED = "Ya no formas parte del equipo de esta pastelería. Pídele a un admin que te agregue otra vez.";
     static final String INVALID_EMAIL = "Escribe un correo válido, como ana@ejemplo.com.";
+    static final String WRONG_PASSWORD = "Correo o contraseña incorrectos.";
+    static final String SHORT_PASSWORD = "Usa al menos 8 caracteres.";
+    static final String LONG_PASSWORD = "Esa contraseña es demasiado larga. Usa una más corta.";
 
     // SecureRandom usa la fuente de azar del sistema operativo. Random sería predecible.
     private final SecureRandom random = new SecureRandom();
@@ -66,6 +76,8 @@ public class AuthService {
     private final CurrentUserProvider currentUser;
     private final AuthProperties properties;
     private final Clock clock;
+    // El hash de una contraseña que nadie tiene, para comparar cuando el correo no tiene cuenta.
+    private final String dummyHash;
 
     public AuthService(
             UserRepository users,
@@ -88,6 +100,9 @@ public class AuthService {
         this.currentUser = currentUser;
         this.properties = properties;
         this.clock = clock;
+        byte[] noise = new byte[32];
+        random.nextBytes(noise);
+        this.dummyHash = passwordEncoder.encode(HexFormat.of().formatHex(noise));
     }
 
     /** Manda un código para crear una cuenta. La cuenta todavía no existe. */
@@ -100,7 +115,7 @@ public class AuthService {
         return sendCode(email, shopName, request.name().trim(), shopName);
     }
 
-    /** Manda un código para entrar con una cuenta que ya existe. */
+    /** Manda un código para entrar con una cuenta que ya existe, o para crear o cambiar su contraseña. */
     public CodeChallengeResponse requestLoginCode(CodeRequest request) {
         EmailAddress email = parseEmail(request.email());
         User user = users.findByEmail(email.value())
@@ -120,6 +135,57 @@ public class AuthService {
     @Transactional(noRollbackFor = InvalidRequestException.class)
     public AuthResponse verify(VerifyRequest request) {
         EmailAddress email = parseEmail(request.email());
+        LoginCode pending = consumeCode(email, request.code());
+        return openSession(findOrCreate(email, pending));
+    }
+
+    /**
+     * Entrar con correo y contraseña. Cualquier falla da el mismo mensaje, para no decir si el
+     * correo tiene cuenta o contraseña. Y si no la tiene, igual se compara contra un hash falso:
+     * BCrypt tarda a propósito, y sin esa comparación un correo sin cuenta respondería mucho más
+     * rápido que uno con cuenta.
+     */
+    @Transactional(readOnly = true)
+    public AuthResponse loginWithPassword(PasswordLoginRequest request) {
+        EmailAddress email = parseEmail(request.email());
+        User user = users.findByEmail(email.value()).orElse(null);
+        String hash = user != null && user.hasPassword() ? user.getPasswordHash() : dummyHash;
+        boolean matches = passwordEncoder.matches(request.password(), hash);
+        if (user == null || !user.hasPassword() || !matches) {
+            throw new UnauthorizedException(WRONG_PASSWORD);
+        }
+        return openSession(user);
+    }
+
+    /**
+     * Crea o cambia la contraseña con un código del correo, y abre la sesión. Es también el
+     * "Olvidé mi contraseña": no pide la anterior porque el código ya demuestra que el correo es
+     * de quien lo escribe.
+     */
+    @Transactional(noRollbackFor = InvalidRequestException.class)
+    public AuthResponse setPassword(SetPasswordRequest request) {
+        EmailAddress email = parseEmail(request.email());
+        // Antes que el código: si la contraseña no sirve, el código sigue vivo para probar con otra.
+        checkPasswordRules(request.password());
+        LoginCode pending = consumeCode(email, request.code());
+        User user = findOrCreate(email, pending);
+        if (user.isRemoved()) {
+            throw new NotFoundException(REMOVED);
+        }
+        user.changePassword(passwordEncoder.encode(request.password()));
+        return openSession(user);
+    }
+
+    /** Quién es la persona del token. La app lo usa al abrir, para saber si su sesión sigue viva. */
+    @Transactional(readOnly = true)
+    public SessionUser me() {
+        User user = users.findById(currentUser.get().userId())
+                .orElseThrow(() -> new UnauthorizedException("Ya no existe esta cuenta. Entra de nuevo."));
+        return SessionUser.of(user);
+    }
+
+    /** Revisa el código y lo borra: un código sirve una sola vez. */
+    private LoginCode consumeCode(EmailAddress email, String code) {
         Instant now = clock.instant();
         LoginCode pending = codes.findByEmail(email.value()).orElse(null);
 
@@ -130,7 +196,7 @@ public class AuthService {
             throw new InvalidRequestException(EXPIRED);
         }
 
-        String typed = request.code().replaceAll("\\D", "");
+        String typed = code.replaceAll("\\D", "");
         if (!passwordEncoder.matches(typed, pending.getCodeHash())) {
             if (pending.failAttempt() >= MAX_ATTEMPTS) {
                 codes.delete(pending);
@@ -139,23 +205,35 @@ public class AuthService {
             throw new InvalidRequestException(WRONG_CODE);
         }
 
-        // Un código sirve una sola vez.
         codes.delete(pending);
+        return pending;
+    }
 
-        User user = users.findByEmail(email.value()).orElseGet(() -> createAccount(email, pending));
-        // El código se pudo pedir antes de que la dueña la quitara del equipo.
+    /** La cuenta del correo, o una nueva si el código era para crearla. */
+    private User findOrCreate(EmailAddress email, LoginCode pending) {
+        return users.findByEmail(email.value()).orElseGet(() -> createAccount(email, pending));
+    }
+
+    private AuthResponse openSession(User user) {
+        // El código o la contraseña pudieron servir antes de que la dueña la quitara del equipo.
         if (user.isRemoved()) {
             throw new NotFoundException(REMOVED);
         }
         return new AuthResponse(tokens.issue(user), SessionUser.of(user));
     }
 
-    /** Quién es la persona del token. La app lo usa al abrir, para saber si su sesión sigue viva. */
-    @Transactional(readOnly = true)
-    public SessionUser me() {
-        User user = users.findById(currentUser.get().userId())
-                .orElseThrow(() -> new UnauthorizedException("Ya no existe esta cuenta. Entra de nuevo."));
-        return SessionUser.of(user);
+    /**
+     * De 8 caracteres a 72 bytes. BCrypt solo usa los primeros 72 bytes: lo que sigue no cuenta,
+     * y dos contraseñas largas que empiezan igual serían la misma. Se cuentan bytes y no letras
+     * porque en UTF-8 una "ñ" ocupa dos bytes y un emoji, cuatro.
+     */
+    private static void checkPasswordRules(String password) {
+        if (password.codePointCount(0, password.length()) < MIN_PASSWORD_LENGTH) {
+            throw new InvalidRequestException(SHORT_PASSWORD);
+        }
+        if (password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+            throw new InvalidRequestException(LONG_PASSWORD);
+        }
     }
 
     private CodeChallengeResponse sendCode(EmailAddress email, String shopName, String signupName, String signupShopName) {
