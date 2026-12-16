@@ -1696,3 +1696,38 @@ Detectar el dispositivo en lugar del ancho. Una tablet girada o una ventana ango
 ¿Por qué el cambio entre celular y computadora depende del ancho de la ventana y no del tipo de dispositivo?
 
 Porque lo que importa es cuánto espacio hay, no qué aparato es. Una ventana angosta en la computadora no tiene lugar para la barra lateral, y una tablet horizontal sí. Con las clases de Tailwind (`lg:` desde 1024 px y `xl:` desde 1280 px) el navegador decide con CSS, sin código que adivine el dispositivo, y el cambio ocurre en vivo al cambiar el tamaño de la ventana.
+
+## 45. En computadora los pedidos son una tabla con el detalle en un panel
+
+### Decisión
+
+- Desde 1024 px, la pantalla de inicio es `OrdersDeskScreen`: una tabla con las columnas Entrega, Cliente, Productos y Pago, y dos pestañas. Hoy agrupa en Atrasados, Por entregar y Entregados; Próximos agrupa por día los siete días siguientes.
+- Al elegir un pedido, su detalle se abre en un panel de 440 px a la derecha, encima de la tabla. Se cierra con la equis o con Esc.
+- El cobro se abre en un cuadro al centro (`<dialog>` con `showModal`), con el saldo ya escrito.
+- La pestaña y el pedido abierto van en la dirección: `#/?vista=proximos&pedido=<id>`. Cambiar de pedido o de pestaña reemplaza la dirección en lugar de agregar una.
+- En el celular todo sigue igual. `useIsDesktop` decide qué componente se dibuja.
+- El boceto traía una tercera pestaña, "Por cobrar". No se hizo: lo que falta cobrar sigue en Resumen, y lo de hoy aparece en la línea de arriba de la tabla.
+
+### Por qué
+
+En el mostrador la pantalla es ancha, y una tabla deja ver de un vistazo la hora, el cliente, lo que pidió y lo que debe. El panel muestra el detalle sin perder la lista, así que se puede revisar un pedido tras otro sin ir y volver.
+
+Con la pestaña y el pedido en la dirección, recargar la página deja todo como estaba. Si cada clic agregara una entrada al historial, el botón de regresar recorrería uno por uno los pedidos que se vieron.
+
+Aquí no bastan las clases `lg:`. Una tabla y una lista de tarjetas son estructuras distintas, y dibujar las dos para esconder una repetiría cada pedido en la página. Los lectores de pantalla lo encontrarían dos veces, y las pruebas también. `useIsDesktop` usa `matchMedia` con el mismo corte de 1024 px.
+
+`<dialog>` con `showModal` ya trae lo que un cuadro de diálogo necesita: bloquea lo de atrás, deja el foco adentro y se cierra con Esc. Hacerlo a mano es fácil de dejar incompleto.
+
+### Otras opciones
+
+Una ruta propia para el detalle en computadora (`#/pedido/<id>` con la tabla atrás). El detalle quedaría ligado a la pantalla de Hoy, y la ruta del celular tendría dos significados.
+
+Dibujar la tabla y las tarjetas y esconder una con CSS. Es más simple de escribir, pero duplica la página, como se explicó arriba.
+
+Hacer también la pestaña Por cobrar. Sería un segundo lugar para lo mismo que ya está en Resumen.
+
+### Pregunta de entrevista
+
+¿Por qué toda la fila abre el pedido, pero el nombre del cliente además es un link?
+
+El clic en la fila es cómodo con el mouse, pero una fila de tabla no recibe el foco del teclado ni se anuncia como algo que se puede abrir. El link sí: se alcanza con Tab, se abre con Enter y el lector de pantalla dice el nombre del cliente. Así la tabla funciona igual con o sin mouse.
