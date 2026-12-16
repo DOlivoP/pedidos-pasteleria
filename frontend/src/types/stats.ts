@@ -1,0 +1,54 @@
+import type { Channel } from './order'
+
+/*
+  El Resumen, igual que StatsResponse de la API (GET /api/stats). Las fechas llegan como
+  "2026-12-14" y el servicio las convierte a Date.
+*/
+
+/** De lunes a domingo en el caso de la semana. */
+export type StatsPeriod = 'day' | 'week' | 'month' | 'year'
+
+/** Un número del periodo junto al del periodo anterior. */
+export type StatsTotals = {
+  /** Pedidos o pagos. */
+  count: number
+  amount: number
+  previousCount: number
+  previousAmount: number
+  /** Cuánto cambió el monto, redondeado. null si el periodo anterior fue cero. */
+  changePercent: number | null
+}
+
+export type ProductRow = { name: string; pieces: number; amount: number }
+
+export type ChannelRow = { channel: Channel; orders: number; amount: number }
+
+export type CustomerRow = { name: string; phone: string; orders: number; amount: number }
+
+export type TeamRow = {
+  name: string
+  ordersCreated: number
+  amountCreated: number
+  paymentsReceived: number
+  amountReceived: number
+}
+
+export type Stats = {
+  period: StatsPeriod
+  /** El primer día del periodo. */
+  from: Date
+  /** El último día del periodo, incluido. */
+  to: Date
+  /** Los pedidos no cancelados que se entregan en el periodo. */
+  sales: StatsTotals
+  /** Los pagos que se recibieron en el periodo, de cualquier pedido. */
+  collected: StatsTotals
+  /** Los 5 con más piezas. */
+  topProducts: ProductRow[]
+  /** Los cuatro canales siempre, aunque alguno esté en cero. */
+  channels: ChannelRow[]
+  /** Los 5 que más gastaron. */
+  topCustomers: CustomerRow[]
+  /** Ordenado por nombre. */
+  team: TeamRow[]
+}

@@ -1,0 +1,166 @@
+import type { Channel, Order } from '../types/order'
+import type { ChannelRow, CustomerRow, ProductRow, Stats, StatsPeriod, StatsTotals, TeamRow } from '../types/stats'
+import { addDays, startOfDay } from './dates'
+
+/*
+  Las cuentas del Resumen para el modo muestra. Son las mismas que hace StatsService en el
+  backend, con las mismas reglas, para que la pantalla se vea igual con o sin servidor:
+  - La venta cuenta por fecha de entrega y sin cancelados.
+  - El dinero cobrado cuenta por fecha del pago, de cualquier pedido.
+  - Los periodos van de la medianoche del primer día a la medianoche del día siguiente al último.
+*/
+
+export const TOP = 5
+
+/** El orden de Channel.values() en el backend. */
+const CHANNELS: Channel[] = ['whatsapp', 'facebook', 'in-person', 'link']
+
+/** Del día first (incluido) al día end (sin incluir), a medianoche. */
+export type Range = { first: Date; end: Date }
+
+/** Los días del periodo que contiene a date. */
+export function periodAround(period: StatsPeriod, date: Date): Range {
+  const day = startOfDay(date)
+  switch (period) {
+    case 'day':
+      return { first: day, end: addDays(day, 1) }
+    case 'week': {
+      // getDay() da 0 el domingo: se cuenta hacia atrás hasta el lunes.
+      const first = addDays(day, -((day.getDay() + 6) % 7))
+      return { first, end: addDays(first, 7) }
+    }
+    case 'month':
+      return { first: new Date(day.getFullYear(), day.getMonth(), 1), end: new Date(day.getFullYear(), day.getMonth() + 1, 1) }
+    case 'year':
+      return { first: new Date(day.getFullYear(), 0, 1), end: new Date(day.getFullYear() + 1, 0, 1) }
+  }
+}
+
+/** El periodo anterior del mismo tamaño: el mes antes de diciembre es noviembre completo. */
+export function periodBefore(period: StatsPeriod, range: Range): Range {
+  return periodAround(period, addDays(range.first, -1))
+}
+
+/** El siguiente: lo usan las flechas de la pantalla. */
+export function periodAfter(period: StatsPeriod, range: Range): Range {
+  return periodAround(period, range.end)
+}
+
+function inRange(date: Date, range: Range): boolean {
+  return date >= range.first && date < range.end
+}
+
+/**
+ * Cuánto cambió el monto contra el anterior. Redondea la mitad hacia afuera, como
+ * RoundingMode.HALF_UP en Java: -2.5 queda en -3 (Math.round daría -2).
+ */
+export function changePercent(now: number, before: number): number | null {
+  if (before === 0) return null
+  const percent = ((now - before) * 100) / before
+  return Math.sign(percent) * Math.round(Math.abs(percent))
+}
+
+function totals(now: { count: number; amount: number }, before: { count: number; amount: number }): StatsTotals {
+  return {
+    count: now.count,
+    amount: now.amount,
+    previousCount: before.count,
+    previousAmount: before.amount,
+    changePercent: changePercent(now.amount, before.amount),
+  }
+}
+
+function sales(orders: Order[], range: Range) {
+  const found = orders.filter((o) => o.status !== 'cancelled' && inRange(o.deliveryAt, range))
+  return { count: found.length, amount: sum(found.map((o) => o.totalPrice)) }
+}
+
+function payments(orders: Order[], range: Range) {
+  return orders.flatMap((o) => o.payments).filter((p) => inRange(p.paidAt, range))
+}
+
+function collected(orders: Order[], range: Range) {
+  const found = payments(orders, range)
+  return { count: found.length, amount: sum(found.map((p) => p.amount)) }
+}
+
+function sum(values: number[]): number {
+  return values.reduce((total, value) => total + value, 0)
+}
+
+/** Compara textos como String.compareTo de Java, letra por letra, para empatar en el mismo orden. */
+function byText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0
+}
+
+function topProducts(sold: Order[]): ProductRow[] {
+  const rows = new Map<string, ProductRow>()
+  for (const line of sold.flatMap((o) => o.lines)) {
+    const row = rows.get(line.productName) ?? { name: line.productName, pieces: 0, amount: 0 }
+    row.pieces += line.quantity
+    // Los renglones de antes de los productos no tienen precio: suman piezas pero no dinero.
+    row.amount += (line.unitPrice ?? 0) * line.quantity
+    rows.set(line.productName, row)
+  }
+  return [...rows.values()].sort((a, b) => b.pieces - a.pieces || byText(a.name, b.name)).slice(0, TOP)
+}
+
+function channels(sold: Order[]): ChannelRow[] {
+  return CHANNELS.map((channel) => {
+    const found = sold.filter((o) => o.customer.channel === channel)
+    return { channel, orders: found.length, amount: sum(found.map((o) => o.totalPrice)) }
+  })
+}
+
+function topCustomers(sold: Order[]): CustomerRow[] {
+  const rows = new Map<string, CustomerRow>()
+  for (const order of sold) {
+    const { name, phone } = order.customer
+    // Mismo nombre y mismo teléfono: la misma persona, como el GROUP BY del backend.
+    const key = `${name}\n${phone}`
+    const row = rows.get(key) ?? { name, phone, orders: 0, amount: 0 }
+    row.orders += 1
+    row.amount += order.totalPrice
+    rows.set(key, row)
+  }
+  return [...rows.values()].sort((a, b) => b.amount - a.amount || byText(a.name, b.name)).slice(0, TOP)
+}
+
+/** Lo que anotó y lo que cobró cada quien. Puede cobrar pedidos que anotó alguien más. */
+function team(sold: Order[], received: ReturnType<typeof payments>): TeamRow[] {
+  const rows = new Map<string, TeamRow>()
+  const rowOf = (user: { id: string; name: string }) => {
+    const row = rows.get(user.id) ?? { name: user.name, ordersCreated: 0, amountCreated: 0, paymentsReceived: 0, amountReceived: 0 }
+    rows.set(user.id, row)
+    return row
+  }
+  for (const order of sold) {
+    const row = rowOf(order.createdBy)
+    row.ordersCreated += 1
+    row.amountCreated += order.totalPrice
+  }
+  for (const payment of received) {
+    const row = rowOf(payment.receivedBy)
+    row.paymentsReceived += 1
+    row.amountReceived += payment.amount
+  }
+  return [...rows.values()].sort((a, b) => byText(a.name, b.name))
+}
+
+/** El Resumen del periodo que contiene a date, calculado con los pedidos que hay en el navegador. */
+export function computeStats(orders: Order[], period: StatsPeriod, date: Date): Stats {
+  const range = periodAround(period, date)
+  const previous = periodBefore(period, range)
+  const sold = orders.filter((o) => o.status !== 'cancelled' && inRange(o.deliveryAt, range))
+  return {
+    period,
+    from: range.first,
+    to: addDays(range.end, -1),
+    sales: totals(sales(orders, range), sales(orders, previous)),
+    collected: totals(collected(orders, range), collected(orders, previous)),
+    topProducts: topProducts(sold),
+    channels: channels(sold),
+    topCustomers: topCustomers(sold),
+    team: team(sold, payments(orders, range)),
+  }
+}

@@ -77,6 +77,11 @@ function validate(input: OrderInput): void {
   if (input.delivery.method === 'delivery' && !input.delivery.address.trim()) throw new ServiceError('invalid', 'Falta la dirección de entrega.')
 }
 
+/** Los pedidos guardados en este navegador, sin esperar. Para las cuentas del Resumen en modo muestra. */
+export function readStoredOrders(): Order[] {
+  return loadAll().map(orderFromDto)
+}
+
 export async function getOrders(): Promise<Order[]> {
   if (isApiEnabled()) return api.getOrders()
   await simulateNetwork()
