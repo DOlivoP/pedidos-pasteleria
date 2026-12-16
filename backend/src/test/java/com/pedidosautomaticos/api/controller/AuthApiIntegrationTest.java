@@ -179,7 +179,8 @@ class AuthApiIntegrationTest {
         assertThat(hash).startsWith("$2a$").doesNotContain("tres leches");
 
         mockMvc.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + JsonPath.read(session, "$.token")))
-                .andExpect(jsonPath("$.hasPassword").value(true));
+                .andExpect(jsonPath("$.hasPassword").value(true))
+                .andExpect(jsonPath("$.email").value("ana@ejemplo.com"));
 
         // El correo se escribe como sea: se normaliza igual que al pedir un código.
         mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(loginBody(" Ana@Ejemplo.com ", "tres leches 2026")))
