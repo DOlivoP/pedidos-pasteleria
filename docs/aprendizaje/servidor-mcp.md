@@ -18,7 +18,7 @@ Una conversación típica entre Claude y nuestra API:
 4. `tools/call` con `{"name": "pending_payments", "arguments": {}}`. El servidor corre la herramienta y regresa el resultado como texto.
 5. El modelo lee el resultado y le contesta al admin con sus palabras.
 
-El modelo nunca toca la base. Solo puede hacer lo que permiten las seis herramientas.
+El modelo nunca toca la base. Solo puede hacer lo que permiten las herramientas de `BakeryTools`.
 
 ### MCP o tool use
 

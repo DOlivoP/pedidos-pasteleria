@@ -1295,3 +1295,44 @@ Guardar varios modelos en la solicitud (`modelIds`). Es lo correcto si los clien
 En el paso "¿Qué vendes?", la dueña desmarca Cupcakes y marca Pays. La primera llamada (borrar los cupcakes) funciona y la segunda (crear el pay) falla por la red. ¿En qué estado queda la pastelería y qué ve ella?
 
 Queda sin cupcakes y sin pay, porque cada producto es una llamada aparte y no hay una transacción que las junte. La pantalla muestra el error, recarga la lista de productos y deja las marcas como estaban. Al volver a intentar, el plan se calcula otra vez contra la lista nueva: los cupcakes ya no existen, así que solo falta crear el pay.
+
+## 34. Las estadísticas del Resumen se calculan en el servidor
+
+15 de diciembre de 2026, fase 28.
+
+### Decisión
+
+`StatsService` calcula las estadísticas de la pestaña Resumen. Es el único lugar que las calcula: lo llaman `GET /api/stats` y la herramienta `sales_summary` del servidor MCP, y los dos regresan el mismo `StatsResponse`.
+
+- La venta de un periodo son los pedidos no cancelados que se entregan en él. El dinero cobrado son los pagos que se recibieron en él, también los de pedidos que después se cancelaron.
+- Los periodos son día, semana (de lunes a domingo), mes y año. Se calculan en días de calendario de la pastelería y se vuelven instantes con su zona horaria, a la medianoche.
+- La venta y el dinero cobrado traen el periodo anterior del mismo tamaño y el cambio en porcentaje, redondeado. Si el periodo anterior fue cero, el porcentaje es `null`.
+- PostgreSQL hace las cuentas. `StatsRepository` tiene siete consultas JPQL con `COUNT`, `SUM` y `GROUP BY`, y cada una regresa un record (una proyección) en lugar de entidades.
+- Los productos se agrupan por el nombre copiado en el renglón, y los clientes por nombre y teléfono.
+- El permiso (`@PreAuthorize` de solo la dueña) está en el servicio y no en el controlador, porque el MCP llama al servicio directo.
+
+### Por qué
+
+Un modelo de lenguaje no es confiable sumando listas largas. Si la herramienta del MCP le diera los pedidos y le pidiera sumarlos, la respuesta podría no coincidir con la pantalla. Con un solo cálculo, la dueña puede comparar lo que le dice la IA con la pestaña y ver el mismo número.
+
+Las cuentas en la base porque un año de pedidos son miles de filas con sus renglones y pagos. Con `SUM` y `GROUP BY`, PostgreSQL regresa unas cuantas filas y Hibernate no arma ningún `Order`.
+
+La fecha de entrega para la venta, porque así piensa la pastelería ("esta semana entregamos 12 pasteles") y coincide con el Calendario. El dinero va por la fecha del pago porque un anticipo de noviembre entró en noviembre, aunque el pastel se entregue en diciembre.
+
+Lo que anotó el equipo usa las mismas reglas que la venta, y lo que cobró las mismas que el dinero cobrado. Así la suma del equipo da exactamente los totales de arriba, y la dueña puede revisar una cuenta con la otra.
+
+### Otras opciones
+
+Traer los pedidos del periodo y sumarlos en Java con streams. Es más fácil de leer y de probar sin base, pero carga miles de objetos para regresar seis números.
+
+Contar la venta por la fecha en que se anotó el pedido. Mide la demanda, pero un pastel de boda anotado en enero para junio contaría como venta de enero.
+
+Agrupar los productos por su id. Se perderían los renglones de productos borrados, que conservan solo su nombre. A cambio, un producto al que le cambiaron el nombre sale dos veces en el periodo del cambio.
+
+Una tabla de clientes con id. Juntaría a "Mariana" y "mariana" con el mismo teléfono, pero cambia el formulario y los datos de todos los pedidos. Por ahora el nombre y el teléfono bastan.
+
+### Pregunta de entrevista
+
+Un pedido se entrega el domingo 20 de diciembre a las 11:30 de la noche en Ciudad de México. En la base está guardado como `2026-12-21T05:30:00Z`. ¿En qué semana cuenta y cómo lo decide el código?
+
+Cuenta en la semana del 14 al 20. `StatsPeriod` arma la semana en días de calendario (lunes 14 a lunes 21, sin incluir) y la convierte a instantes con la zona de la pastelería: el lunes 21 a la medianoche de México son las 06:00 en UTC. Las 05:30 UTC quedan antes de ese corte, así que el pedido entra. Si el código cortara a la medianoche de UTC, el pedido caería en la semana siguiente.

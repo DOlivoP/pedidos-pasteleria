@@ -78,6 +78,16 @@ Desde la Fase 24 los pedidos y solicitudes llevan `lines` en lugar de pasteles, 
 
 El rol se lee de la base en cada petición, así que un cambio o una baja cuentan de inmediato (decisión 20).
 
+### Resumen
+
+| Método y ruta | Estado | Qué hace |
+|---|---|---|
+| `GET /api/stats?period=week&date=2026-12-15` | Hecho (Fase 28) | Solo el admin. Las estadísticas del periodo (`day`, `week`, `month` o `year`) que contiene a `date`. Sin fecha, el de hoy; sin periodo, la semana |
+
+Responde las seis preguntas de la pestaña Resumen: pedidos y venta, dinero cobrado, los cinco productos con más piezas, los cuatro canales, los cinco clientes que más gastaron y lo que anotó y cobró cada persona del equipo. La venta y el dinero cobrado traen también el periodo anterior y el cambio en porcentaje (`null` si el anterior fue cero).
+
+La venta cuenta los pedidos no cancelados por su fecha de entrega. El dinero cobrado cuenta los pagos por la fecha en que se recibieron, también los de pedidos cancelados. La semana va de lunes a domingo, y los cortes se hacen a la medianoche de la zona horaria de la pastelería (decisión 34). La herramienta `sales_summary` del servidor MCP regresa la misma respuesta. La pantalla del frontend se construye en la Fase 29.
+
 ### Catálogo (`catalogService.ts`)
 
 | Método y ruta | Estado | Qué hace |
