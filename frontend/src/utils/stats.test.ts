@@ -128,5 +128,23 @@ describe('computeStats', () => {
     expect(stats.topProducts).toEqual([])
     expect(stats.channels).toHaveLength(4)
     expect(stats.team).toEqual([])
+    // Un solo día no lleva gráfica.
+    expect(stats.series).toEqual([])
+  })
+
+  it('la gráfica de la semana tiene los siete días', () => {
+    const { series } = computeStats(sampleOrders(), 'week', tuesday)
+    expect(series.map((p) => dateKey(p.date))).toEqual(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'])
+    // El martes el pastel; el miércoles solo el cancelado; el domingo a las 23:30 los cupcakes.
+    expect(series.map((p) => p.amount)).toEqual([0, 980, 0, 0, 0, 0, 360])
+    expect(series[1].orders).toBe(1)
+  })
+
+  it('la gráfica del año va mes por mes y suma la venta', () => {
+    const { series, sales } = computeStats(sampleOrders(), 'year', tuesday)
+    expect(series).toHaveLength(12)
+    expect(dateKey(series[0].date)).toBe('2026-01-01')
+    expect(series[11]).toEqual({ date: new Date(2026, 11, 1), orders: 4, amount: 3040 })
+    expect(series.reduce((total, p) => total + p.amount, 0)).toBe(sales.amount)
   })
 })

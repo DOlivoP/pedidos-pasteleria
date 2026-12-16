@@ -19,7 +19,10 @@ export type StatsTotals = {
   changePercent: number | null
 }
 
-export type ProductRow = { name: string; pieces: number; amount: number }
+/** La venta de un día, o de un mes en la gráfica del año (date es entonces el día 1). */
+export type SeriesPoint = { date: Date; orders: number; amount: number }
+
+export type ProductRow ={ name: string; pieces: number; amount: number }
 
 export type ChannelRow = { channel: Channel; orders: number; amount: number }
 
@@ -43,6 +46,11 @@ export type Stats = {
   sales: StatsTotals
   /** Los pagos que se recibieron en el periodo, de cualquier pedido. */
   collected: StatsTotals
+  /**
+   * Las barras de la gráfica: un día por barra en la semana y el mes, un mes por barra en el año,
+   * con ceros donde no hubo nada. Suman lo mismo que sales. En el periodo de un día va vacía.
+   */
+  series: SeriesPoint[]
   /** Los 5 con más piezas. */
   topProducts: ProductRow[]
   /** Los cuatro canales siempre, aunque alguno esté en cero. */

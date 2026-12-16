@@ -13,12 +13,21 @@ import { readStoredOrders } from './ordersService'
 */
 
 /** Como llega el JSON: las fechas son texto, "2026-12-14". */
-type StatsDto = Omit<Stats, 'from' | 'to'> & { from: string; to: string }
+type StatsDto = Omit<Stats, 'from' | 'to' | 'series'> & {
+  from: string
+  to: string
+  series: { date: string; orders: number; amount: number }[]
+}
 
 export async function getStats(period: StatsPeriod, date: Date): Promise<Stats> {
   if (isApiEnabled()) {
     const dto = await apiRequest<StatsDto>('GET', `/stats?period=${period}&date=${dateKey(date)}`)
-    return { ...dto, from: parseDateKey(dto.from)!, to: parseDateKey(dto.to)! }
+    return {
+      ...dto,
+      from: parseDateKey(dto.from)!,
+      to: parseDateKey(dto.to)!,
+      series: dto.series.map((p) => ({ ...p, date: parseDateKey(p.date)! })),
+    }
   }
   await simulateNetwork()
   requireOwner()

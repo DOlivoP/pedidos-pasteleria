@@ -8,8 +8,8 @@ import { ServiceError } from '../services/errors'
 import { getStats } from '../services/statsService'
 import { useSession } from '../store/context'
 import type { Channel } from '../types/order'
-import type { Stats, StatsPeriod, StatsTotals } from '../types/stats'
-import { capitalize, dateKey, formatDayMonth, formatLongDate, isSameDay, MONTHS } from '../utils/dates'
+import type { SeriesPoint, Stats, StatsPeriod, StatsTotals } from '../types/stats'
+import { capitalize, DAY_INITIALS, dateKey, formatDayMonth, formatLongDate, isSameDay, MONTHS } from '../utils/dates'
 import { formatPrice } from '../utils/payments'
 import { periodAfter, periodAround, periodBefore, type Range } from '../utils/stats'
 import { useHelp } from '../utils/useHelp'
@@ -135,7 +135,7 @@ export function StatsScreen() {
           No hay entregas ni pagos en estas fechas. Prueba con el periodo anterior o uno más largo.
         </StateMessage>
       ) : (
-        <StatsCards stats={load.stats} />
+        <StatsCards stats={load.stats} today={now} />
       )}
     </Layout>
   )
@@ -162,7 +162,7 @@ function OnlyOwner() {
   )
 }
 
-function StatsCards({ stats }: { stats: Stats }) {
+function StatsCards({ stats, today }: { stats: Stats; today: Date }) {
   const compareTo = previousLabel(stats.period, stats.from)
   const maxPieces = Math.max(1, ...stats.topProducts.map((p) => p.pieces))
   const channelOrders = stats.channels.reduce((sum, c) => sum + c.orders, 0)
@@ -177,6 +177,7 @@ function StatsCards({ stats }: { stats: Stats }) {
             {plural(stats.sales.count, 'pedido', 'pedidos')} · <Change totals={stats.sales} compareTo={compareTo} />
           </span>
         </div>
+        <SalesChart series={stats.series} period={stats.period} today={today} />
       </Card>
 
       <Card>
@@ -274,6 +275,55 @@ function StatsCards({ stats }: { stats: Stats }) {
         </Card>
       )}
     </>
+  )
+}
+
+const MONTH_INITIALS = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
+
+/**
+ * Las barras de la venta día por día (o mes por mes en el año). Sin librería: cada barra es un
+ * span con su altura en porcentaje. Para lectores de pantalla la gráfica entera es una imagen
+ * con su descripción, que dice el mejor día con palabras.
+ */
+function SalesChart({ series, period, today }: { series: SeriesPoint[]; period: StatsPeriod; today: Date }) {
+  const max = Math.max(0, ...series.map((p) => p.amount))
+  if (max === 0) return null
+
+  const byMonth = period === 'year'
+  const isNow = (date: Date) => (byMonth ? date.getFullYear() === today.getFullYear() && date.getMonth() === today.getMonth() : isSameDay(date, today))
+  const best = series.reduce((a, b) => (b.amount > a.amount ? b : a))
+  const bestText = byMonth
+    ? `El mejor mes fue ${MONTHS[best.date.getMonth()]}, con ${formatPrice(best.amount)}.`
+    : `El mejor día fue el ${formatLongDate(best.date).replace(/ de .*$/, '')}, con ${formatPrice(best.amount)}.`
+
+  // En el mes no caben 31 letras: solo el primer día, hoy y el último.
+  const label = (point: SeriesPoint, i: number): string => {
+    if (byMonth) return MONTH_INITIALS[point.date.getMonth()]
+    if (period === 'week') return DAY_INITIALS[point.date.getDay()]
+    if (isNow(point.date)) return 'Hoy'
+    return i === 0 || i === series.length - 1 ? String(point.date.getDate()) : ''
+  }
+
+  return (
+    <div role="img" aria-label={`Ventas por ${byMonth ? 'mes' : 'día'}. ${bestText}`} className="flex flex-col gap-1.5">
+      <div className={`flex h-28 items-end ${series.length > 20 ? 'gap-0.5' : 'gap-2'}`}>
+        {series.map((p) => (
+          <span
+            key={dateKey(p.date)}
+            className={`flex-1 rounded-t-[3px] ${p.amount === 0 ? 'bg-line' : isNow(p.date) ? 'bg-primary' : 'bg-primary/45'}`}
+            style={{ height: p.amount === 0 ? '4px' : `max(4px, ${Math.round((p.amount / max) * 100)}%)` }}
+          />
+        ))}
+      </div>
+      <div className={`flex ${series.length > 20 ? 'gap-0.5' : 'gap-2'}`}>
+        {series.map((p, i) => (
+          <span key={dateKey(p.date)} className="relative flex flex-1 justify-center">
+            <span className={`text-[11px] leading-[14px] whitespace-nowrap ${isNow(p.date) ? 'font-bold text-primary-ink' : 'text-ink-muted'}`}>{label(p, i)}</span>
+          </span>
+        ))}
+      </div>
+      <p className="text-label font-normal text-ink-muted">{bestText}</p>
+    </div>
   )
 }
 

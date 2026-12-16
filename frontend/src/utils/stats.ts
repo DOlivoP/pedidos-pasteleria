@@ -1,5 +1,5 @@
 import type { Channel, Order } from '../types/order'
-import type { ChannelRow, CustomerRow, ProductRow, Stats, StatsPeriod, StatsTotals, TeamRow } from '../types/stats'
+import type { ChannelRow, CustomerRow, ProductRow, SeriesPoint, Stats, StatsPeriod, StatsTotals, TeamRow } from '../types/stats'
 import { addDays, startOfDay } from './dates'
 
 /*
@@ -147,6 +147,21 @@ function team(sold: Order[], received: ReturnType<typeof payments>): TeamRow[] {
   return [...rows.values()].sort((a, b) => byText(a.name, b.name))
 }
 
+/**
+ * Las barras de la gráfica, como el GROUP BY por día o por mes del backend. Se recorre el periodo
+ * completo para que los días sin ventas también tengan su barra, en cero.
+ */
+function series(sold: Order[], period: StatsPeriod, range: Range): SeriesPoint[] {
+  if (period === 'day') return []
+  const next = (date: Date) => (period === 'year' ? new Date(date.getFullYear(), date.getMonth() + 1, 1) : addDays(date, 1))
+  const points: SeriesPoint[] = []
+  for (let date = range.first; date < range.end; date = next(date)) {
+    const found = sold.filter((o) => inRange(o.deliveryAt, { first: date, end: next(date) }))
+    points.push({ date, orders: found.length, amount: sum(found.map((o) => o.totalPrice)) })
+  }
+  return points
+}
+
 /** El Resumen del periodo que contiene a date, calculado con los pedidos que hay en el navegador. */
 export function computeStats(orders: Order[], period: StatsPeriod, date: Date): Stats {
   const range = periodAround(period, date)
@@ -158,6 +173,7 @@ export function computeStats(orders: Order[], period: StatsPeriod, date: Date): 
     to: addDays(range.end, -1),
     sales: totals(sales(orders, range), sales(orders, previous)),
     collected: totals(collected(orders, range), collected(orders, previous)),
+    series: series(sold, period, range),
     topProducts: topProducts(sold),
     channels: channels(sold),
     topCustomers: topCustomers(sold),
