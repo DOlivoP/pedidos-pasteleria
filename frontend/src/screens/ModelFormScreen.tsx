@@ -1,67 +1,63 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { CameraIcon } from '../components/icons'
-import { ExtrasPicker, FormSection, ProductsFields } from '../components/OrderFields'
 import { BlobPhoto, PhotoPicker, StoredPhoto } from '../components/photos'
 import { ListSkeleton, LoadError, StateMessage } from '../components/states'
-import { BackHeader, Field, inputClass, PrimaryButton, TextInput } from '../components/ui'
+import { BackHeader, ChipButton, Field, FormSection, inputClass, PrimaryButton, Switch, TextInput } from '../components/ui'
 import { goBack, navigate } from '../router'
-import { useCatalog, useOrders, usePrices, type PhotoDraft } from '../store/context'
+import { useCatalog, useOrders, useProducts, type PhotoDraft } from '../store/context'
 import type { CatalogModel } from '../types/catalog'
-import type { Order } from '../types/order'
+import type { OptionGroup, Product } from '../types/product'
+import { modelPriceLabel } from '../utils/linePrice'
 import { formatPrice } from '../utils/payments'
-import { emptyProduct, fromDraft, toDraft, type ProductDraft } from '../utils/productDraft'
-import { quoteOrder } from '../utils/quote'
 
 type Draft = {
   name: string
   description: string
-  products: ProductDraft[]
-  extras: string[]
+  productId: string | undefined
+  optionIds: string[]
   visible: boolean
   photo: PhotoDraft | undefined
 }
 
-function initialDraft(model: CatalogModel | undefined, order: Order | undefined, photoId: string | undefined): Draft {
+function initialDraft(model: CatalogModel | undefined, productId: string | undefined, photoId: string | undefined): Draft {
   if (model) {
-    return {
-      name: model.name,
-      description: model.description,
-      products: model.items.map(toDraft),
-      extras: [...model.extras],
-      visible: model.visible,
-      photo: { kind: 'stored', id: model.photoId, copy: false },
-    }
+    return { ...model, photo: { kind: 'stored', id: model.photoId, copy: false } }
   }
   return {
     name: '',
     description: '',
-    products: order ? order.items.map(toDraft) : [emptyProduct()],
-    extras: order ? [...order.extras] : [],
+    productId,
+    optionIds: [],
     visible: true,
     // La foto de un pedido se copia al guardar, para que borrarla del pedido no la quite del catálogo.
     photo: photoId ? { kind: 'stored', id: photoId, copy: true } : undefined,
   }
 }
 
-/** Crear o editar un modelo del catálogo. También se abre desde la foto de un pedido entregado. */
-export function ModelFormScreen({ id, fromOrder, photo }: { id?: string; fromOrder?: string; photo?: string }) {
-  const { status, retry, getModel } = useCatalog()
-  const { getOrder, status: ordersStatus, retry: retryOrders } = useOrders()
-  const model = id ? getModel(id) : undefined
-  const order = fromOrder ? getOrder(fromOrder) : undefined
+/**
+ * Crear o editar un modelo del catálogo de un producto. También se abre desde la foto de un
+ * pedido entregado; en ese caso todavía no se sabe de qué producto es y se escoge aquí.
+ */
+export function ModelFormScreen({ productId, id, fromOrder, photo }: { productId?: string; id?: string; fromOrder?: string; photo?: string }) {
+  const catalog = useCatalog()
+  const products = useProducts()
+  const orders = useOrders()
+  const model = id ? catalog.getModel(id) : undefined
+  const back = productId ? `/ajustes/productos/${encodeURIComponent(productId)}` : '/ajustes/productos'
 
-  const waiting = (id && !model && status === 'loading') || (fromOrder && !order && ordersStatus === 'loading')
-  // Si no cargó el catálogo (o el pedido de donde viene la foto), no sabemos si el modelo existe: se ofrece reintentar.
-  const failed = (id && !model && status === 'error') || (fromOrder && !order && ordersStatus === 'error')
-  if (waiting || failed || (id && !model)) {
+  // Lo que falta para abrir el formulario: el modelo, los productos y, si viene de un pedido, el pedido.
+  const needs = [...(id && !model ? [catalog] : []), ...(products.status !== 'ready' ? [products] : []), ...(fromOrder && !orders.getOrder(fromOrder) ? [orders] : [])]
+  const loading = needs.find((store) => store.status === 'loading')
+  const failed = needs.find((store) => store.status === 'error')
+  if (loading || failed || (id && !model)) {
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <BackHeader title="Modelo" fallback="/ajustes/catalogo" />
+        <BackHeader title="Modelo" fallback={back} />
         <div className="p-4">
-          {waiting ? (
-            <ListSkeleton label="Cargando el modelo…" />
+          {loading ? (
+            <ListSkeleton label="Cargando el modelo…" rows={3} />
           ) : failed ? (
-            <LoadError onRetry={status === 'error' ? retry : retryOrders} />
+            <LoadError onRetry={failed.retry} title="No pudimos cargar el modelo" message="Puede ser el internet. Tus fotos están guardadas." />
           ) : (
             <StateMessage icon={<CameraIcon size={28} />} title="No encontramos este modelo">
               Puede que alguien lo haya borrado.
@@ -71,49 +67,60 @@ export function ModelFormScreen({ id, fromOrder, photo }: { id?: string; fromOrd
       </div>
     )
   }
-  return <ModelForm model={model} initial={initialDraft(model, order, photo)} />
+  return <ModelForm model={model} initial={initialDraft(model, productId, photo)} back={back} />
 }
 
-function ModelForm({ model, initial }: { model: CatalogModel | undefined; initial: Draft }) {
+function ModelForm({ model, initial, back }: { model: CatalogModel | undefined; initial: Draft; back: string }) {
   const { save, remove } = useCatalog()
-  const { priceList } = usePrices()
+  const { products, getProduct } = useProducts()
   const [draft, setDraft] = useState<Draft>(initial)
-  const [errors, setErrors] = useState<{ name?: string; photo?: string }>({})
+  const [errors, setErrors] = useState<{ name?: string; photo?: string; product?: string }>({})
   const [saving, setSaving] = useState(false)
+  const product = draft.productId ? getProduct(draft.productId) : undefined
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     setDraft((d) => ({ ...d, [key]: value }))
-    if (key === 'name' || key === 'photo') setErrors((e) => ({ ...e, [key]: undefined }))
+    setErrors((e) => ({ ...e, [key === 'productId' ? 'product' : key]: undefined }))
   }
 
-  const items = useMemo(() => draft.products.map(fromDraft), [draft.products])
-  const price = priceList ? quoteOrder({ items, extras: draft.extras, delivery: { method: 'pickup' } }, priceList).total : undefined
+  function toggle(group: OptionGroup, optionId: string) {
+    const inGroup = new Set(group.options.map((o) => o.id))
+    setDraft((d) => {
+      if (d.optionIds.includes(optionId)) return { ...d, optionIds: d.optionIds.filter((id) => id !== optionId) }
+      // En un grupo de una sola opción, escoger otra reemplaza la anterior; tocar la escogida la quita.
+      const others = group.multiple ? d.optionIds : d.optionIds.filter((id) => !inGroup.has(id))
+      return { ...d, optionIds: [...others, optionId] }
+    })
+  }
 
   async function submit() {
     if (saving) return
-    const found = { name: draft.name.trim() ? undefined : 'Escribe el nombre del modelo.', photo: draft.photo ? undefined : 'Agrega una foto del modelo.' }
+    const found = {
+      name: draft.name.trim() ? undefined : 'Escribe el nombre del modelo.',
+      photo: draft.photo ? undefined : 'Agrega una foto del modelo.',
+      product: product ? undefined : 'Escoge de qué producto es.',
+    }
     setErrors(found)
-    if (found.name || !draft.photo) {
-      requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"], #modelo-foto-error')?.scrollIntoView({ block: 'center' }))
+    if (found.name || found.photo || found.product || !draft.photo || !product) {
+      requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"], [data-error]')?.scrollIntoView({ block: 'center' }))
       return
     }
     setSaving(true)
-    const saved = await save(model?.id, { name: draft.name, description: draft.description, items, extras: draft.extras, visible: draft.visible }, draft.photo)
+    const saved = await save(model?.id, { name: draft.name, description: draft.description, productId: product.id, optionIds: draft.optionIds, visible: draft.visible }, draft.photo)
     setSaving(false)
-    if (saved) {
-      if (model) goBack('/ajustes/catalogo')
-      else navigate('/ajustes/catalogo', { replace: true })
-    }
+    if (!saved) return
+    if (model) goBack(back)
+    else navigate(`/ajustes/productos/${encodeURIComponent(product.id)}`, { replace: true })
   }
 
   async function confirmDelete() {
-    if (!model || !window.confirm(`¿Borrar el modelo "${model.name}" y su foto? No se puede deshacer.`)) return
-    if (await remove(model.id)) goBack('/ajustes/catalogo')
+    if (!model || !window.confirm(`¿Quitar "${model.name}" del catálogo y borrar su foto? No se puede deshacer.`)) return
+    if (await remove(model.id)) goBack(back)
   }
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <BackHeader title={model ? 'Editar modelo' : 'Nuevo modelo'} fallback="/ajustes/catalogo" />
+      <BackHeader title={model ? 'Editar modelo' : 'Nuevo modelo'} fallback={back} />
       <form
         noValidate
         className="flex min-h-0 flex-1 flex-col"
@@ -123,6 +130,8 @@ function ModelForm({ model, initial }: { model: CatalogModel | undefined; initia
         }}
       >
         <div className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto px-4 pt-2 pb-6 *:shrink-0">
+          {product && initial.productId && <p className="-mt-1 text-label font-normal text-ink-muted">Catálogo de {product.name}</p>}
+
           <FormSection title="Foto">
             {draft.photo ? (
               <div className="flex flex-col gap-2">
@@ -131,13 +140,9 @@ function ModelForm({ model, initial }: { model: CatalogModel | undefined; initia
                 ) : (
                   <StoredPhoto id={draft.photo.id} alt="Foto del modelo" className="aspect-[4/3] w-full rounded-lg" />
                 )}
-                <PhotoPicker
-                  onPick={(blob) => set('photo', { kind: 'new', blob })}
-                  className="flex h-11 items-center justify-center gap-2 rounded-md border-[1.5px] border-line-strong bg-surface text-label"
-                >
+                <PhotoPicker onPick={(blob) => set('photo', { kind: 'new', blob })} className="flex h-11 items-center justify-center gap-2 rounded-md border-[1.5px] border-line-strong bg-surface text-label">
                   <CameraIcon size={18} /> Cambiar foto
                 </PhotoPicker>
-                {draft.photo.kind === 'new' && <p className="text-caption text-ink-muted">Vista previa. La foto se guarda cuando guardes el modelo.</p>}
               </div>
             ) : (
               <PhotoPicker
@@ -149,7 +154,7 @@ function ModelForm({ model, initial }: { model: CatalogModel | undefined; initia
               </PhotoPicker>
             )}
             {errors.photo && (
-              <p id="modelo-foto-error" className="text-label font-bold text-unpaid">
+              <p data-error className="text-label font-bold text-unpaid">
                 {errors.photo}
               </p>
             )}
@@ -157,52 +162,89 @@ function ModelForm({ model, initial }: { model: CatalogModel | undefined; initia
 
           <FormSection title="Datos">
             <Field label="Nombre" htmlFor="modelo-nombre" error={errors.name}>
-              <TextInput id="modelo-nombre" value={draft.name} invalid={!!errors.name} placeholder="Ej. Pastel de flores" onChange={(e) => set('name', e.target.value)} />
+              <TextInput id="modelo-nombre" value={draft.name} invalid={!!errors.name} placeholder="Ej. Unicornio" onChange={(e) => set('name', e.target.value)} />
             </Field>
             <Field label="Descripción" htmlFor="modelo-descripcion" hint="La ven tus clientes en el link.">
               <textarea id="modelo-descripcion" rows={3} value={draft.description} onChange={(e) => set('description', e.target.value)} className={`${inputClass} h-auto resize-none py-3`} />
             </Field>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={draft.visible}
-              onClick={() => set('visible', !draft.visible)}
-              className="flex min-h-12 items-center justify-between gap-3 rounded-md border border-line bg-surface px-4 text-left"
-            >
-              <span>
-                <span className="block font-bold">Mostrar en el link</span>
-                <span className="block text-caption text-ink-muted">{draft.visible ? 'Tus clientes lo ven.' : 'Oculto: solo lo ves tú.'}</span>
-              </span>
-              <span aria-hidden="true" className={`flex h-7 w-12 shrink-0 items-center rounded-pill p-0.5 ${draft.visible ? 'justify-end bg-primary' : 'justify-start bg-line-strong'}`}>
-                <span className="size-6 rounded-pill bg-white" />
-              </span>
-            </button>
           </FormSection>
 
-          <FormSection title="Qué lleva">
-            <ProductsFields products={draft.products} priceList={priceList} onChange={(products) => set('products', products)} />
-            <ExtrasPicker priceList={priceList} selected={draft.extras} onChange={(extras) => set('extras', extras)} />
+          {!initial.productId && (
+            <FormSection title="¿De qué producto es?">
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Producto">
+                {products.map((p) => (
+                  <ChipButton
+                    key={p.id}
+                    selected={p.id === draft.productId}
+                    onClick={() => {
+                      set('productId', p.id)
+                      set('optionIds', [])
+                    }}
+                  >
+                    {p.name}
+                  </ChipButton>
+                ))}
+              </div>
+              {errors.product && (
+                <p data-error className="text-label font-bold text-unpaid">
+                  {errors.product}
+                </p>
+              )}
+            </FormSection>
+          )}
+
+          {product && product.groups.length > 0 && <OptionsFields product={product} selected={draft.optionIds} onToggle={toggle} />}
+
+          <FormSection title="Link para clientes">
+            <Switch
+              label="Mostrar en tu link"
+              checked={draft.visible}
+              onChange={(visible) => set('visible', visible)}
+              description={draft.visible ? 'Tus clientes pueden pedir uno así.' : 'Oculto: solo lo ve tu equipo.'}
+            />
           </FormSection>
 
           {model && (
             <button type="button" onClick={() => void confirmDelete()} className="h-12 text-label text-unpaid">
-              Borrar modelo
+              Quitar del catálogo
             </button>
           )}
         </div>
 
         <div className="flex shrink-0 flex-col gap-2 border-t border-line bg-surface px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
-          {price !== undefined && (
+          {product && (
             <div className="flex items-baseline justify-between">
-              <span className="text-label">Precio con tu lista</span>
-              <span className="text-amount">{formatPrice(price)}</span>
+              <span className="text-label">Precio con estas opciones</span>
+              <span className="text-amount">{modelPriceLabel(product, draft.optionIds)}</span>
             </div>
           )}
           <PrimaryButton type="submit" disabled={saving}>
-            {saving ? 'Guardando…' : model ? 'Guardar cambios' : 'Agregar al catálogo'}
+            {saving ? 'Guardando…' : model ? 'Guardar modelo' : 'Agregar al catálogo'}
           </PrimaryButton>
         </div>
       </form>
     </div>
+  )
+}
+
+/** Las opciones del producto, por grupo. Un grupo sin escoger lo elige el cliente al pedir. */
+function OptionsFields({ product, selected, onToggle }: { product: Product; selected: string[]; onToggle: (group: OptionGroup, optionId: string) => void }) {
+  return (
+    <FormSection title="Lo que lleva">
+      <p className="-mt-2 text-label font-normal text-ink-muted">Lo que dejes sin escoger, como el tamaño, lo elige el cliente al pedir.</p>
+      {product.groups.map((group) => (
+        <div key={group.id} className="flex flex-col gap-2" role="group" aria-label={group.name}>
+          <div className="text-label">{group.name}</div>
+          <div className="flex flex-wrap gap-2">
+            {group.options.map((option) => (
+              <ChipButton key={option.id} selected={selected.includes(option.id)} onClick={() => onToggle(group, option.id)}>
+                {option.name}
+                {group.setsPrice ? ` · ${formatPrice(option.price)}` : option.price > 0 ? ` · +${formatPrice(option.price)}` : ''}
+              </ChipButton>
+            ))}
+          </div>
+        </div>
+      ))}
+    </FormSection>
   )
 }

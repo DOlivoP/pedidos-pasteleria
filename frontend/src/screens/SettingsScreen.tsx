@@ -7,15 +7,14 @@ import { errorMessage } from '../services/errors'
 import { deleteMyShop, getMyShop, type Shop } from '../services/shopService'
 import { useSession } from '../store/context'
 
-/** Ajustes: la cuenta, el link para clientes, la marca, la lista de precios, el equipo, la conexión con IA, cerrar sesión y borrar la pastelería. */
+/** Ajustes: la cuenta, el link para clientes, la marca, los productos, el equipo, la conexión con IA, cerrar sesión y borrar la pastelería. */
 export function SettingsScreen() {
   const { user, logout } = useSession()
   const isOwner = user?.role === 'owner'
-  // Personalizar y Conectar con IA son solo de la dueña. Los precios y el equipo los ve todo el equipo, aunque solo ella los cambia.
+  // Personalizar y Conectar con IA son solo de la dueña. Los productos y el equipo los ve todo el equipo, aunque solo ella los cambia.
   const links = [
     ...(isOwner ? [{ to: '/ajustes/marca', title: 'Personalizar', description: 'Nombre, logo, colores y link de tu pastelería' }] : []),
-    { to: '/ajustes/precios', title: 'Lista de precios', description: isOwner ? 'Lo que usa el precio sugerido de cada pedido' : 'Solo un admin la cambia' },
-    { to: '/ajustes/catalogo', title: 'Catálogo', description: 'Fotos de tus pasteles para que los clientes escojan' },
+    { to: '/ajustes/productos', title: 'Productos', description: isOwner ? 'Lo que vendes, con sus precios y su catálogo de fotos' : 'Lo que vende la pastelería y su catálogo' },
     { to: '/ajustes/equipo', title: 'Equipo', description: isOwner ? 'Quién trabaja contigo y qué puede hacer' : 'Quién trabaja en la pastelería' },
     ...(isOwner ? [{ to: '/ajustes/ia', title: 'Conectar con IA', description: 'Pregúntale a Claude por tus pedidos o pídele que los capture' }] : []),
   ]

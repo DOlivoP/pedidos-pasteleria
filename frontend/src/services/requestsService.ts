@@ -11,6 +11,7 @@ import { newId, readJson, simulateNetwork, writeJson } from './mock/network'
 import { createSampleRequests } from './mock/sampleRequests'
 import { readVisibleCatalog } from './catalogService'
 import { readStoredPriceList } from './pricesService'
+import { readStoredProducts } from './productsService'
 
 /*
   Solicitudes del link público. Las dos primeras funciones son públicas:
@@ -50,7 +51,7 @@ export async function getPublicShop(slug: string): Promise<PublicShop> {
   await simulateNetwork()
   requireShop(slug)
   const shop = readStoredShop()
-  return { slug, name: shop.name, palette: shop.palette, logoPhotoId: shop.logoPhotoId, priceList: readStoredPriceList(), catalog: readVisibleCatalog() }
+  return { slug, name: shop.name, palette: shop.palette, logoPhotoId: shop.logoPhotoId, priceList: readStoredPriceList(), products: readStoredProducts().filter((p) => p.visible), catalog: readVisibleCatalog() }
 }
 
 /**

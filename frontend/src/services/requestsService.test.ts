@@ -5,6 +5,7 @@ import { addDays, startOfDay } from '../utils/dates'
 import { logout, requestLoginCode, verifyCode } from './authService'
 import { createModel } from './catalogService'
 import { createOrder } from './ordersService'
+import { readStoredProducts } from './productsService'
 import { uploadPhoto, uploadPublicPhoto } from './photosService'
 import { getPublicShop, getRequests, rejectRequest, submitRequest } from './requestsService'
 import { writeSession } from './session'
@@ -107,13 +108,15 @@ describe('requestsService con catálogo y fotos', () => {
 
   async function model(visible = true) {
     const photoId = await uploadPhoto(new Blob([new Uint8Array(3)], { type: 'image/jpeg' }))
-    return createModel({ name: 'Flores', description: '', photoId, items: sampleInput().items, extras: [], visible })
+    return createModel({ name: 'Flores', description: '', photoId, productId: readStoredProducts()[0].id, optionIds: [], visible })
   }
 
-  it('el link muestra solo los modelos visibles', async () => {
+  it('el link muestra solo los modelos visibles, con los productos para describirlos', async () => {
     await model()
     await model(false)
-    expect((await getPublicShop(brand.slug)).catalog).toHaveLength(1)
+    const shop = await getPublicShop(brand.slug)
+    expect(shop.catalog).toHaveLength(1)
+    expect(shop.products.map((p) => p.name)).toEqual(['Pastel redondo', 'Pastel de plancha', 'Cupcakes'])
   })
 
   it('guarda el modelo elegido con el nombre del servidor y rechaza uno oculto', async () => {

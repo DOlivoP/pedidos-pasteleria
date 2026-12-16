@@ -4,7 +4,7 @@ import * as photosService from '../services/photosService'
 import type { CatalogModel } from '../types/catalog'
 import { CatalogContext, useOrders, type CatalogStore, type LoadStatus } from './context'
 
-/** El catálogo de modelos, para Ajustes y para pasar fotos de pedidos al catálogo. */
+/** El catálogo de modelos, para Ajustes > Productos y para pasar fotos de pedidos al catálogo. */
 export function CatalogProvider({ children }: { children: ReactNode }) {
   const { showSuccess, showError } = useOrders()
   const [models, setModels] = useState<CatalogModel[]>([])
@@ -89,6 +89,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
       save,
       remove,
       move,
+      forgetProduct: (productId) => setModels((list) => list.filter((m) => m.productId !== productId)),
     }),
     [status, models, save, remove, move],
   )

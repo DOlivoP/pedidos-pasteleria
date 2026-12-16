@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react'
 import type { CreateOrderInput, Order, OrderInput, OrderStatus, OrderPhoto } from '../types/order'
 import type { CatalogModel, CatalogModelInput } from '../types/catalog'
 import type { PriceList } from '../types/prices'
+import type { Product, ProductInput } from '../types/product'
 import type { OrderRequest } from '../types/request'
 import type { PaletteId } from '../config/palettes'
 import type { CodeChallenge, SessionUser } from '../types/user'
@@ -118,7 +119,7 @@ export function useRequests(): RequestsStore {
   return store
 }
 
-/** La foto de un modelo mientras se edita: una que ya está guardada o una nueva que aún no se sube. */
+/** La foto de un modelo o producto mientras se edita: una que ya está guardada o una nueva que aún no se sube. */
 export type PhotoDraft = { kind: 'stored'; id: string; copy: boolean } | { kind: 'new'; blob: Blob }
 
 export type CatalogStore = {
@@ -133,6 +134,8 @@ export type CatalogStore = {
   save: (id: string | undefined, fields: Omit<CatalogModelInput, 'photoId'>, photo: PhotoDraft) => Promise<CatalogModel | undefined>
   remove: (id: string) => Promise<boolean>
   move: (id: string, direction: -1 | 1) => Promise<void>
+  /** Quita de la lista los modelos de un producto que se acaba de borrar (el servidor ya los borró). */
+  forgetProduct: (productId: string) => void
 }
 
 export const CatalogContext = createContext<CatalogStore | null>(null)
@@ -140,6 +143,30 @@ export const CatalogContext = createContext<CatalogStore | null>(null)
 export function useCatalog(): CatalogStore {
   const store = useContext(CatalogContext)
   if (!store) throw new Error('useCatalog necesita estar dentro de <CatalogProvider>')
+  return store
+}
+
+/** La foto de un producto mientras se edita. A diferencia de un modelo, nunca viene de un pedido. */
+export type ProductPhotoDraft = { kind: 'stored'; id: string } | { kind: 'new'; blob: Blob }
+
+export type ProductsStore = {
+  status: LoadStatus
+  retry: () => void
+  products: Product[]
+  getProduct: (id: string) => Product | undefined
+  /**
+   * Crea (sin id) o cambia un producto completo. Sube la foto nueva antes de guardar; null es sin foto.
+   * Regresa el producto, o undefined si falló (el aviso ya se muestra).
+   */
+  save: (id: string | undefined, fields: Omit<ProductInput, 'photoId'>, photo: ProductPhotoDraft | null) => Promise<Product | undefined>
+  remove: (id: string) => Promise<boolean>
+}
+
+export const ProductsContext = createContext<ProductsStore | null>(null)
+
+export function useProducts(): ProductsStore {
+  const store = useContext(ProductsContext)
+  if (!store) throw new Error('useProducts necesita estar dentro de <ProductsProvider>')
   return store
 }
 

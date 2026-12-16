@@ -2,6 +2,7 @@ import type { PaletteId } from '../config/palettes'
 import type { CatalogModel } from './catalog'
 import type { Customer, DeliveryMethod, OrderItem } from './order'
 import type { PriceList } from './prices'
+import type { Product } from './product'
 import type { User } from './user'
 
 /*
@@ -49,7 +50,10 @@ export type PublicShop = {
   /** La paleta y el logo de la pastelería, para pintar el link con su marca. */
   palette: PaletteId
   logoPhotoId: string | null
+  // TODO fase 26: el formulario público todavía cotiza con la lista de precios del modo muestra.
   priceList: PriceList
+  /** Los productos visibles, para describir los modelos del catálogo. */
+  products: Product[]
   /** Solo los modelos visibles, en el orden del catálogo. */
   catalog: CatalogModel[]
 }

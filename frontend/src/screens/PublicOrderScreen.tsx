@@ -10,10 +10,10 @@ import { errorMessage, ServiceError } from '../services/errors'
 import * as requestsService from '../services/requestsService'
 import type { CatalogModel } from '../types/catalog'
 import type { OrderRequestInput, PublicShop } from '../types/request'
-import { describeItem, flavorLabel, tierLabel } from '../utils/orders'
 import * as photosService from '../services/photosService'
 import { addDays, combineDateTime, dateKey, formatLongDate, startOfDay } from '../utils/dates'
-import { emptyProduct, fromDraft, toDraft, type ProductDraft } from '../utils/productDraft'
+import { emptyProduct, fromDraft, type ProductDraft } from '../utils/productDraft'
+import { choose, modelPriceLabel } from '../utils/linePrice'
 import { formatPrice } from '../utils/payments'
 import { formatPhone, phoneDigits } from '../utils/phone'
 import { quoteOrder } from '../utils/quote'
@@ -100,11 +100,12 @@ function usePublicBrand(shop: PublicShop) {
   }, [shop, app])
 }
 
-function emptyDraft(model?: CatalogModel): Draft {
+// TODO fase 26: el formulario todavía arma pasteles y cupcakes; al escoger un modelo empieza vacío y solo lleva el modelo.
+function emptyDraft(): Draft {
   return {
     name: '', phone: '',
-    products: model ? model.items.map(toDraft) : [emptyProduct()],
-    extras: model ? [...model.extras] : [],
+    products: [emptyProduct()],
+    extras: [],
     design: '', day: '', time: '', method: 'pickup', address: '', photo: undefined,
   }
 }
@@ -142,7 +143,13 @@ function ShopHeader({ shop, title }: { shop: PublicShop; title: string }) {
   )
 }
 
-const pickupPrice = (model: CatalogModel, shop: PublicShop) => quoteOrder({ ...model, delivery: { method: 'pickup' } }, shop.priceList).total
+const productOf = (model: CatalogModel, shop: PublicShop) => shop.products.find((p) => p.id === model.productId)
+
+/** "$680" o "Desde $450" si el cliente todavía escoge el tamaño. */
+const modelPrice = (model: CatalogModel, shop: PublicShop) => {
+  const product = productOf(model, shop)
+  return product ? modelPriceLabel(product, model.optionIds) : ''
+}
 
 function PublicCatalog({ shop, onOpen, onCustom }: { shop: PublicShop; onOpen: (model: CatalogModel) => void; onCustom: () => void }) {
   return (
@@ -157,7 +164,7 @@ function PublicCatalog({ shop, onOpen, onCustom }: { shop: PublicShop; onOpen: (
                 <StoredPhoto id={model.photoId} alt="" className="aspect-square w-full" isPublic />
                 <span className="flex flex-col px-3 py-2">
                   <span className="font-bold">{model.name}</span>
-                  <span className="text-label font-normal text-ink-muted">desde {formatPrice(pickupPrice(model, shop))}</span>
+                  <span className="text-label font-normal text-ink-muted">{modelPrice(model, shop)}</span>
                 </span>
               </button>
             </li>
@@ -170,6 +177,23 @@ function PublicCatalog({ shop, onOpen, onCustom }: { shop: PublicShop; onOpen: (
         </SecondaryButton>
       </div>
     </div>
+  )
+}
+
+/** El producto del modelo y las opciones que trae. Lo que no trae lo escoge el cliente. */
+function ModelContents({ model, shop }: { model: CatalogModel; shop: PublicShop }) {
+  const product = productOf(model, shop)
+  if (!product) return null
+  const { chosen } = choose(product, model.optionIds)
+  return (
+    <>
+      <div>{product.name}</div>
+      {chosen.map(({ group, option }) => (
+        <div key={option.id} className="text-label font-normal text-ink-muted">
+          {group.name}: {option.name}
+        </div>
+      ))}
+    </>
   )
 }
 
@@ -187,26 +211,13 @@ function ModelSheet({ shop, model, onBack, onPick }: { shop: PublicShop; model: 
         {model.description && <p className="whitespace-pre-line">{model.description}</p>}
         <div className="flex flex-col gap-1 rounded-lg border border-line bg-surface p-4">
           <div className="text-label">Qué lleva</div>
-          {model.items.map((item, i) => (
-            <div key={i}>
-              <div>{describeItem(item)}</div>
-              {item.kind === 'cake' &&
-                item.tiers.map((tier, t) =>
-                  tier.flavor ? (
-                    <div key={t} className="text-label font-normal text-ink-muted">
-                      {tierLabel(t, item.tiers.length)}: {flavorLabel(tier.flavor, tier.filling)}
-                    </div>
-                  ) : null,
-                )}
-            </div>
-          ))}
-          {model.extras.length > 0 && <div>Con {model.extras.join(', ').toLocaleLowerCase('es-MX')}</div>}
+          <ModelContents model={model} shop={shop} />
         </div>
       </main>
       <div className="flex shrink-0 flex-col gap-2 border-t border-line bg-surface px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
         <div className="flex items-baseline justify-between">
           <span className="text-label">Precio aproximado</span>
-          <span className="text-amount">{formatPrice(pickupPrice(model, shop))}</span>
+          <span className="text-amount">{modelPrice(model, shop)}</span>
         </div>
         <PrimaryButton type="button" onClick={onPick}>
           Quiero uno así
@@ -227,7 +238,7 @@ function PublicForm({
   onBackToCatalog: (() => void) | undefined
   onRestart: () => void
 }) {
-  const [draft, setDraft] = useState<Draft>(() => emptyDraft(model))
+  const [draft, setDraft] = useState<Draft>(emptyDraft)
   const [errors, setErrors] = useState<Errors>({})
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState('')

@@ -9,13 +9,15 @@ import { useMemo, useSyncExternalStore } from 'react'
  *   #/nuevo?dia=…            Nuevo pedido (o ?solicitud=<id> para crearlo desde una solicitud)
  *   #/buscar?q=…             Buscar
  *   #/ajustes                Ajustes
- *   #/ajustes/precios        Lista de precios
  *   #/ajustes/marca          Personalizar: nombre, link, color y logo
  *   #/ajustes/equipo         Equipo: quién está y con qué rol
  *   #/ajustes/ia             Conectar con IA: la llave para el servidor MCP
- *   #/ajustes/catalogo       Catálogo de modelos
- *   #/ajustes/catalogo/nuevo Nuevo modelo (?pedido=<id>&foto=<id> para partir de la foto de un pedido)
- *   #/ajustes/catalogo/<id>  Editar un modelo
+ *   #/ajustes/productos                       Productos
+ *   #/ajustes/productos/nuevo                 Nuevo producto (?grupo=<clave> abre un grupo de opciones)
+ *   #/ajustes/productos/<id>                  Editar un producto (también con ?grupo=<clave>)
+ *   #/ajustes/productos/<id>/modelos/nuevo    Nuevo modelo del catálogo de ese producto
+ *   #/ajustes/productos/<id>/modelos/<id>     Editar un modelo
+ *   #/ajustes/catalogo/nuevo?pedido=&foto=    Nuevo modelo a partir de la foto de un pedido
  *   #/solicitudes            Bandeja de solicitudes
  *   #/solicitud/<id>         Una solicitud
  *   #/p/<slug>               Formulario público para clientes (sin sesión)
@@ -28,12 +30,12 @@ export type Route =
   | { name: 'new'; day?: string; requestId?: string }
   | { name: 'search'; q: string }
   | { name: 'settings' }
-  | { name: 'prices' }
   | { name: 'brand' }
   | { name: 'team' }
   | { name: 'ai' }
-  | { name: 'catalog' }
-  | { name: 'model'; id?: string; fromOrder?: string; photo?: string }
+  | { name: 'products' }
+  | { name: 'product'; id?: string; group?: string }
+  | { name: 'model'; productId?: string; id?: string; fromOrder?: string; photo?: string }
   | { name: 'requests' }
   | { name: 'request'; id: string }
   | { name: 'public'; slug: string }
@@ -65,13 +67,16 @@ function parse(hash: string): Route {
       if (parts[1]) return { name: 'public', slug: parts[1] }
       break
     case 'ajustes':
-      if (parts[1] === 'precios') return { name: 'prices' }
       if (parts[1] === 'marca') return { name: 'brand' }
       if (parts[1] === 'equipo') return { name: 'team' }
       if (parts[1] === 'ia') return { name: 'ai' }
+      if (parts[1] === 'productos' && parts[2] && parts[3] === 'modelos' && parts[4]) {
+        return { name: 'model', productId: parts[2], id: parts[4] === 'nuevo' ? undefined : parts[4] }
+      }
+      if (parts[1] === 'productos' && parts[2]) return { name: 'product', id: parts[2] === 'nuevo' ? undefined : parts[2], group: params.get('grupo') ?? undefined }
       if (parts[1] === 'catalogo' && parts[2] === 'nuevo') return { name: 'model', fromOrder: params.get('pedido') ?? undefined, photo: params.get('foto') ?? undefined }
-      if (parts[1] === 'catalogo' && parts[2]) return { name: 'model', id: parts[2] }
-      if (parts[1] === 'catalogo') return { name: 'catalog' }
+      // Lista de precios y Catálogo ahora viven dentro de Productos.
+      if (parts[1] === 'productos' || parts[1] === 'precios' || parts[1] === 'catalogo') return { name: 'products' }
       return { name: 'settings' }
   }
   return { name: 'today' }

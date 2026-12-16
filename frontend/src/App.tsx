@@ -8,9 +8,9 @@ import { CalendarScreen } from './screens/CalendarScreen'
 import { LoginScreen } from './screens/LoginScreen'
 import { OrderDetailScreen } from './screens/OrderDetailScreen'
 import { OrderFormScreen } from './screens/OrderFormScreen'
-import { CatalogScreen } from './screens/CatalogScreen'
 import { ModelFormScreen } from './screens/ModelFormScreen'
-import { PricesScreen } from './screens/PricesScreen'
+import { ProductFormScreen } from './screens/ProductFormScreen'
+import { ProductsScreen } from './screens/ProductsScreen'
 import { PublicOrderScreen } from './screens/PublicOrderScreen'
 import { RequestDetailScreen } from './screens/RequestDetailScreen'
 import { RequestsScreen } from './screens/RequestsScreen'
@@ -26,6 +26,7 @@ import { useBrand, useSession } from './store/context'
 import { OrdersProvider } from './store/OrdersProvider'
 import { CatalogProvider } from './store/CatalogProvider'
 import { PricesProvider } from './store/PricesProvider'
+import { ProductsProvider } from './store/ProductsProvider'
 import { RequestsProvider } from './store/RequestsProvider'
 import { SessionProvider } from './store/SessionProvider'
 
@@ -46,18 +47,19 @@ function CurrentScreen() {
       return <SearchScreen initialQuery={route.q} />
     case 'settings':
       return <SettingsScreen />
-    case 'prices':
-      return <PricesScreen />
     case 'brand':
       return <BrandScreen />
     case 'team':
       return <TeamScreen />
     case 'ai':
       return <AiConnectionScreen />
-    case 'catalog':
-      return <CatalogScreen />
+    case 'products':
+      return <ProductsScreen />
+    case 'product':
+      // La clave no incluye el grupo: abrir un grupo no debe borrar el borrador del producto.
+      return <ProductFormScreen key={route.id ?? 'nuevo'} id={route.id} group={route.group} />
     case 'model':
-      return <ModelFormScreen key={route.id ?? `nuevo-${route.photo ?? ''}`} id={route.id} fromOrder={route.fromOrder} photo={route.photo} />
+      return <ModelFormScreen key={route.id ?? `nuevo-${route.productId ?? ''}-${route.photo ?? ''}`} productId={route.productId} id={route.id} fromOrder={route.fromOrder} photo={route.photo} />
     case 'requests':
       return <RequestsScreen />
     case 'request':
@@ -116,8 +118,10 @@ function Shell() {
       <PricesProvider>
         <RequestsProvider onUnauthorized={expire}>
           <CatalogProvider>
-            <Main />
-            <Toast />
+            <ProductsProvider>
+              <Main />
+              <Toast />
+            </ProductsProvider>
           </CatalogProvider>
         </RequestsProvider>
       </PricesProvider>

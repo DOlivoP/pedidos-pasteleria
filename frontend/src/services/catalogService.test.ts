@@ -3,8 +3,12 @@ import type { CatalogModelInput } from '../types/catalog'
 import { requestLoginCode, verifyCode } from './authService'
 import { createModel, deleteModel, getCatalog, moveModel, readVisibleCatalog, updateModel } from './catalogService'
 import { getBlob } from './mock/photoStore'
+import { readStoredProducts } from './productsService'
 import { uploadPhoto } from './photosService'
 import { writeSession } from './session'
+
+/** El Pastel redondo de ejemplo: Tamaño, Sabor del pan, Relleno y Extras. */
+const cake = () => readStoredProducts()[0]
 
 const jpeg = () => new Blob([new Uint8Array(4)], { type: 'image/jpeg' })
 
@@ -13,8 +17,8 @@ async function input(overrides: Partial<CatalogModelInput> = {}): Promise<Catalo
     name: ' Pastel de flores ',
     description: 'Betún blanco con flores.',
     photoId: await uploadPhoto(jpeg()),
-    items: [{ kind: 'cake', people: 20, shape: 'round', tiers: [{ flavor: 'Vainilla', filling: 'Fresa' }] }],
-    extras: [],
+    productId: cake().id,
+    optionIds: [cake().groups[1].options[0].id],
     visible: true,
     ...overrides,
   }
@@ -40,9 +44,27 @@ describe('catalogService', () => {
     await expect(createModel(await input({ photoId: '' }))).rejects.toMatchObject({ message: 'Agrega una foto del modelo.' })
   })
 
-  it('el link solo ve los modelos visibles', async () => {
+  it('pide un producto que exista y opciones de ese producto', async () => {
+    await expect(createModel(await input({ productId: 'otro' }))).rejects.toThrow('Ese producto ya no existe. Recarga y vuelve a intentarlo.')
+    const cupcakeOption = readStoredProducts()[2].groups[0].options[0].id
+    await expect(createModel(await input({ optionIds: [cupcakeOption] }))).rejects.toThrow('Una de las opciones ya no existe en Pastel redondo.')
+    const [small, big] = cake().groups[0].options
+    await expect(createModel(await input({ optionIds: [small.id, big.id] }))).rejects.toThrow('En Pastel redondo solo se escoge una opción de Tamaño.')
+  })
+
+  it('puede dejar el tamaño sin escoger y guarda las opciones en el orden de los grupos', async () => {
+    const [, flavors, fillings] = cake().groups
+    const model = await createModel(await input({ optionIds: [fillings.options[0].id, flavors.options[1].id] }))
+    expect(model.optionIds).toEqual([flavors.options[1].id, fillings.options[0].id])
+  })
+
+  it('el link solo ve los modelos visibles de productos visibles', async () => {
     await createModel(await input())
     await createModel(await input({ name: 'Oculto', visible: false }))
+    await createModel(await input({ name: 'De cupcakes', productId: readStoredProducts()[2].id, optionIds: [] }))
+    expect(readVisibleCatalog().map((m) => m.name)).toEqual(['Pastel de flores', 'De cupcakes'])
+    const products = readStoredProducts()
+    window.localStorage.setItem('pedidos.products.v1', JSON.stringify(products.map((p, i) => (i === 2 ? { ...p, visible: false } : p))))
     expect(readVisibleCatalog().map((m) => m.name)).toEqual(['Pastel de flores'])
   })
 
@@ -84,8 +106,8 @@ describe('catalogService con la API', () => {
       name: ' Pastel de flores ',
       description: '',
       photoId: 'f1',
-      items: [{ kind: 'cupcake', quantity: 12, flavor: 'Chocolate', filling: '' }],
-      extras: [],
+      productId: 'p1',
+      optionIds: ['o1'],
       visible: true,
     }
 
@@ -95,7 +117,7 @@ describe('catalogService con la API', () => {
     await createModel(model)
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/catalog')
-    expect(JSON.parse(init.body).name).toBe('Pastel de flores')
+    expect(JSON.parse(init.body)).toMatchObject({ name: 'Pastel de flores', productId: 'p1', optionIds: ['o1'] })
   })
 
   it('mueve y borra con su endpoint', async () => {
