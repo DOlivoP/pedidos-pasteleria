@@ -1336,3 +1336,41 @@ Una tabla de clientes con id. Juntaría a "Mariana" y "mariana" con el mismo tel
 Un pedido se entrega el domingo 20 de diciembre a las 11:30 de la noche en Ciudad de México. En la base está guardado como `2026-12-21T05:30:00Z`. ¿En qué semana cuenta y cómo lo decide el código?
 
 Cuenta en la semana del 14 al 20. `StatsPeriod` arma la semana en días de calendario (lunes 14 a lunes 21, sin incluir) y la convierte a instantes con la zona de la pastelería: el lunes 21 a la medianoche de México son las 06:00 en UTC. Las 05:30 UTC quedan antes de ese corte, así que el pedido entra. Si el código cortara a la medianoche de UTC, el pedido caería en la semana siguiente.
+
+## 35. La pantalla Resumen muestra solo lo que calcula el servidor
+
+15 de diciembre de 2026, fase 29.
+
+### Decisión
+
+La pestaña Resumen lee `GET /api/stats` a través de `statsService.getStats(period, date)`. En modo muestra, `utils/stats.ts` hace las mismas cuentas con los pedidos guardados en el navegador, y sus pruebas usan los mismos pedidos y esperan los mismos números que la prueba de integración del backend.
+
+- La pantalla muestra las seis tarjetas que responde la API: ventas, dinero que entró, lo que más se vende, de dónde vienen, clientes y equipo. Quedan fuera las partes del boceto que el servidor no calcula: la gráfica por día o por mes, lo que falta por cobrar, los sabores favoritos, clientes nuevos contra los que repiten y las solicitudes aceptadas.
+- Los productos van por piezas, como los ordena el servidor, sin el selector "por dinero / por cantidad".
+- El periodo se cambia con las flechas y con el selector Día, Semana, Mes y Año. La flecha hacia adelante se apaga cuando el periodo ya incluye hoy.
+- La pestaña solo aparece para la dueña. Si alguien del equipo abre `#/resumen`, ve un aviso y la app no pide los datos.
+- La semana va de lunes a domingo aunque el Calendario empiece en domingo. La pantalla escribe las fechas exactas ("14 al 20 de diciembre").
+
+### Por qué
+
+Si el modo muestra calculara distinto que el servidor, la demo enseñaría números que la app real nunca daría. Las pruebas con los mismos casos amarran las dos versiones: si una regla cambia en un lado y no en el otro, una prueba falla.
+
+Las partes que faltan necesitan consultas nuevas en el backend. Sacarlas del boceto con datos inventados o calcularlas solo en el navegador rompería la regla de la decisión 34: un solo cálculo para la pantalla y para la IA.
+
+Reordenar por dinero los cinco productos con más piezas daría una lista engañosa: podría faltar un producto que vendió poco pero caro.
+
+Esconder la pestaña al equipo evita una pantalla que siempre respondería 403. El aviso sigue ahí por si alguien llega con un link guardado.
+
+### Otras opciones
+
+Pedir los pedidos con `getOrders` y calcular el Resumen siempre en el navegador. Funciona en los dos modos sin endpoint nuevo, pero descarga todos los pedidos y deja dos cálculos que pueden diferir del de la IA.
+
+Agregar ya la gráfica por día. Es lo que más le sirve a una pastelería, pero pide otra consulta (`GROUP BY` por día en la zona de la pastelería) y otra respuesta. Queda como fase aparte.
+
+Guardar el periodo en la dirección (`#/resumen?periodo=mes`). Permitiría compartir el link y volver con el botón de atrás al periodo anterior. Por ahora vive en el estado de la pantalla.
+
+### Pregunta de entrevista
+
+¿Cómo te aseguras de que el modo sin servidor y la API den el mismo número?
+
+Con las mismas reglas escritas dos veces y una prueba en cada lado con los mismos datos y los mismos resultados esperados: el pedido del domingo a las 23:30, el cancelado con anticipo, el periodo anterior en cero. Lo que no se puede compartir es el código, porque uno es SQL y el otro TypeScript, así que la prueba es el contrato. Un detalle que apareció al copiarlas: Java redondea con `HALF_UP` y `Math.round` de JavaScript no redondea igual los negativos (-2.5 da -2), así que hubo que escribir el redondeo a mano.
