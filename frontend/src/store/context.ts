@@ -5,7 +5,7 @@ import type { Product, ProductInput } from '../types/product'
 import type { OrderRequest } from '../types/request'
 import type { PaletteId } from '../config/palettes'
 import type { CodeChallenge, SessionUser } from '../types/user'
-import type { DateRange } from '../services/ordersService'
+import type { DateRange, UnpaidOrders } from '../services/ordersService'
 
 export type LoadStatus = 'loading' | 'ready' | 'error'
 
@@ -46,6 +46,8 @@ export type OrdersStore = {
   fetchStatus: (id: string) => LoadStatus | 'missing'
   /** Busca en todos los pedidos, no solo en los cargados. Lo que encuentra se queda en memoria. */
   searchOrders: (text: string) => Promise<Order[]>
+  /** Lo que falta por cobrar en toda la pastelería. Los pedidos que llegan se quedan en memoria. */
+  fetchUnpaid: () => Promise<UnpaidOrders>
   /*
     Cada cambio regresa el pedido como quedó, o undefined si falló
     (en ese caso el aviso de error ya se muestra; quien llama no tiene que hacer nada).

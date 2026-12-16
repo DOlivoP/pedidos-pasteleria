@@ -199,6 +199,12 @@ export function OrdersProvider({ children, onUnauthorized }: { children: ReactNo
     return found
   }, [])
 
+  const fetchUnpaid = useCallback(async () => {
+    const unpaid = await ordersService.getUnpaidOrders()
+    setOrders((current) => unpaid.orders.reduce(upsert, current))
+    return unpaid
+  }, [])
+
   const store = useMemo<OrdersStore>(
     () => ({
       status,
@@ -218,6 +224,7 @@ export function OrdersProvider({ children, onUnauthorized }: { children: ReactNo
       fetchOrder,
       fetchStatus: (id) => fetches[id] ?? 'loading',
       searchOrders,
+      fetchUnpaid,
       createOrder,
       updateOrder: (id, input, version) => run(id, 'Cambios guardados', () => ordersService.updateOrder(id, input, version)),
       addPayment: (id, amount) => run(id, 'Pago registrado', () => ordersService.addPayment(id, amount)),
@@ -225,7 +232,7 @@ export function OrdersProvider({ children, onUnauthorized }: { children: ReactNo
       addPhoto: (id, blob, kind) => run(id, 'Foto agregada', () => ordersService.addOrderPhoto(id, blob, kind)),
       removePhoto: (id, photoId) => run(id, 'Foto quitada', () => ordersService.removeOrderPhoto(id, photoId)),
     }),
-    [orders, status, savingIds, notice, run, showNotice, showError, createOrder, ensureRange, loaded, rangeErrors, fetchOrder, fetches, searchOrders],
+    [orders, status, savingIds, notice, run, showNotice, showError, createOrder, ensureRange, loaded, rangeErrors, fetchOrder, fetches, searchOrders, fetchUnpaid],
   )
 
   return <OrdersContext.Provider value={store}>{children}</OrdersContext.Provider>

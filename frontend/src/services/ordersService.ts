@@ -1,10 +1,10 @@
 import type { CreateOrderInput, Order, OrderInput, OrderStatus } from '../types/order'
 import { addDays, dateKey, startOfDay } from '../utils/dates'
-import { normalizeText } from '../utils/orders'
+import { normalizeText, remainingTotal } from '../utils/orders'
 import { currentAuthor, requireCurrentUser } from './authService'
 import { orderFromDto, orderInputToDto, orderToDto, type OrderDto } from './dto'
 import { ServiceError } from './errors'
-import { formatPrice } from '../utils/payments'
+import { formatPrice, getPaymentSummary } from '../utils/payments'
 import { newId, readJson, simulateNetwork, writeJson } from './mock/network'
 import { createSampleOrders } from './mock/sampleOrders'
 import { assertReviewable, markAccepted } from './requestsService'
@@ -133,6 +133,25 @@ export async function searchOrders(text: string): Promise<Order[]> {
     .slice(0, SEARCH_LIMIT)
 }
 
+
+/** Lo que falta por cobrar: la suma de los saldos y los pedidos que la forman. */
+export type UnpaidOrders = { total: number; orders: Order[] }
+
+/**
+ * Los pedidos pendientes que todavía deben dinero, de cualquier fecha, del más próximo al más
+ * lejano. Los entregados no cuentan: un pastel no sale de la pastelería sin pagarse completo.
+ */
+export async function getUnpaidOrders(): Promise<UnpaidOrders> {
+  if (isApiEnabled()) return api.getUnpaidOrders()
+  await simulateNetwork()
+  requireCurrentUser()
+  // Las mismas reglas que OrderRepository.findUnpaid en el backend.
+  const orders = loadAll()
+    .map(orderFromDto)
+    .filter((o) => o.status === 'pending' && getPaymentSummary(o).remaining > 0)
+    .sort((a, b) => a.deliveryAt.getTime() - b.deliveryAt.getTime())
+  return { total: remainingTotal(orders), orders }
+}
 export async function getOrder(id: string): Promise<Order> {
   if (isApiEnabled()) return api.getOrder(id)
   await simulateNetwork()

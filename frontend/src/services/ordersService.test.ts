@@ -4,7 +4,7 @@ import { getBlob } from './mock/photoStore'
 import { readStoredProducts, updateProduct } from './productsService'
 import { logout, requestLoginCode, verifyCode } from './authService'
 import { writeSession } from './session'
-import { addOrderPhoto, addPayment, createOrder, getOrder, getOrders, getOrdersBetween, searchOrders, updateOrder, updateOrderStatus, removeOrderPhoto } from './ordersService'
+import { addOrderPhoto, addPayment, createOrder, getOrder, getOrders, getOrdersBetween, getUnpaidOrders, searchOrders, updateOrder, updateOrderStatus, removeOrderPhoto } from './ordersService'
 
 /** El pastel redondo de ejemplo con las opciones que se pidan por nombre, como "20 personas". */
 function cakeLine(optionNames: string[], quantity = 1): LineInput {
@@ -110,6 +110,26 @@ describe('ordersService', () => {
     const all = await getOrders()
     expect(all.some((o) => o.id === far.id)).toBe(false)
     expect(await getOrder(far.id)).toMatchObject({ id: far.id })
+  })
+
+  it('suma lo que falta por cobrar de los pedidos pendientes, como el backend', async () => {
+    const before = await getUnpaidOrders()
+    // Debe $600: costó $900 y dejó $300.
+    const owing = await createOrder(sampleInput({ deposit: 300 }))
+    // De hace años, nunca marcado entregado y sin anticipo: debe los $900 y sale primero.
+    const old = await createOrder(sampleInput({ deliveryAt: new Date('2024-12-20T18:00:00Z') }))
+    const paid = await createOrder(sampleInput({ deposit: 900 }))
+    const delivered = await updateOrderStatus((await createOrder(sampleInput())).id, 'delivered')
+    const cancelled = await updateOrderStatus((await createOrder(sampleInput())).id, 'cancelled')
+
+    const after = await getUnpaidOrders()
+    expect(after.total).toBe(before.total + 600 + 900)
+    expect(after.orders[0].id).toBe(old.id)
+    const ids = after.orders.map((o) => o.id)
+    expect(ids).toContain(owing.id)
+    expect(ids).not.toContain(paid.id)
+    expect(ids).not.toContain(delivered.id)
+    expect(ids).not.toContain(cancelled.id)
   })
 
   it('busca en todos los pedidos por nombre sin acentos o por parte del teléfono', async () => {

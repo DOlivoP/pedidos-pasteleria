@@ -46,3 +46,9 @@ export async function addPhoto(id: string, blob: Blob, kind: OrderPhoto['kind'])
 export async function removePhoto(id: string, photoId: string): Promise<Order> {
   return orderFromDto(await apiRequest<OrderDto>('DELETE', `/orders/${encodeURIComponent(id)}/photos/${encodeURIComponent(photoId)}`))
 }
+
+/** Lo que falta por cobrar en toda la pastelería: el total y los pedidos que lo forman. */
+export async function getUnpaidOrders(): Promise<{ total: number; orders: Order[] }> {
+  const response = await apiRequest<{ total: number; orders: OrderDto[] }>('GET', '/orders/unpaid')
+  return { total: response.total, orders: response.orders.map(orderFromDto) }
+}
