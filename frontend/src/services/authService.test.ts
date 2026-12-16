@@ -144,6 +144,17 @@ describe('authService con contraseña', () => {
     expect((await loginWithPassword('marta@ejemplo.com', 'mi-contraseña')).user.name).toBe('Marta')
   })
 
+  it('crea la cuenta nueva con su contraseña usando el código del registro', async () => {
+    const signup = await requestSignupCode('Marta', 'Dulce Marta', 'marta@ejemplo.com')
+    await expect(setPassword('marta@ejemplo.com', signup.demoCode!, 'corta')).rejects.toMatchObject({ code: 'invalid' })
+
+    const session = await setPassword('marta@ejemplo.com', signup.demoCode!, 'mi-contraseña')
+    expect(session.user).toMatchObject({ name: 'Marta', role: 'owner', hasPassword: true })
+
+    await logout()
+    expect((await loginWithPassword('marta@ejemplo.com', 'mi-contraseña')).user.name).toBe('Marta')
+  })
+
   it('si la contraseña no cumple, el código no se gasta', async () => {
     const challenge = await requestLoginCode('luis@ejemplo.com')
     await expect(setPassword('luis@ejemplo.com', challenge.demoCode!, 'corta')).rejects.toMatchObject({ code: 'invalid' })
@@ -171,6 +182,8 @@ describe('authService con contraseña', () => {
   })
 
   it('recuerda en este navegador con qué entró la persona', () => {
+    expect(lastLoginMethod()).toBe('password')
+    rememberLoginMethod('code')
     expect(lastLoginMethod()).toBe('code')
     rememberLoginMethod('password')
     expect(lastLoginMethod()).toBe('password')

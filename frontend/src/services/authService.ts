@@ -356,9 +356,12 @@ function readCodes(): Record<string, PendingCode> {
 export type LoginMethod = 'password' | 'code'
 const METHOD_KEY = 'loginMethod.v1'
 
-/** Con qué entró la última vez en este navegador. Sin dato, con código: es lo que sirve a todas las cuentas. */
+/**
+ * Con qué entró la última vez en este navegador. Sin dato, con contraseña: las cuentas nuevas se
+ * crean con una. Quien no tiene, toca "Entrar con un código" y desde ahí se recuerda.
+ */
 export function lastLoginMethod(): LoginMethod {
-  return readJson<LoginMethod>(METHOD_KEY) === 'password' ? 'password' : 'code'
+  return readJson<LoginMethod>(METHOD_KEY) === 'code' ? 'code' : 'password'
 }
 
 export function rememberLoginMethod(method: LoginMethod): void {

@@ -1,5 +1,6 @@
 import { encode } from 'uqr'
 import { isApiEnabled } from '../services/http'
+import { DEMO_PASSWORD } from '../services/mock/users'
 import { useBrand } from '../store/context'
 import { LogoBadge } from './Logo'
 
@@ -61,13 +62,14 @@ export function DemoShowcase() {
         <h2 className="text-label">Pruébala aquí mismo</h2>
         {isApiEnabled() ? (
           <p className="mt-1 text-caption text-ink-muted">
-            Crea una cuenta con tu correo: ahí te llega el código para entrar. Si nadie la ha usado en un rato, el servidor
+            Crea una cuenta con tu correo y una contraseña; te llega un código para confirmar el correo. Si nadie la ha usado en un rato, el servidor
             tarda hasta un minuto en despertar.
           </p>
         ) : (
           <p className="mt-1 text-caption text-ink-muted">
-            Entra con <strong className="font-bold text-ink">ana@ejemplo.com</strong> o <strong className="font-bold text-ink">luis@ejemplo.com</strong>, o
-            crea una cuenta. No se manda ningún correo: la app te muestra el código en pantalla.
+            Entra con <strong className="font-bold text-ink">ana@ejemplo.com</strong> o <strong className="font-bold text-ink">luis@ejemplo.com</strong> y la contraseña{' '}
+            <strong className="font-bold text-ink">{DEMO_PASSWORD}</strong>, o crea una cuenta. No se manda ningún correo: si pides un código, la app
+            te lo muestra en pantalla.
             Los pedidos son de ejemplo y lo que hagas se guarda solo en tu navegador.
           </p>
         )}
