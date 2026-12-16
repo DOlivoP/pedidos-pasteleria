@@ -1,23 +1,24 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { BrandForm } from '../components/BrandForm'
 import { LogoFull } from '../components/Logo'
-import { PricesForm } from '../components/PricesForm'
 import { ShareLink } from '../components/ShareLink'
 import { ListSkeleton, LoadError } from '../components/states'
+import { CheckIcon } from '../components/icons'
 import { PrimaryButton, SecondaryButton } from '../components/ui'
 import { errorMessage } from '../services/errors'
+import { applyTemplates, hasTemplate, PRODUCT_TEMPLATES } from '../services/productTemplates'
 import { completeSetup, getMyShop, type Shop } from '../services/shopService'
 import { navigate } from '../router'
-import { useBrand, usePrices, useSession } from '../store/context'
+import { useBrand, useProducts, useSession } from '../store/context'
 
-type Step = 'welcome' | 'brand' | 'prices' | 'link' | 'done'
+type Step = 'welcome' | 'brand' | 'products' | 'link' | 'done'
 
 /** Los pasos que llevan número; la bienvenida y el final no cuentan. */
-const NUMBERED: Step[] = ['brand', 'prices', 'link']
+const NUMBERED: Step[] = ['brand', 'products', 'link']
 
 const TITLES: Partial<Record<Step, string>> = {
   brand: 'Tu pastelería',
-  prices: 'Tus precios',
+  products: '¿Qué vendes?',
   link: 'Tu link para clientes',
 }
 
@@ -79,13 +80,13 @@ export function SetupScreen() {
         submitLabel="Guardar y seguir"
         onSaved={(saved) => {
           setShop(saved)
-          setStep('prices')
+          setStep('products')
         }}
-        secondary={skip('prices')}
+        secondary={skip('products')}
       />
     )
-  } else if (step === 'prices') {
-    body = <PricesStep onNext={() => setStep('link')} skip={skip('link')} />
+  } else if (step === 'products') {
+    body = <ProductsStep onNext={() => setStep('link')} skip={skip('link')} />
   } else {
     body = <LinkStep shop={shop} onNext={() => setStep('done')} />
   }
@@ -154,7 +155,7 @@ function Welcome({ onStart }: { onStart: () => void }) {
       <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto px-6 text-center">
         <LogoFull />
         <h1 className="font-heading text-title">Hola, {user?.name}</h1>
-        <p className="text-ink-muted">Vamos a dejar lista tu pastelería en 3 pasos: tu nombre y logo, tus precios y el link para que tus clientes te hagan pedidos.</p>
+        <p className="text-ink-muted">Vamos a dejar lista tu pastelería en 3 pasos: tu nombre y logo, lo que vendes y el link para que tus clientes te hagan pedidos.</p>
         <p className="text-caption text-ink-muted">Toma unos minutos. Todo se puede cambiar después en Ajustes.</p>
       </main>
       <Footer error={error}>
@@ -169,8 +170,16 @@ function Welcome({ onStart }: { onStart: () => void }) {
   )
 }
 
-function PricesStep({ onNext, skip }: { onNext: () => void; skip: ReactNode }) {
-  const { status, retry, priceList } = usePrices()
+/**
+ * Marca lo que vende la pastelería y se dejan listos esos productos con precios de ejemplo.
+ * Arranca con lo que ya tiene: la cuenta nueva trae pasteles y cupcakes. Lo que desmarque se borra.
+ */
+function ProductsStep({ onNext, skip }: { onNext: () => void; skip: ReactNode }) {
+  const { status, retry, products } = useProducts()
+  const [selected, setSelected] = useState<string[]>()
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
   if (status === 'error') {
     return (
       <div className="p-4">
@@ -178,21 +187,71 @@ function PricesStep({ onNext, skip }: { onNext: () => void; skip: ReactNode }) {
       </div>
     )
   }
-  if (status === 'loading' || !priceList) {
+  if (status === 'loading') {
     return (
       <div className="p-4">
-        <ListSkeleton label="Cargando la lista de precios…" />
+        <ListSkeleton label="Cargando tus productos…" />
       </div>
     )
   }
+
+  // Lo que ya tiene queda marcado hasta que la dueña toque algo.
+  const chosen = selected ?? PRODUCT_TEMPLATES.filter((t) => hasTemplate(t, products)).map((t) => t.key)
+  const count = PRODUCT_TEMPLATES.filter((t) => chosen.includes(t.key)).reduce((n, t) => n + t.products.length, 0)
+
+  async function save() {
+    if (saving) return
+    setSaving(true)
+    setError('')
+    try {
+      await applyTemplates(chosen, products)
+      retry()
+      onNext()
+    } catch (e) {
+      setError(errorMessage(e, 'No pudimos guardar tus productos. Revisa tu conexión e intenta otra vez.'))
+      // Lo que alcanzó a guardarse ya está; se recarga para que la lista lo refleje.
+      retry()
+      setSaving(false)
+    }
+  }
+
   return (
-    <PricesForm
-      initial={priceList}
-      submitLabel="Guardar y seguir"
-      onSaved={onNext}
-      secondary={skip}
-      intro={<p className="rounded-md bg-deposit-soft px-3 py-2 text-label text-deposit">Son precios de ejemplo. Cámbialos por los tuyos para que el precio sugerido de cada pedido salga bien.</p>}
-    />
+    <>
+      <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-2 pb-6 *:shrink-0">
+        <p className="text-ink-muted">Marca lo que haces y te los dejamos listos con opciones y precios de ejemplo. Después los ajustas a los tuyos.</p>
+        <ul className="flex flex-col gap-2">
+          {PRODUCT_TEMPLATES.map((template) => {
+            const on = chosen.includes(template.key)
+            return (
+              <li key={template.key}>
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={on}
+                  onClick={() => setSelected(on ? chosen.filter((k) => k !== template.key) : [...chosen, template.key])}
+                  className={`flex min-h-16 w-full items-center gap-3 rounded-lg px-4 py-2 text-left ${on ? 'border-2 border-primary bg-primary-soft' : 'border-[1.5px] border-line bg-surface'}`}
+                >
+                  <span aria-hidden="true" className={`flex size-7 shrink-0 items-center justify-center rounded-md ${on ? 'bg-primary text-white' : 'border-[1.5px] border-line-strong bg-surface'}`}>
+                    {on && <CheckIcon size={18} strokeWidth={3} />}
+                  </span>
+                  <span>
+                    <span className="block font-bold">{template.name}</span>
+                    <span className="block text-label font-normal text-ink-muted">{template.description}</span>
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+        <p className="text-caption text-ink-muted">¿Vendes otra cosa? La agregas en Ajustes, Productos.</p>
+      </main>
+      <Footer error={error}>
+        <PrimaryButton type="button" onClick={() => void save()} disabled={saving}>
+          {saving ? 'Guardando…' : count === 0 ? 'Seguir sin productos' : `Seguir con ${count} ${count === 1 ? 'producto' : 'productos'}`}
+        </PrimaryButton>
+        {skip}
+      </Footer>
+    </>
   )
 }
 

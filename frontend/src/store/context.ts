@@ -1,7 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { CreateOrderInput, Order, OrderInput, OrderStatus, OrderPhoto } from '../types/order'
 import type { CatalogModel, CatalogModelInput } from '../types/catalog'
-import type { PriceList } from '../types/prices'
 import type { Product, ProductInput } from '../types/product'
 import type { OrderRequest } from '../types/request'
 import type { PaletteId } from '../config/palettes'
@@ -79,23 +78,6 @@ export function useSession(): Session {
   const session = useContext(SessionContext)
   if (!session) throw new Error('useSession necesita estar dentro de <SessionProvider>')
   return session
-}
-
-export type PricesStore = {
-  status: LoadStatus
-  retry: () => void
-  /** Undefined mientras carga o si falló. */
-  priceList: PriceList | undefined
-  /** Guarda la lista completa. Si falla, lanza un ServiceError con el mensaje listo para mostrarse. */
-  save: (list: PriceList) => Promise<void>
-}
-
-export const PricesContext = createContext<PricesStore | null>(null)
-
-export function usePrices(): PricesStore {
-  const store = useContext(PricesContext)
-  if (!store) throw new Error('usePrices necesita estar dentro de <PricesProvider>')
-  return store
 }
 
 export type RequestsStore = {

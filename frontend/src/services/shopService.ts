@@ -148,7 +148,7 @@ export function resetSetupForNewAccount(): void {
 }
 
 /**
- * Borra la pastelería con sus pedidos, fotos, precios, catálogo y equipo. No se puede deshacer.
+ * Borra la pastelería con sus pedidos, fotos, productos, catálogo y equipo. No se puede deshacer.
  * Después la sesión ya no sirve: quien llama debe sacar a la persona de la app.
  *
  * En modo muestra solo hay una pastelería, así que se borra todo lo guardado en este navegador

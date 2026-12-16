@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getCurrentSession, requestLoginCode, verifyCode } from './authService'
-import { getPriceList, updatePriceList } from './pricesService'
+import { readStoredProducts, updateProduct } from './productsService'
 import { writeSession } from './session'
 import { addMember, changeRole, getTeam, LAST_OWNER, removeMember } from './teamService'
 
@@ -19,12 +19,12 @@ describe('roles en modo muestra', () => {
     expect((await signIn('luis@ejemplo.com')).user.role).toBe('staff')
   })
 
-  it('solo la dueña guarda los precios', async () => {
+  it('solo la dueña cambia los productos', async () => {
     await signIn('luis@ejemplo.com')
-    const list = await getPriceList()
-    await expect(updatePriceList(list)).rejects.toMatchObject({ code: 'forbidden', message: 'Solo un admin de la pastelería puede hacer esto.' })
+    const [product] = readStoredProducts()
+    await expect(updateProduct(product.id, product)).rejects.toMatchObject({ code: 'forbidden', message: 'Solo un admin de la pastelería puede hacer esto.' })
     await signIn('ana@ejemplo.com')
-    await expect(updatePriceList(list)).resolves.toBeDefined()
+    await expect(updateProduct(product.id, product)).resolves.toBeDefined()
   })
 })
 

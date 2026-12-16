@@ -25,7 +25,6 @@ import { BrandProvider } from './store/BrandProvider'
 import { useBrand, useSession } from './store/context'
 import { OrdersProvider } from './store/OrdersProvider'
 import { CatalogProvider } from './store/CatalogProvider'
-import { PricesProvider } from './store/PricesProvider'
 import { ProductsProvider } from './store/ProductsProvider'
 import { RequestsProvider } from './store/RequestsProvider'
 import { SessionProvider } from './store/SessionProvider'
@@ -115,16 +114,14 @@ function Shell() {
   // Los pedidos se cargan solo con la sesión abierta (la API pedirá el token).
   return (
     <OrdersProvider onUnauthorized={expire}>
-      <PricesProvider>
-        <RequestsProvider onUnauthorized={expire}>
-          <CatalogProvider>
-            <ProductsProvider>
-              <Main />
-              <Toast />
-            </ProductsProvider>
-          </CatalogProvider>
-        </RequestsProvider>
-      </PricesProvider>
+      <RequestsProvider onUnauthorized={expire}>
+        <CatalogProvider>
+          <ProductsProvider>
+            <Main />
+            <Toast />
+          </ProductsProvider>
+        </CatalogProvider>
+      </RequestsProvider>
     </OrdersProvider>
   )
 }
