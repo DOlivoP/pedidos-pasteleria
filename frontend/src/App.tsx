@@ -1,7 +1,7 @@
-import { useEffect } from 'react'
-import { DemoShowcase } from './components/DemoShowcase'
+import { useEffect, type ReactNode } from 'react'
 import { LogoFull } from './components/Logo'
 import { ServerWakingNotice } from './components/ServerWakingNotice'
+import { SideNav } from './components/SideNav'
 import { Toast } from './components/Toast'
 import { useRoute } from './router'
 import { CalendarScreen } from './screens/CalendarScreen'
@@ -90,9 +90,40 @@ function Main() {
         </div>
       )
     }
-    if (setup === 'pending') return <SetupScreen />
+    // La configuración inicial va sin barra lateral: todavía no hay nada a dónde ir.
+    if (setup === 'pending') {
+      return (
+        <Column>
+          <SetupScreen />
+        </Column>
+      )
+    }
   }
-  return <CurrentScreen />
+  return (
+    <div className="flex h-full">
+      <SideNav />
+      <Column>
+        <CurrentScreen />
+      </Column>
+    </div>
+  )
+}
+
+/**
+ * La columna donde va cada pantalla. En el celular ocupa todo el ancho, hasta 480 px. En
+ * computadora, junto a la barra lateral, llega a 672 px: las pantallas todavía están pensadas
+ * para el celular, y así no se estiran mientras llega su diseño de computadora. Los avisos se
+ * centran sobre ella.
+ */
+function Column({ children }: { children: ReactNode }) {
+  return (
+    <div className="min-w-0 flex-1">
+      <div className="relative mx-auto h-full max-w-[480px] lg:max-w-2xl">
+        {children}
+        <Toast />
+      </div>
+    </div>
+  )
 }
 
 function Shell() {
@@ -106,7 +137,13 @@ function Shell() {
   }, [status, refreshBrand])
 
   // El link para clientes no pide sesión.
-  if (route.name === 'public') return <PublicOrderScreen key={route.slug} slug={route.slug} />
+  if (route.name === 'public') {
+    return (
+      <div className="mx-auto h-full max-w-[480px]">
+        <PublicOrderScreen key={route.slug} slug={route.slug} />
+      </div>
+    )
+  }
 
   if (status === 'checking') {
     return (
@@ -124,7 +161,6 @@ function Shell() {
         <CatalogProvider>
           <ProductsProvider>
             <Main />
-            <Toast />
           </ProductsProvider>
         </CatalogProvider>
       </RequestsProvider>
@@ -132,29 +168,12 @@ function Shell() {
   )
 }
 
-/** La app tal cual, del ancho de un celular. */
+/** Toda la ventana. Cada parte decide su ancho: la entrada, el link para clientes y la app. */
 function Screen() {
   return (
-    <div className="relative mx-auto h-dvh max-w-[480px]">
+    <div className="relative h-dvh">
       <Shell />
       <ServerWakingNotice />
-    </div>
-  )
-}
-
-/**
- * En computadora la app se ve dentro de un marco de celular con un panel que
- * explica el proyecto. En el celular se ve igual que siempre.
- */
-function DemoLayout() {
-  return (
-    <div className="lg:flex lg:min-h-dvh lg:py-6 lg:items-center lg:justify-center lg:gap-16 lg:px-10">
-      <DemoShowcase />
-      <div
-        className="bg-canvas lg:h-[min(844px,calc(100dvh-48px))] lg:w-[410px] lg:shrink-0 lg:overflow-hidden lg:rounded-[52px] lg:border-[10px] lg:border-ink lg:shadow-2xl lg:*:h-full"
-      >
-        <Screen />
-      </div>
     </div>
   )
 }
@@ -163,7 +182,7 @@ export default function App() {
   return (
     <SessionProvider>
       <BrandProvider>
-        <DemoLayout />
+        <Screen />
       </BrandProvider>
     </SessionProvider>
   )

@@ -29,7 +29,8 @@ export function TodayScreen() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex shrink-0 items-center gap-3 px-4 pt-5">
-        <Link to="/ajustes" aria-label="Ajustes" className="-m-1 shrink-0 rounded-md p-1">
+        {/* En computadora Ajustes está en la barra lateral, junto al logo. */}
+        <Link to="/ajustes" aria-label="Ajustes" className="-m-1 shrink-0 rounded-md p-1 lg:hidden">
           <LogoBadge />
         </Link>
         <div className="flex min-w-0 flex-col">
@@ -74,7 +75,7 @@ export function TodayScreen() {
 
         {status !== 'error' && <Link
           to="/nuevo"
-          className="absolute right-4 bottom-4 inline-flex h-14 items-center gap-2 rounded-lg bg-primary pr-6 pl-5 font-bold text-white no-underline shadow-[0_4px_12px_rgba(17,24,39,0.18)] active:bg-primary-hover"
+          className="absolute right-4 bottom-4 inline-flex h-14 items-center gap-2 rounded-lg bg-primary pr-6 pl-5 font-bold text-white no-underline shadow-[0_4px_12px_rgba(17,24,39,0.18)] active:bg-primary-hover lg:hidden"
         >
           <PlusIcon />
           Nuevo pedido
