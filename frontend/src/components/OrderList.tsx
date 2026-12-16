@@ -41,7 +41,7 @@ export function OrderRow({ order, leading, leadingWidth = 'normal', tone = 'norm
       to={`/pedido/${encodeURIComponent(order.id)}`}
       className={`flex min-h-16 items-center gap-3 border-b border-line py-2 pr-3 pl-4 no-underline last:border-b-0 ${tone === 'muted' ? 'text-ink-muted' : 'text-ink'}`}
     >
-      <div className={`shrink-0 ${leadingWidth === 'wide' ? 'w-[70px]' : 'w-[52px]'}`}>
+      <div className={`shrink-0 ${leadingWidth === 'wide' ? 'w-[78px] whitespace-nowrap' : 'w-[52px]'}`}>
         <div className={`text-base leading-[22px] font-bold ${tone === 'alert' ? 'text-unpaid' : ''}`}>{top}</div>
         <div className="text-caption leading-4 text-ink-muted">{bottom}</div>
       </div>
