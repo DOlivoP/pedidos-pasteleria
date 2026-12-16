@@ -1628,3 +1628,37 @@ Guardar la contraseña tal cual en el modo muestra. Es una demo sin datos reales
 ¿Por qué la app revisa la longitud de la contraseña si la API también la revisa?
 
 Para dar el error al instante y no gastar una petición, ni un intento del límite. La regla que cuenta es la de la API: la app solo la repite para responder más rápido, y cualquiera puede saltársela llamando a la API directo.
+
+## 43. La cuenta se crea con contraseña, y entrar con código queda como alternativa
+
+16 de diciembre de 2026, fase 37.
+
+### Decisión
+
+- Crear cuenta pide nombre, pastelería, correo y contraseña. Después llega un código que confirma el correo, y con él la cuenta queda creada con su contraseña en una sola petición: `POST /api/auth/password` con el código del registro.
+- La entrada muestra correo y contraseña. Debajo, "Entrar con un código por correo" lleva al camino del código, que tiene su propio botón para regresar.
+- Si alguien nunca ha entrado en ese celular, ve la contraseña. Si la última vez usó el código, ve el código.
+- Con "Correo o contraseña incorrectos." aparece una línea que dice que quien todavía no tiene contraseña puede entrar con código y crearla en Ajustes.
+- La API sigue aceptando cuentas sin contraseña.
+
+### Por qué
+
+Al probar la app publicada, la contraseña quedaba escondida en Ajustes y casi nadie la iba a crear. Pedirla al crear la cuenta hace que la mayoría la tenga desde el primer día, y por eso la entrada la muestra primero.
+
+El código no desaparece del registro: es lo que confirma que el correo es de quien lo escribe. Sin él, cualquiera podría abrir una cuenta con el correo de otra persona.
+
+Las cuentas que agrega un admin al equipo no tienen contraseña la primera vez, y tampoco las que se crearon antes de esta fase. Si la API la exigiera, esas personas no podrían entrar.
+
+### Otras opciones
+
+Pedir la contraseña después del código, en la misma pantalla. La persona escribiría todo en dos lugares y, si el código vence, tendría que volver a pensar en la contraseña. En el primer paso queda junto a los demás datos de la cuenta.
+
+Dejar las pestañas de la fase 36 y abrirlas en contraseña. Funcionaba, pero dos pestañas iguales en peso no dicen cuál es el camino normal.
+
+Exigir la contraseña también en la API. Rompería la entrada de las personas que agrega un admin.
+
+### Pregunta de entrevista
+
+Si la cuenta se crea con contraseña, ¿por qué sigue haciendo falta el código?
+
+Porque la contraseña dice quién va a entrar después, pero no prueba que el correo sea suyo. El código llega a ese correo: si la persona lo escribe, el correo es de ella. Sin esa confirmación, alguien podría registrarse con el correo de otra persona y quedarse con la cuenta.

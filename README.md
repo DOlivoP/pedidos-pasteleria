@@ -8,7 +8,7 @@ Es una app full stack: React con TypeScript en el frontend y una API REST en Jav
 
 **Pruébala:** https://pedidos-automaticos.pages.dev
 
-Crea una cuenta con tu correo; te llega un código de 6 números. Después puedes crear una contraseña en Ajustes y entrar con ella, o seguir entrando con código. La primera vez, la app te lleva por los pasos para configurar tu pastelería. La API está en un plan gratis que se duerme tras 15 minutos sin visitas, así que la primera carga puede tardar alrededor de un minuto.
+Crea una cuenta con tu correo y una contraseña; te llega un código de 6 números para confirmar el correo. Después entras con la contraseña, o con un código si lo prefieres. La primera vez, la app te lleva por los pasos para configurar tu pastelería. La API está en un plan gratis que se duerme tras 15 minutos sin visitas, así que la primera carga puede tardar alrededor de un minuto.
 
 **Documentación de la API:** https://pedidos-api-dibh.onrender.com/swagger-ui.html
 
