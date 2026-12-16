@@ -98,7 +98,7 @@ export function OrderFormScreen({ orderId, day, requestId }: { orderId?: string;
   const existing = orderId ? getOrder(orderId) : undefined
 
   // Al editar, se espera a que llegue el pedido antes de llenar el formulario.
-  if (orderId && !existing) return <MissingOrder title="Editar pedido" />
+  if (orderId && !existing) return <MissingOrder id={orderId} title="Editar pedido" />
   if (requestId) return <FromRequest requestId={requestId} />
   return <OrderForm existing={existing} day={day} />
 }

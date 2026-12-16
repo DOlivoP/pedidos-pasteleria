@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BackIcon, CloseIcon, SearchIcon } from '../components/icons'
 import { OrderList, OrderRow, SectionHeader } from '../components/OrderList'
 import { ListSkeleton, LoadError, StateMessage } from '../components/states'
 import { goBack, navigate } from '../router'
+import { SEARCH_LIMIT, SEARCH_MIN_LENGTH } from '../services/ordersService'
 import { useOrders } from '../store/context'
 import type { Order } from '../types/order'
 import { addDays, formatShortDate, formatShortDay, formatTime, isSameDay, startOfDay } from '../utils/dates'
@@ -25,17 +26,46 @@ function Highlight({ text, query }: { text: string; query: string }) {
   )
 }
 
+/** Lo que regresó una búsqueda, marcado con el texto que se buscó. */
+type Result = { key: string; status: 'ready'; ids: string[] } | { key: string; status: 'error' }
+
+/** Cuánto esperar después de la última letra antes de preguntar: no se manda una petición por letra. */
+const PAUSE_MS = 300
+
 export function SearchScreen({ initialQuery }: { initialQuery: string }) {
-  const { orders, status, retry } = useOrders()
+  const { getOrder, searchOrders } = useOrders()
   const now = useNow()
   const [query, setQuery] = useState(initialQuery)
+  const [attempt, setAttempt] = useState(0)
+  const [result, setResult] = useState<Result>()
 
   const q = query.trim()
   const digits = q.replace(/\D/g, '')
   const byPhone = digits.length >= 3 && digits.length === q.replace(/[\s-]/g, '').length
-  const matches = q
-    ? orders.filter((o) => (byPhone ? o.customer.phone.replace(/\D/g, '').includes(digits) : normalizeText(o.customer.name).includes(normalizeText(q))))
-    : []
+  const canSearch = q.length >= SEARCH_MIN_LENGTH
+  const key = `${q}|${attempt}`
+
+  // Busca en el servidor, en todos los pedidos y no solo en los cargados al abrir.
+  useEffect(() => {
+    if (!canSearch) return
+    let cancelled = false
+    const timer = setTimeout(() => {
+      searchOrders(q).then(
+        (found) => !cancelled && setResult({ key, status: 'ready', ids: found.map((o) => o.id) }),
+        () => !cancelled && setResult({ key, status: 'error' }),
+      )
+    }, PAUSE_MS)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+    // key ya incluye el texto y el intento.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, canSearch])
+
+  const status = !canSearch ? 'idle' : result?.key === key ? result.status : 'loading'
+  // Se leen del almacén y no de la respuesta, para que un cambio hecho después (un pago) se vea aquí.
+  const matches = result?.key === key && result.status === 'ready' ? result.ids.map(getOrder).filter((o): o is Order => o !== undefined) : []
 
   const today = startOfDay(now)
   const tomorrow = addDays(today, 1)
@@ -75,9 +105,14 @@ export function SearchScreen({ initialQuery }: { initialQuery: string }) {
   }
 
   let summary = 'Escribe el nombre o el teléfono del cliente.'
-  if (q && status === 'loading') summary = 'Buscando…'
+  if (q && !canSearch) summary = 'Escribe al menos dos letras o números.'
+  else if (status === 'loading') summary = 'Buscando…'
+  else if (status === 'error') summary = 'No pudimos buscar.'
   else if (q && matches.length === 0) summary = `No encontramos pedidos con "${q}".`
-  else if (q) summary = byPhone ? `${pluralOrders(matches.length)} con el teléfono "${q}".` : `${pluralOrders(matches.length)} de clientes con "${q}". También puedes buscar por teléfono.`
+  else if (q) {
+    summary = byPhone ? `${pluralOrders(matches.length)} con el teléfono "${q}".` : `${pluralOrders(matches.length)} de clientes con "${q}". También puedes buscar por teléfono.`
+    if (matches.length >= SEARCH_LIMIT) summary += ` Son los ${SEARCH_LIMIT} más recientes: escribe más para afinar.`
+  }
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -110,8 +145,8 @@ export function SearchScreen({ initialQuery }: { initialQuery: string }) {
         <p className="text-label font-normal text-ink-muted" aria-live="polite">
           {summary}
         </p>
-        {status === 'error' && <LoadError onRetry={retry} />}
-        {status === 'loading' && q && <ListSkeleton label="Buscando pedidos…" rows={3} />}
+        {status === 'error' && <LoadError onRetry={() => setAttempt((n) => n + 1)} title="No pudimos buscar" message="Puede ser el internet. Vuelve a intentarlo en un momento." />}
+        {status === 'loading' && <ListSkeleton label="Buscando pedidos…" rows={3} />}
         {status === 'ready' && q && matches.length === 0 && (
           <StateMessage icon={<SearchIcon />} title="Sin resultados">
             Revisa cómo está escrito el nombre o busca por los últimos dígitos del teléfono.

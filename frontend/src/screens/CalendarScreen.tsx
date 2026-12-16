@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { BottomNav } from '../components/BottomNav'
 import { BackIcon, CalendarIcon, ChevronDownIcon, ForwardIcon, PlusIcon } from '../components/icons'
 import { Link } from '../components/Link'
@@ -13,12 +13,25 @@ import { formatPrice } from '../utils/payments'
 import { useNow } from '../utils/useNow'
 
 export function CalendarScreen({ day }: { day?: string }) {
-  const { orders, status, retry } = useOrders()
+  const { orders, status: initialStatus, retry: retryInitial, ensureRange, rangeStatus } = useOrders()
   const now = useNow()
   const today = startOfDay(now)
   const selected = (day && parseDateKey(day)) || today
   const [collapsed, setCollapsed] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
+
+  // El mes que se ve, con una semana de más de cada lado por la vista de una semana. Si está
+  // fuera de lo que se cargó al abrir (más de 90 días atrás), se le pide al servidor.
+  const monthKey = dateKey(new Date(selected.getFullYear(), selected.getMonth(), 1))
+  const visible = useMemo(() => {
+    const first = parseDateKey(monthKey)!
+    return { from: addDays(first, -7), to: addDays(new Date(first.getFullYear(), first.getMonth() + 1, 1), 7) }
+  }, [monthKey])
+  useEffect(() => {
+    if (initialStatus === 'ready') ensureRange(visible)
+  }, [initialStatus, visible, ensureRange])
+  const status = initialStatus === 'ready' ? rangeStatus(visible) : initialStatus
+  const retry = initialStatus === 'ready' ? () => ensureRange(visible) : retryInitial
 
   // Cuántos pedidos hay cada día, para el globito con el número.
   const counts = useMemo(() => {

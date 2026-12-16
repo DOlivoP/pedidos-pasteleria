@@ -19,7 +19,7 @@ export function OrderDetailScreen({ id }: { id: string }) {
   const now = useNow()
   const order = getOrder(id)
 
-  if (!order) return <MissingOrder title="Pedido" />
+  if (!order) return <MissingOrder id={id} title="Pedido" />
 
   const editPath = `/pedido/${encodeURIComponent(order.id)}/editar`
   const saving = savingIds.has(order.id)

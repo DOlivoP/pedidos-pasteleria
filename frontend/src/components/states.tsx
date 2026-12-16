@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { useOrders } from '../store/context'
 import { AlertIcon, SearchIcon } from './icons'
 import { BackHeader } from './ui'
@@ -87,19 +87,28 @@ export function ListSkeleton({ label, rows = 4 }: { label: string; rows?: number
 }
 
 /**
- * Lo que se ve cuando una pantalla pide un pedido que todavía no está en memoria:
- * cargando, error de conexión o pedido que no existe.
+ * Lo que se ve cuando una pantalla pide un pedido que todavía no está en memoria: cargando,
+ * error de conexión o pedido que no existe. Si la carga inicial ya terminó y el pedido no
+ * llegó, puede ser uno viejo, fuera de lo que se carga al abrir: se le pide al servidor.
  */
-export function MissingOrder({ title }: { title: string }) {
-  const { status, retry } = useOrders()
+export function MissingOrder({ id, title }: { id: string; title: string }) {
+  const { status, retry, fetchOrder, fetchStatus } = useOrders()
+  const fetched = fetchStatus(id)
+
+  useEffect(() => {
+    if (status === 'ready') fetchOrder(id)
+  }, [status, id, fetchOrder])
+
   return (
     <div className="flex h-full flex-col">
       <BackHeader title={title} />
       <div className="p-4">
-        {status === 'loading' ? (
+        {status === 'loading' || (status === 'ready' && fetched === 'loading') ? (
           <ListSkeleton label="Cargando el pedido…" rows={3} />
         ) : status === 'error' ? (
           <LoadError onRetry={retry} />
+        ) : fetched === 'error' ? (
+          <LoadError onRetry={() => fetchOrder(id)} title="No pudimos cargar el pedido" message="Puede ser el internet. Vuelve a intentarlo en un momento." />
         ) : (
           <StateMessage icon={<SearchIcon />} title="No encontramos este pedido">
             Puede que lo hayan borrado o que el enlace esté incompleto.
