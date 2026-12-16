@@ -8,7 +8,7 @@ Es una app full stack: React con TypeScript en el frontend y una API REST en Jav
 
 **Pruébala:** https://pedidos-automaticos.pages.dev
 
-Crea una cuenta con tu correo; te llega un código de 6 números, sin contraseña. La primera vez, la app te lleva por los pasos para configurar tu pastelería. La API está en un plan gratis que se duerme tras 15 minutos sin visitas, así que la primera carga puede tardar alrededor de un minuto.
+Crea una cuenta con tu correo; te llega un código de 6 números. Después puedes crear una contraseña en Ajustes y entrar con ella, o seguir entrando con código. La primera vez, la app te lleva por los pasos para configurar tu pastelería. La API está en un plan gratis que se duerme tras 15 minutos sin visitas, así que la primera carga puede tardar alrededor de un minuto.
 
 **Documentación de la API:** https://pedidos-api-dibh.onrender.com/swagger-ui.html
 
@@ -63,7 +63,7 @@ Todo se publica en planes gratis: la API en Render, la base en Neon, las fotos e
 
 Cada decisión está explicada en [`docs/decisiones.md`](docs/decisiones.md), con las otras opciones que había y la pregunta que haría un entrevistador. Algunas:
 
-- **Entrar sin contraseña.** La API manda un código de 6 números por correo, lo guarda con BCrypt y, si es correcto, entrega un JWT firmado. Spring Security revisa ese token en cada petición (decisiones 9, 16 y 21).
+- **Entrar con código o con contraseña.** La API manda un código de 6 números por correo, lo guarda con BCrypt y, si es correcto, entrega un JWT firmado. La contraseña es opcional: se crea con un código, se guarda con BCrypt y el error no dice si el correo existe. Spring Security revisa el token en cada petición (decisiones 9, 16, 21, 41 y 42).
 - **Cada pastelería ve solo lo suyo.** La pastelería de cada petición sale del token, no de algo que mande la app. El rol se lee de la base en cada petición, así que quitar a alguien del equipo tiene efecto de inmediato (decisión 20).
 - **La base cambia con migraciones de Flyway**, nunca con `ddl-auto=update`. Una migración que borra datos trae su propia prueba: lleva la base a la versión anterior, la llena con casos de cada tipo, la corre y revisa lo que quedó (decisiones 14 y 24).
 - **Pruebas contra servicios reales.** Las pruebas de integración levantan PostgreSQL y un almacenamiento S3 en Docker con Testcontainers, en lugar de una base en memoria. GitHub Actions corre las pruebas de los dos lados en cada push (decisión 22).
@@ -83,7 +83,7 @@ npm install
 npm run dev
 ```
 
-Abre http://localhost:5173 y entra con `ana@ejemplo.com` (el admin) o `luis@ejemplo.com` (del equipo). No se manda ningún correo: la app muestra el código en pantalla. El formulario para clientes está en http://localhost:5173/#/p/mi-pasteleria.
+Abre http://localhost:5173 y entra con `ana@ejemplo.com` (el admin) o `luis@ejemplo.com` (del equipo), con código o con la contraseña `pastel-de-prueba`. No se manda ningún correo: la app muestra el código en pantalla. El formulario para clientes está en http://localhost:5173/#/p/mi-pasteleria.
 
 Los datos se guardan en el navegador. Para empezar de cero, borra el `localStorage` y la base `pedidos-fotos` de IndexedDB desde las herramientas del navegador.
 

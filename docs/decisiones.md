@@ -1591,3 +1591,40 @@ Argon2 en lugar de BCrypt. Es más moderno y Spring Security tiene un `PasswordE
 Si dos contraseñas iguales guardan hashes distintos, ¿cómo sabe BCrypt que la contraseña es correcta?
 
 Cada hash lleva adentro su sal y su costo: `$2a$10$` más 22 caracteres de sal y 31 de hash. `matches` lee la sal y el costo del hash guardado, vuelve a calcular el hash de lo que escribió la persona con esos mismos datos y compara. La sal distinta en cada hash hace que una tabla de hashes precalculados no sirva.
+
+## 42. En la app, la contraseña es una pestaña y se crea desde Ajustes
+
+16 de diciembre de 2026, fase 36.
+
+### Decisión
+
+- La pantalla de entrada tiene dos pestañas: "Con contraseña" y "Con código". Abre en la que la persona usó la última vez en ese celular; la primera vez abre en código, que sirve a todas las cuentas.
+- Crear cuenta sigue siendo solo con código, sin pestañas.
+- "¿Olvidaste tu contraseña?" usa el mismo paso del código, y en la segunda pantalla pide también la contraseña nueva.
+- En Ajustes, una tarjeta dice si la persona ya tiene contraseña y ofrece crearla o cambiarla. Manda un código a su correo y pide código y contraseña nueva en la misma tarjeta.
+- El campo de contraseña tiene un botón "Mostrar" en lugar de pedirla dos veces.
+- La app revisa las mismas reglas que la API (8 caracteres, 72 bytes) antes de mandarla.
+- `/api/auth/me` ahora regresa el correo de la persona, para que Ajustes sepa a dónde mandar el código.
+- En modo muestra, la contraseña se guarda como SHA-256 en localStorage. Ana y Luis tienen `pastel-de-prueba`, igual que en el perfil dev de la API.
+
+### Por qué
+
+Recordar el método evita que quien ya usa contraseña tenga que cambiar de pestaña cada vez, y no estorba a quien entra con código.
+
+Ajustes es donde la persona busca cambios de su cuenta. Pedir el código ahí, en lugar de la contraseña anterior, usa el mismo endpoint que "Olvidé mi contraseña", y sirve a quien todavía no tiene una.
+
+En el celular es fácil equivocarse al teclear. Ver lo que se escribió resuelve el error sin agregar otro campo.
+
+### Otras opciones
+
+Una sola pantalla con correo y contraseña, y un enlace "Entrar con código". Le da la prioridad a la contraseña, que la mayoría de las cuentas no tiene al principio.
+
+Pedir la contraseña dos veces. Es lo tradicional, pero con el botón "Mostrar" la segunda casilla solo agrega trabajo.
+
+Guardar la contraseña tal cual en el modo muestra. Es una demo sin datos reales, pero así el código de ejemplo no enseña una mala práctica.
+
+### Pregunta de entrevista
+
+¿Por qué la app revisa la longitud de la contraseña si la API también la revisa?
+
+Para dar el error al instante y no gastar una petición, ni un intento del límite. La regla que cuenta es la de la API: la app solo la repite para responder más rápido, y cualquiera puede saltársela llamando a la API directo.
