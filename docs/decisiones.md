@@ -1662,3 +1662,37 @@ Exigir la contraseña también en la API. Rompería la entrada de las personas q
 Si la cuenta se crea con contraseña, ¿por qué sigue haciendo falta el código?
 
 Porque la contraseña dice quién va a entrar después, pero no prueba que el correo sea suyo. El código llega a ese correo: si la persona lo escribe, el correo es de ella. Sin esa confirmación, alguien podría registrarse con el correo de otra persona y quedarse con la cuenta.
+
+## 44. En computadora la app es una página normal con barra lateral
+
+### Decisión
+
+- Se quitó el marco de celular y el panel de presentación que lo acompañaba. La app ocupa toda la ventana.
+- Desde 1024 px la navegación es una barra lateral, con el logo y el nombre de la pastelería, el botón "Nuevo pedido", las secciones y, abajo, quién entró. Desde 1280 px lleva íconos con su nombre; entre 1024 y 1279 px mide 88 px y el nombre va chico debajo del ícono. Con menos de 1024 px sigue la barra de abajo del celular.
+- En la barra lateral Ajustes es una sección más. En el celular se sigue abriendo desde el logo del encabezado.
+- La entrada lleva a la izquierda un panel del color de la pastelería con tres líneas sobre lo que hace la app, y a la derecha el formulario.
+- El link para clientes y la configuración inicial van sin barra lateral, en una columna del ancho de un celular.
+- Mientras cada pantalla recibe su diseño de computadora, se muestra en una columna de hasta 672 px junto a la barra.
+- Las secciones (nombre, ícono, dirección y si son solo para la dueña) viven en `utils/sections.ts`, que usan las dos barras.
+
+### Por qué
+
+El marco se puso cuando la app solo tenía diseño de celular: así se veía bien en una computadora y el panel explicaba el proyecto a quien llegaba desde el portafolio. Ya existe el diseño de computadora, y una pastelería que la usa en su mostrador necesita una página que aproveche la pantalla, no un celular dibujado.
+
+La columna de 672 px es un paso intermedio. Las pantallas todavía están hechas para el celular y, estiradas a todo el ancho, las tarjetas y los botones se verían rotos. Así se puede publicar esta fase y cambiar una pantalla a la vez.
+
+Con las secciones en un solo archivo, la barra de abajo y la lateral no pueden quedar distintas: si mañana se agrega una sección, aparece en las dos.
+
+### Otras opciones
+
+Esperar a tener todas las pantallas de computadora y cambiar todo junto. Serían varias semanas sin poder publicar, con un cambio enorme difícil de revisar.
+
+Dejar el marco y solo agregar una opción para quitarlo. Dos formas de ver la app en computadora son el doble de cosas que probar, y la del marco ya no sirve a nadie.
+
+Detectar el dispositivo en lugar del ancho. Una tablet girada o una ventana angosta en la computadora quedarían con el diseño equivocado. Con el ancho, cada quien ve el diseño que le cabe.
+
+### Pregunta de entrevista
+
+¿Por qué el cambio entre celular y computadora depende del ancho de la ventana y no del tipo de dispositivo?
+
+Porque lo que importa es cuánto espacio hay, no qué aparato es. Una ventana angosta en la computadora no tiene lugar para la barra lateral, y una tablet horizontal sí. Con las clases de Tailwind (`lg:` desde 1024 px y `xl:` desde 1280 px) el navegador decide con CSS, sin código que adivine el dispositivo, y el cambio ocurre en vivo al cambiar el tamaño de la ventana.
