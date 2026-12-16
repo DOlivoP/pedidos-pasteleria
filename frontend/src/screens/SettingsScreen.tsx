@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react'
 import { ForwardIcon } from '../components/icons'
 import { Link } from '../components/Link'
 import { ShareLink } from '../components/ShareLink'
-import { BackHeader, Card, Field, MoneyInput, SecondaryButton } from '../components/ui'
+import { BackHeader, Card, Field, MoneyInput, PasswordInput, SecondaryButton, TextInput } from '../components/ui'
+import { CODE_LENGTH, passwordError } from '../services/authService'
 import { errorMessage } from '../services/errors'
 import { deleteMyShop, deliveryFeeError, getMyShop, updateDeliveryFee, type Shop } from '../services/shopService'
 import { useBrand, useOrders, useSession } from '../store/context'
+import type { CodeChallenge } from '../types/user'
 import { formatPrice } from '../utils/payments'
 
-/** Ajustes: la cuenta, el link para clientes, la marca, los productos, el equipo, la conexión con IA, cerrar sesión y borrar la pastelería. */
+/** Ajustes: la cuenta y su contraseña, el link para clientes, la marca, los productos, el equipo, la conexión con IA, cerrar sesión y borrar la pastelería. */
 export function SettingsScreen() {
   const { user, logout } = useSession()
   const isOwner = user?.role === 'owner'
@@ -29,6 +31,8 @@ export function SettingsScreen() {
           <div className="text-section">{user?.name}</div>
           <div className="text-caption text-ink-muted">{isOwner ? 'Admin' : 'Equipo'}</div>
         </Card>
+
+        <PasswordCard />
 
         <ShareLinkCard isOwner={isOwner} />
 
@@ -202,6 +206,141 @@ function DeleteShopCard() {
       >
         {deleting ? 'Borrando…' : 'Borrar pastelería'}
       </button>
+    </Card>
+  )
+}
+
+/**
+ * Crear o cambiar la contraseña. Primero se manda un código al correo de la persona, igual
+ * que "¿Olvidaste tu contraseña?" en la entrada: así no hace falta pedir la contraseña anterior.
+ */
+function PasswordCard() {
+  const { user, requestLoginCode, setPassword } = useSession()
+  const { showSuccess } = useOrders()
+  const [challenge, setChallenge] = useState<CodeChallenge>()
+  const [code, setCode] = useState('')
+  const [password, setNewPassword] = useState('')
+  const [codeError, setCodeError] = useState('')
+  const [passwordProblem, setPasswordProblem] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  if (!user) return null
+  const hasPassword = user.hasPassword
+
+  async function sendCode() {
+    setBusy(true)
+    setError('')
+    try {
+      setChallenge(await requestLoginCode(user!.email))
+    } catch (e) {
+      setError(errorMessage(e, 'No pudimos mandar el código. Intenta otra vez.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function save() {
+    if (code.length < CODE_LENGTH) return setCodeError(`Escribe los ${CODE_LENGTH} números del código.`)
+    const problem = passwordError(password)
+    if (problem) return setPasswordProblem(problem)
+    setBusy(true)
+    try {
+      await setPassword(user!.email, code, password)
+      setChallenge(undefined)
+      setCode('')
+      setNewPassword('')
+      showSuccess(hasPassword ? 'Contraseña cambiada' : 'Contraseña creada')
+    } catch (e) {
+      setCodeError(errorMessage(e, 'No pudimos guardar la contraseña. Intenta otra vez.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!challenge) {
+    return (
+      <Card>
+        <div>
+          <div className="font-bold">Contraseña</div>
+          <div className="text-caption text-ink-muted">
+            {hasPassword ? 'Puedes entrar con tu contraseña o con un código.' : 'Ahora entras con un código por correo. Crea una contraseña para entrar sin esperarlo.'}
+          </div>
+        </div>
+        {error && (
+          <p role="alert" className="text-caption text-unpaid">
+            {error}
+          </p>
+        )}
+        <SecondaryButton type="button" disabled={busy} onClick={() => void sendCode()}>
+          {busy ? 'Mandando el código…' : hasPassword ? 'Cambiar contraseña' : 'Crear contraseña'}
+        </SecondaryButton>
+      </Card>
+    )
+  }
+
+  return (
+    <Card>
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault()
+          void save()
+        }}
+        className="flex flex-col gap-4"
+      >
+        <div>
+          <div className="font-bold">{hasPassword ? 'Cambiar contraseña' : 'Crear contraseña'}</div>
+          <div className="text-caption text-ink-muted">
+            Mandamos un código a <strong className="text-ink">{challenge.sentTo}</strong>. Vence en 10 minutos.
+          </div>
+        </div>
+        {challenge.demoCode && (
+          <p role="status" className="rounded-md bg-primary-soft px-4 py-3 text-center text-label font-normal text-primary-ink">
+            Modo de prueba. Tu código es <strong className="font-bold tracking-widest">{challenge.demoCode}</strong>
+          </p>
+        )}
+        {/* El correo va escondido para que el administrador de contraseñas sepa de qué cuenta es la nueva. */}
+        <input type="email" autoComplete="username" value={user.email} readOnly hidden />
+        <Field label="Código de 6 números" htmlFor="codigo-contrasena" error={codeError}>
+          <TextInput
+            id="codigo-contrasena"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={CODE_LENGTH}
+            invalid={Boolean(codeError)}
+            value={code}
+            onChange={(e) => (setCode(e.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH)), setCodeError(''))}
+            className="text-center tracking-[0.4em]"
+          />
+        </Field>
+        <Field label="Contraseña nueva" htmlFor="contrasena-ajustes" hint="Al menos 8 caracteres." error={passwordProblem}>
+          <PasswordInput
+            id="contrasena-ajustes"
+            autoComplete="new-password"
+            invalid={Boolean(passwordProblem)}
+            value={password}
+            onChange={(e) => (setNewPassword(e.target.value), setPasswordProblem(''))}
+          />
+        </Field>
+        <div className="flex gap-2">
+          <SecondaryButton
+            type="button"
+            className="flex-1"
+            onClick={() => {
+              setChallenge(undefined)
+              setCode('')
+              setNewPassword('')
+              setCodeError('')
+              setPasswordProblem('')
+            }}
+          >
+            Cancelar
+          </SecondaryButton>
+          <SecondaryButton type="submit" disabled={busy} className="flex-1 border-primary text-primary-ink">
+            {busy ? 'Guardando…' : 'Guardar'}
+          </SecondaryButton>
+        </div>
+      </form>
     </Card>
   )
 }

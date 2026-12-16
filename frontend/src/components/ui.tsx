@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 import { goBack } from '../router'
 import { BackIcon, SearchIcon } from './icons'
@@ -234,5 +235,34 @@ export function FormSection({ title, children }: { title: string; children: Reac
       <h2 className="font-heading text-section">{title}</h2>
       {children}
     </section>
+  )
+}
+
+/**
+ * Un campo de contraseña con botón para verla. En el celular es fácil equivocarse al escribir,
+ * y ver lo que se tecleó evita pedir la contraseña dos veces.
+ */
+export function PasswordInput({ invalid, className = '', ...props }: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }) {
+  const [visible, setVisible] = useState(false)
+  return (
+    <div className="relative">
+      <input
+        {...props}
+        type={visible ? 'text' : 'password'}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        aria-invalid={invalid || undefined}
+        className={`${inputClass} pr-24 ${invalid ? 'border-unpaid' : ''} ${className}`}
+      />
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        aria-pressed={visible}
+        className="absolute inset-y-0 right-0 h-full px-4 text-label text-primary-ink"
+      >
+        {visible ? 'Ocultar' : 'Mostrar'}
+      </button>
+    </div>
   )
 }

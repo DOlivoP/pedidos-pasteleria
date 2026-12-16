@@ -1,28 +1,38 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { AlertIcon, BackIcon } from '../components/icons'
 import { LogoFull } from '../components/Logo'
-import { Field, PrimaryButton, TextInput } from '../components/ui'
-import { CODE_LENGTH } from '../services/authService'
+import { Field, PasswordInput, PrimaryButton, TextInput } from '../components/ui'
+import { CODE_LENGTH, lastLoginMethod, passwordError, type LoginMethod } from '../services/authService'
 import { errorMessage } from '../services/errors'
 import { isApiEnabled } from '../services/http'
+import { DEMO_PASSWORD } from '../services/mock/users'
 import { useSession } from '../store/context'
 import type { CodeChallenge } from '../types/user'
 
-type Mode = 'login' | 'signup'
+/** login: entrar. signup: crear cuenta. reset: crear una contraseña nueva con un código. */
+type Mode = 'login' | 'signup' | 'reset'
 
 /*
-  Entrar o crear una cuenta, en dos pasos:
-  1. La persona escribe su correo (y, si la cuenta es nueva, su nombre y el
-     de su pastelería).
-  2. Escribe el código de 6 números que le llegó.
+  Entrar, crear una cuenta o crear una contraseña nueva.
+  - Con contraseña: correo y contraseña, en un paso.
+  - Con código: la persona escribe su correo (y, si la cuenta es nueva, su nombre y el de su
+    pastelería), y después el código de 6 números que le llegó.
+  - "¿Olvidaste tu contraseña?" es el mismo camino del código, y en el segundo paso pide
+    también la contraseña nueva.
 */
 export function LoginScreen() {
   const { signedOutReason, requestLoginCode, requestSignupCode } = useSession()
   const [mode, setMode] = useState<Mode>('login')
+  const [method, setMethod] = useState<LoginMethod>(lastLoginMethod)
   const [name, setName] = useState('')
   const [shopName, setShopName] = useState('')
   const [email, setEmail] = useState('')
   const [challenge, setChallenge] = useState<CodeChallenge>()
+
+  const changeMode = (next: Mode) => {
+    setMode(next)
+    setChallenge(undefined)
+  }
 
   return (
     <main className="flex h-full flex-col gap-6 overflow-y-auto px-6 pt-12 pb-6 *:shrink-0">
@@ -46,6 +56,8 @@ export function LoginScreen() {
           resend={() => (mode === 'signup' ? requestSignupCode(name, shopName, email) : requestLoginCode(email))}
           onBack={() => setChallenge(undefined)}
         />
+      ) : mode === 'login' && method === 'password' ? (
+        <PasswordStep email={email} onEmail={setEmail} onMethod={setMethod} onForgot={() => changeMode('reset')} onSignup={() => changeMode('signup')} />
       ) : (
         <EmailStep
           mode={mode}
@@ -55,12 +67,148 @@ export function LoginScreen() {
           onName={setName}
           onShopName={setShopName}
           onEmail={setEmail}
-          onMode={setMode}
+          onMode={changeMode}
+          onMethod={setMethod}
           onSent={setChallenge}
         />
       )}
     </main>
   )
+}
+
+/** Contraseña o código. Solo aparece al entrar; crear cuenta siempre es con código. */
+function MethodChoice({ value, onChange }: { value: LoginMethod; onChange: (method: LoginMethod) => void }) {
+  const options: { value: LoginMethod; label: string }[] = [
+    { value: 'password', label: 'Con contraseña' },
+    { value: 'code', label: 'Con código' },
+  ]
+  return (
+    <div role="radiogroup" aria-label="Cómo quieres entrar" className="flex gap-1 rounded-md bg-muted p-1">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={o.value === value}
+          onClick={() => onChange(o.value)}
+          className={`h-10 flex-1 basis-0 rounded-sm text-label ${o.value === value ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted'}`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Las cuentas de ejemplo existen en modo muestra y en la API con el perfil dev. */
+function DemoAccounts({ withPassword }: { withPassword: boolean }) {
+  if (isApiEnabled() && !import.meta.env.DEV) return null
+  return (
+    <p className="rounded-md bg-muted px-4 py-3 text-center text-caption text-ink-muted">
+      Prueba con <strong className="text-ink">ana@ejemplo.com</strong> (admin) o <strong className="text-ink">luis@ejemplo.com</strong> (del equipo)
+      {withPassword && (
+        <>
+          , con la contraseña <strong className="text-ink">{DEMO_PASSWORD}</strong>
+        </>
+      )}
+      . Los pedidos son de ejemplo.
+    </p>
+  )
+}
+
+function PasswordStep({
+  email,
+  onEmail,
+  onMethod,
+  onForgot,
+  onSignup,
+}: {
+  email: string
+  onEmail: (value: string) => void
+  onMethod: (method: LoginMethod) => void
+  onForgot: () => void
+  onSignup: () => void
+}) {
+  const { loginWithPassword } = useSession()
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [sending, setSending] = useState(false)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (!email.trim()) return setError('Escribe tu correo.')
+    if (!password) return setError('Escribe tu contraseña.')
+    setSending(true)
+    try {
+      // Si es correcta, la sesión se abre y esta pantalla desaparece.
+      await loginWithPassword(email, password)
+    } catch (err) {
+      setError(errorMessage(err, 'No pudimos entrar. Intenta otra vez.'))
+      setSending(false)
+    }
+  }
+
+  return (
+    <form noValidate onSubmit={submit} className="flex flex-col gap-5">
+      <div className="text-center">
+        <h1 className="font-heading text-title">Entra a tu cuenta</h1>
+      </div>
+
+      <MethodChoice value="password" onChange={onMethod} />
+
+      <Field label="Correo" htmlFor="correo">
+        <TextInput
+          id="correo"
+          type="email"
+          inputMode="email"
+          autoComplete="username"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          value={email}
+          onChange={(e) => (onEmail(e.target.value), setError(''))}
+        />
+      </Field>
+
+      <Field label="Contraseña" htmlFor="contrasena" error={error}>
+        <PasswordInput
+          id="contrasena"
+          autoComplete="current-password"
+          invalid={Boolean(error)}
+          value={password}
+          onChange={(e) => (setPassword(e.target.value), setError(''))}
+        />
+      </Field>
+
+      <PrimaryButton type="submit" disabled={sending}>
+        {sending ? 'Entrando…' : 'Entrar'}
+      </PrimaryButton>
+
+      <div className="flex flex-col items-center gap-1 text-center text-ink-muted">
+        <button type="button" onClick={onForgot} className="h-11 px-2 font-bold text-primary-ink underline underline-offset-2">
+          ¿Olvidaste tu contraseña?
+        </button>
+        <p>
+          ¿Todavía no tienes cuenta?{' '}
+          <button type="button" onClick={onSignup} className="font-bold text-primary-ink underline underline-offset-2">
+            Crear una
+          </button>
+        </p>
+      </div>
+
+      <DemoAccounts withPassword />
+    </form>
+  )
+}
+
+const EMAIL_STEP_TEXT: Record<Mode, { title: string; intro: string; button: string }> = {
+  login: { title: 'Entra a tu cuenta', intro: 'Te mandamos un código para entrar.', button: 'Mandar código' },
+  signup: { title: 'Crea tu cuenta', intro: 'Te mandamos un código para confirmar tu correo.', button: 'Crear cuenta' },
+  reset: {
+    title: 'Crea una contraseña nueva',
+    intro: 'Te mandamos un código para confirmar que el correo es tuyo. Después escribes la contraseña nueva.',
+    button: 'Mandar código',
+  },
 }
 
 function EmailStep({
@@ -72,6 +220,7 @@ function EmailStep({
   onShopName,
   onEmail,
   onMode,
+  onMethod,
   onSent,
 }: {
   mode: Mode
@@ -82,12 +231,14 @@ function EmailStep({
   onShopName: (value: string) => void
   onEmail: (value: string) => void
   onMode: (mode: Mode) => void
+  onMethod: (method: LoginMethod) => void
   onSent: (challenge: CodeChallenge) => void
 }) {
   const { requestLoginCode, requestSignupCode } = useSession()
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
   const isSignup = mode === 'signup'
+  const text = EMAIL_STEP_TEXT[mode]
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -105,10 +256,23 @@ function EmailStep({
 
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-5">
+      {mode === 'reset' && (
+        <button
+          type="button"
+          onClick={() => onMode('login')}
+          className="-mt-2 -ml-2 inline-flex h-11 items-center gap-1 self-start px-2 text-label text-primary-ink"
+        >
+          <BackIcon size={20} />
+          Volver a entrar
+        </button>
+      )}
+
       <div className="text-center">
-        <h1 className="font-heading text-title">{isSignup ? 'Crea tu cuenta' : 'Entra a tu cuenta'}</h1>
-        <p className="mt-1 text-ink-muted">Te mandamos un código para entrar. No necesitas contraseña.</p>
+        <h1 className="font-heading text-title">{text.title}</h1>
+        <p className="mt-1 text-ink-muted">{text.intro}</p>
       </div>
+
+      {mode === 'login' && <MethodChoice value="code" onChange={onMethod} />}
 
       {isSignup && (
         <Field label="Tu nombre" htmlFor="nombre">
@@ -127,7 +291,7 @@ function EmailStep({
         </Field>
       )}
 
-      <Field label="Correo" htmlFor="correo" hint="Ahí te llega el código para entrar." error={error}>
+      <Field label="Correo" htmlFor="correo" hint="Ahí te llega el código." error={error}>
         <TextInput
           id="correo"
           type="email"
@@ -143,29 +307,26 @@ function EmailStep({
       </Field>
 
       <PrimaryButton type="submit" disabled={sending}>
-        {sending ? 'Mandando el código…' : isSignup ? 'Crear cuenta' : 'Mandar código'}
+        {sending ? 'Mandando el código…' : text.button}
       </PrimaryButton>
 
-      <p className="text-center text-ink-muted">
-        {isSignup ? '¿Ya tienes cuenta?' : '¿Todavía no tienes cuenta?'}{' '}
-        <button
-          type="button"
-          onClick={() => {
-            onMode(isSignup ? 'login' : 'signup')
-            setError('')
-          }}
-          className="font-bold text-primary-ink underline underline-offset-2"
-        >
-          {isSignup ? 'Entrar' : 'Crear una'}
-        </button>
-      </p>
-
-      {/* Las cuentas de ejemplo existen en modo muestra y en la API con el perfil dev. */}
-      {(!isApiEnabled() || import.meta.env.DEV) && (
-        <p className="rounded-md bg-muted px-4 py-3 text-center text-caption text-ink-muted">
-          Prueba con <strong className="text-ink">ana@ejemplo.com</strong> (admin) o <strong className="text-ink">luis@ejemplo.com</strong> (del equipo). Los pedidos son de ejemplo.
+      {mode !== 'reset' && (
+        <p className="text-center text-ink-muted">
+          {isSignup ? '¿Ya tienes cuenta?' : '¿Todavía no tienes cuenta?'}{' '}
+          <button
+            type="button"
+            onClick={() => {
+              onMode(isSignup ? 'login' : 'signup')
+              setError('')
+            }}
+            className="font-bold text-primary-ink underline underline-offset-2"
+          >
+            {isSignup ? 'Entrar' : 'Crear una'}
+          </button>
         </p>
       )}
+
+      {mode !== 'signup' && <DemoAccounts withPassword={false} />}
     </form>
   )
 }
@@ -185,19 +346,27 @@ function CodeStep({
   onResent: (challenge: CodeChallenge) => void
   onBack: () => void
 }) {
-  const { verifyCode } = useSession()
+  const { verifyCode, setPassword } = useSession()
   const [code, setCode] = useState('')
+  const [password, setNewPassword] = useState('')
   const [error, setError] = useState('')
+  const [passwordProblem, setPasswordProblem] = useState('')
   const [sending, setSending] = useState(false)
   const [notice, setNotice] = useState('')
   const waitSeconds = useSecondsUntil(challenge.resendAt)
+  const isReset = mode === 'reset'
 
   async function check(value: string) {
     if (value.length < CODE_LENGTH) return setError(`Escribe los ${CODE_LENGTH} números del código.`)
+    if (isReset) {
+      const problem = passwordError(password)
+      if (problem) return setPasswordProblem(problem)
+    }
     setSending(true)
     try {
-      // Si es correcto, la sesión se abre y esta pantalla desaparece.
-      await verifyCode(email, value)
+      // Si todo es correcto, la sesión se abre y esta pantalla desaparece.
+      if (isReset) await setPassword(email, value, password)
+      else await verifyCode(email, value)
     } catch (err) {
       setError(errorMessage(err, 'No pudimos revisar el código. Intenta otra vez.'))
       setCode('')
@@ -232,7 +401,7 @@ function CodeStep({
       </button>
 
       <div className="text-center">
-        <h1 className="font-heading text-title">Escribe el código</h1>
+        <h1 className="font-heading text-title">{isReset ? 'Código y contraseña nueva' : 'Escribe el código'}</h1>
         <p className="mt-1 text-ink-muted">
           Lo mandamos a <strong className="text-ink">{challenge.sentTo}</strong>. Vence en 10 minutos. Si no lo ves, revisa la carpeta de spam.
         </p>
@@ -259,15 +428,28 @@ function CodeStep({
             const digits = e.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH)
             setCode(digits)
             setError('')
-            // Al completar los 6 números se revisa solo, sin tocar el botón.
-            if (digits.length === CODE_LENGTH && !sending) void check(digits)
+            // Al completar los 6 números se revisa solo, sin tocar el botón. Con contraseña nueva
+            // no: falta escribirla.
+            if (!isReset && digits.length === CODE_LENGTH && !sending) void check(digits)
           }}
           className="text-center text-amount tracking-[0.4em]"
         />
       </Field>
 
+      {isReset && (
+        <Field label="Contraseña nueva" htmlFor="contrasena-nueva" hint="Al menos 8 caracteres." error={passwordProblem}>
+          <PasswordInput
+            id="contrasena-nueva"
+            autoComplete="new-password"
+            invalid={Boolean(passwordProblem)}
+            value={password}
+            onChange={(e) => (setNewPassword(e.target.value), setPasswordProblem(''))}
+          />
+        </Field>
+      )}
+
       <PrimaryButton type="submit" disabled={sending}>
-        {sending ? 'Revisando…' : mode === 'signup' ? 'Crear cuenta' : 'Entrar'}
+        {sending ? 'Revisando…' : isReset ? 'Guardar y entrar' : mode === 'signup' ? 'Crear cuenta' : 'Entrar'}
       </PrimaryButton>
 
       <div className="text-center" aria-live="polite">
