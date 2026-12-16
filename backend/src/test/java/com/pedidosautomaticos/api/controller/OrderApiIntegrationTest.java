@@ -235,8 +235,8 @@ class OrderApiIntegrationTest {
         create(newOrder().replace("2026-12-20T18:00:00Z", "2024-12-20T18:00:00Z").replace("\"deposit\": 200", "\"deposit\": 0"));
         // Pagado completo: no debe nada.
         create(newOrder().replace("\"deposit\": 200", "\"deposit\": 600"));
-        // Entregados y cancelados no cuentan, aunque tengan saldo.
-        setStatus(create(newOrder()), "delivered");
+        // Ni el entregado (ya pagado) ni el cancelado cuentan, aunque al cancelado le falte.
+        setStatus(create(newOrder().replace("\"deposit\": 200", "\"deposit\": 600")), "delivered");
         setStatus(create(newOrder()), "cancelled");
 
         mockMvc.perform(get("/api/orders/unpaid"))
@@ -247,6 +247,21 @@ class OrderApiIntegrationTest {
                 .andExpect(jsonPath("$.orders[1].deliveryAt").value("2026-12-20T18:00:00Z"));
     }
 
+
+    @Test
+    void noDejaEntregarUnPedidoQueTodaviaDebe() throws Exception {
+        // Costó $600 y dejó $200.
+        String id = create(newOrder());
+
+        mockMvc.perform(patch("/api/orders/" + id + "/status").contentType(MediaType.APPLICATION_JSON).content("{\"status\": \"delivered\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Falta cobrar $400.00. Registra el pago antes de marcarlo entregado."));
+
+        // Con el resto pagado, ya se puede.
+        mockMvc.perform(post("/api/orders/" + id + "/payments").contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 400}"))
+                .andExpect(status().isOk());
+        setStatus(id, "delivered");
+    }
     @Test
     void sinPedidosPorCobrarElTotalEsCero() throws Exception {
         // El pedido de la otra pastelería debe $300, pero no es de Ana.

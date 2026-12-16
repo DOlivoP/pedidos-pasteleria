@@ -195,7 +195,13 @@ public class OrderService {
 
     public OrderResponse changeStatus(UUID id, StatusChangeRequest request) {
         Order order = load(id);
-        order.changeStatus(ApiEnums.fromApi(OrderStatus.class, request.status(), "el estado"));
+        OrderStatus status = ApiEnums.fromApi(OrderStatus.class, request.status(), "el estado");
+        // Un pastel no sale de la pastelería sin pagarse completo. Así, Por cobrar nunca tiene entregados.
+        BigDecimal remaining = order.remaining();
+        if (status == OrderStatus.DELIVERED && remaining.signum() > 0) {
+            throw new InvalidRequestException("Falta cobrar " + money(remaining) + ". Registra el pago antes de marcarlo entregado.");
+        }
+        order.changeStatus(status);
         return saveAndMap(order);
     }
 
