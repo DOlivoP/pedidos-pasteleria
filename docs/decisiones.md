@@ -1452,3 +1452,38 @@ La extensión `unaccent` de PostgreSQL para los acentos. Es más completa que `t
 Si el Calendario pide el mes de junio dos veces seguidas (el usuario da clic rápido), ¿cómo evitas mandar dos peticiones, y por qué ese registro no va en el estado de React?
 
 Antes de pedir, `ensureRange` revisa un `Set` de rangos en camino y la lista de rangos cargados. El `Set` vive en un `useRef`: cambia en el momento, sin esperar a que React vuelva a pintar, así que la segunda llamada ya lo ve aunque llegue en el mismo instante. Con `useState` la segunda llamada leería el valor viejo y pediría otra vez. Además, cambiar ese registro no tiene que redibujar nada; lo que sí se ve (los rangos cargados y los errores) va en estado.
+
+## 38. Por cobrar son los pedidos pendientes con saldo, de cualquier fecha
+
+16 de diciembre de 2026, fase 32.
+
+### Decisión
+
+"Por cobrar" es la suma de lo que deben los pedidos pendientes (ni entregados ni cancelados), de cualquier fecha. Un pastel no sale de la pastelería sin pagarse completo, así que un pedido entregado nunca cuenta como deuda.
+
+- `OrderService.findUnpaid` arma la lista y el total, y lo expone `GET /api/orders/unpaid`. La consulta compara el precio de cada pedido con la suma de sus pagos dentro de la base, con una subconsulta.
+- La herramienta `pending_payments` del MCP usa el mismo método. Antes revisaba solo de hoy a 14 días y contaba los entregados con saldo; ahora da el mismo total que la app.
+- En el Resumen hay una tarjeta "Por cobrar" al final, fuera de las tarjetas del periodo. Dice cuántos pedidos y cuánto, y aparte cuántos están atrasados (ya pasó su fecha y no se han entregado).
+- La pantalla `#/por-cobrar` muestra los pedidos en tres grupos: atrasados, hoy y próximos. La tarjeta y la pantalla piden la lista una vez y después leen cada pedido del almacén: si alguien cobra o entrega un pedido, sale de la lista sin recargar.
+
+### Por qué
+
+Lo que falta por cobrar es una foto de hoy. Si la tarjeta cambiara con la semana elegida, un pedido de enero desaparecería al ver diciembre aunque siga debiendo.
+
+Sin límite de fechas porque un pedido atrasado que sigue pendiente es justo el que hay que revisar: o ya se entregó y nadie lo marcó, o el cliente no vino. Ese grupo va primero en la pantalla.
+
+La suma de pagos va en la base para no traer cada pedido con todos sus pagos solo para descartar los que ya están pagados. La consulta filtra por pastelería y estado antes de sumar.
+
+### Otras opciones
+
+Incluir los entregados con saldo, como hacía la herramienta del MCP. En esta pastelería ese caso no existe; si aparece uno, es un error de captura y no una deuda.
+
+Guardar el saldo en una columna del pedido. Haría la consulta más simple, pero habría que actualizarla con cada pago y cada cambio de precio, y un olvido dejaría el total mal.
+
+Ponerlo dentro de `/api/stats`. Esa respuesta depende del periodo y esta no, y la pantalla de la lista necesita los pedidos completos.
+
+### Pregunta de entrevista
+
+En `SELECT COALESCE(SUM(p.amount), 0) ...`, ¿qué pasaría sin el `COALESCE`?
+
+Un pedido sin pagos no tiene filas que sumar, y `SUM` de ninguna fila da `NULL`, no 0. En SQL, `precio > NULL` no es verdadero ni falso, es desconocido, y el `WHERE` lo descarta. Los pedidos sin anticipo, que son los que más deben, desaparecerían del total.

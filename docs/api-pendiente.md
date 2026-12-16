@@ -43,6 +43,7 @@ El servidor guarda solo el hash del código, lo vence a los 10 minutos y lo borr
 |---|---|---|
 | `GET /api/orders?from=&to=` | Hecho (Fase 9) | Los pedidos de un rango de fechas, de hasta dos años |
 | `GET /api/orders/search?q=` | Hecho (Fase 31) | Busca en todos los pedidos por nombre (sin mayúsculas ni acentos) o por parte del teléfono. Del más reciente al más viejo, hasta 50. 400 con menos de dos letras |
+| `GET /api/orders/unpaid` | Hecho (Fase 32) | Lo que falta por cobrar: los pedidos pendientes que deben dinero, de cualquier fecha, y la suma de sus saldos (decisión 38) |
 | `GET /api/orders/{id}` | Hecho (Fase 9) | Un pedido |
 | `POST /api/orders` | Hecho (Fase 9) | Crea un pedido, con anticipo opcional |
 | `PUT /api/orders/{id}` | Hecho (Fase 9) | Cambia los datos del pedido. Lleva `version`; si ya no es la del pedido, responde 409 |
