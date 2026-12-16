@@ -235,7 +235,14 @@ export async function updateOrderStatus(id: string, status: OrderStatus): Promis
   if (isApiEnabled()) return api.updateOrderStatus(id, status)
   await simulateNetwork()
   requireCurrentUser()
-  return change(id, (order) => ({ ...order, status }))
+  return change(id, (order) => {
+    // Como el backend: un pastel no sale de la pastelería sin pagarse completo.
+    const remaining = order.totalPrice - paidSoFar(order)
+    if (status === 'delivered' && remaining > 0) {
+      throw new ServiceError('invalid', `Falta cobrar ${formatPrice(remaining)}. Registra el pago antes de marcarlo entregado.`)
+    }
+    return { ...order, status }
+  })
 }
 
 export async function addPayment(id: string, amount: number): Promise<Order> {

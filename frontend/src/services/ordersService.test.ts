@@ -119,7 +119,7 @@ describe('ordersService', () => {
     // De hace años, nunca marcado entregado y sin anticipo: debe los $900 y sale primero.
     const old = await createOrder(sampleInput({ deliveryAt: new Date('2024-12-20T18:00:00Z') }))
     const paid = await createOrder(sampleInput({ deposit: 900 }))
-    const delivered = await updateOrderStatus((await createOrder(sampleInput())).id, 'delivered')
+    const delivered = await updateOrderStatus((await createOrder(sampleInput({ deposit: 900 }))).id, 'delivered')
     const cancelled = await updateOrderStatus((await createOrder(sampleInput())).id, 'cancelled')
 
     const after = await getUnpaidOrders()
@@ -152,9 +152,16 @@ describe('ordersService', () => {
   })
 
   it('cambia el estado', async () => {
-    const created = await createOrder(sampleInput())
+    const created = await createOrder(sampleInput({ deposit: 900 }))
     expect((await updateOrderStatus(created.id, 'delivered')).status).toBe('delivered')
     expect((await getOrder(created.id)).status).toBe('delivered')
+  })
+
+  it('no deja entregar un pedido que todavía debe, como el backend', async () => {
+    const created = await createOrder(sampleInput({ deposit: 300 }))
+    await expect(updateOrderStatus(created.id, 'delivered')).rejects.toMatchObject({ code: 'invalid', message: expect.stringContaining('Falta cobrar $600') })
+    await addPayment(created.id, 600)
+    expect((await updateOrderStatus(created.id, 'delivered')).status).toBe('delivered')
   })
 
   it('agrega pagos', async () => {

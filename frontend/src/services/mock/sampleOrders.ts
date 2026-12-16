@@ -122,7 +122,7 @@ export function createSampleOrders(products: Product[], deliveryFee: number, now
   const lastPast = todayTimes.filter((t) => t < now).length - 1
   todayTimes.forEach((at, i) => {
     const status = at < now && i !== lastPast ? 'delivered' : 'pending'
-    orders.push(makeOrder(at, status, status === 'delivered' && rand() < 0.8))
+    orders.push(makeOrder(at, status, status === 'delivered'))
   })
 
   // Los próximos 35 días, con más trabajo los fines de semana.

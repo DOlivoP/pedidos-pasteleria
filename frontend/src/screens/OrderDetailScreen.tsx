@@ -23,6 +23,7 @@ export function OrderDetailScreen({ id }: { id: string }) {
 
   const editPath = `/pedido/${encodeURIComponent(order.id)}/editar`
   const saving = savingIds.has(order.id)
+  const { remaining } = getPaymentSummary(order)
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -88,8 +89,15 @@ export function OrderDetailScreen({ id }: { id: string }) {
       <div className="flex shrink-0 flex-col gap-2 p-4 pt-2 pb-[calc(16px+env(safe-area-inset-bottom))]">
         {order.status === 'pending' && (
           <>
+            {/* Un pastel no sale sin pagarse completo: con saldo, primero se registra el pago. */}
+            {remaining > 0 && (
+              <p id="falta-cobrar" className="text-center text-label font-normal text-ink-muted">
+                Falta cobrar {formatPrice(remaining)}. Registra el pago para poder entregarlo.
+              </p>
+            )}
             <PrimaryButton
-              disabled={saving}
+              disabled={saving || remaining > 0}
+              aria-describedby={remaining > 0 ? 'falta-cobrar' : undefined}
               onClick={() => {
                 void setStatus(order.id, 'delivered')
                 goBack()
