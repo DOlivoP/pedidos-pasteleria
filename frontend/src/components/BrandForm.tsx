@@ -7,9 +7,8 @@ import { brandError, updateBrand, type Shop } from '../services/shopService'
 import { useBrand } from '../store/context'
 import { usePhotoUrl } from '../utils/usePhotoUrl'
 import { CameraIcon, CheckIcon } from './icons'
-import { FormSection } from './OrderFields'
 import { PhotoPicker } from './photos'
-import { Field, PrimaryButton, SecondaryButton, TextInput } from './ui'
+import { Field, FormSection, PrimaryButton, SecondaryButton, TextInput } from './ui'
 
 /** El logo mientras se edita: el que ya estaba, uno nuevo sin subir, o ninguno. */
 type LogoDraft = { kind: 'stored'; id: string } | { kind: 'new'; blob: Blob } | { kind: 'none' }

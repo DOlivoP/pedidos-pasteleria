@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useState } from 'react'
 import type { Tier } from '../types/order'
 import type { FlavorOption, PriceList } from '../types/prices'
 import { formatPrice } from '../utils/payments'
@@ -14,14 +14,7 @@ import { Choice, Field, inputClass, SecondaryButton, Stepper, TextInput } from '
 
 /* ---------- Campos ---------- */
 
-export function FormSection({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-4">
-      <h2 className="font-heading text-section">{title}</h2>
-      {children}
-    </section>
-  )
-}
+export { FormSection } from './ui'
 
 function FlavorFields({
   idPrefix,

@@ -37,13 +37,23 @@ export function StateMessage({
   )
 }
 
-/** El error al cargar los pedidos, con el botón para volver a intentar. */
-export function LoadError({ onRetry, className = '' }: { onRetry: () => void; className?: string }) {
+/** El error al cargar, con el botón para volver a intentar. Por defecto habla de los pedidos. */
+export function LoadError({
+  onRetry,
+  className = '',
+  title = 'No pudimos cargar los pedidos',
+  message = 'Puede ser el internet. Tus pedidos están guardados, no se perdió nada.',
+}: {
+  onRetry: () => void
+  className?: string
+  title?: string
+  message?: string
+}) {
   return (
     <StateMessage
       icon={<AlertIcon size={24} />}
       tone="danger"
-      title="No pudimos cargar los pedidos"
+      title={title}
       className={className}
       action={
         <button type="button" onClick={onRetry} className="mt-1 h-12 rounded-md bg-primary px-6 font-bold text-white hover:bg-primary-hover active:bg-primary-hover">
@@ -51,7 +61,7 @@ export function LoadError({ onRetry, className = '' }: { onRetry: () => void; cl
         </button>
       }
     >
-      Puede ser el internet. Tus pedidos están guardados, no se perdió nada.
+      {message}
     </StateMessage>
   )
 }

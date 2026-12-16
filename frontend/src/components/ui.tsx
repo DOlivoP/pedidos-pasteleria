@@ -176,3 +176,62 @@ export function MoneyInput({ id, value, onChange, invalid, label }: { id: string
     </div>
   )
 }
+
+/** Un interruptor de sí o no, con su título y una explicación que cambia según el estado. */
+export function Switch({
+  label,
+  checked,
+  onChange,
+  description,
+  disabled,
+}: {
+  label: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+  description?: string
+  disabled?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className="flex min-h-12 items-center justify-between gap-3 rounded-md border border-line bg-surface px-4 py-2 text-left disabled:opacity-60"
+    >
+      <span>
+        <span className="block font-bold">{label}</span>
+        {description && <span className="block text-caption text-ink-muted">{description}</span>}
+      </span>
+      <span aria-hidden="true" className={`flex h-7 w-12 shrink-0 items-center rounded-pill p-0.5 ${checked ? 'justify-end bg-primary' : 'justify-start bg-line-strong'}`}>
+        <span className="size-6 rounded-pill bg-white" />
+      </span>
+    </button>
+  )
+}
+
+/** Un botón que se prende y se apaga, como una opción de un grupo. */
+export function ChipButton({ selected, onClick, children, disabled }: { selected: boolean; onClick?: () => void; children: ReactNode; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      disabled={disabled}
+      onClick={onClick}
+      className={`min-h-11 rounded-pill px-4 text-label ${selected ? 'border-2 border-primary bg-primary-soft text-ink' : 'border-[1.5px] border-line-strong bg-surface text-ink'} disabled:cursor-default`}
+    >
+      {children}
+    </button>
+  )
+}
+
+/** Una sección de formulario con su título. */
+export function FormSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-4">
+      <h2 className="font-heading text-section">{title}</h2>
+      {children}
+    </section>
+  )
+}

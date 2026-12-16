@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
-import { FormSection } from '../components/OrderFields'
 import { ListSkeleton, LoadError } from '../components/states'
-import { BackHeader, Card, Choice, Field, PrimaryButton, SecondaryButton, TextInput } from '../components/ui'
+import { BackHeader, Card, Choice, Field, FormSection, PrimaryButton, SecondaryButton, TextInput } from '../components/ui'
 import { errorMessage } from '../services/errors'
 import * as teamService from '../services/teamService'
 import type { TeamMember } from '../services/teamService'
