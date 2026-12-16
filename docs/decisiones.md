@@ -1522,3 +1522,35 @@ Manejar el ETag en `http.ts`: guardarlo y mandar `If-None-Match` a mano. El nave
 ¿Por qué el ETag no funcionaba hasta cambiar el `Cache-Control`, si el filtro ya lo calculaba?
 
 Spring Security manda `Cache-Control: no-store` por defecto. `no-store` le dice al navegador que no guarde la respuesta, así que no tiene una versión que confirmar ni un ETag que mandar en `If-None-Match`. Al poner `no-cache, private` en esa ruta, Spring Security ya no escribe su encabezado, el navegador guarda la lista solo para ese usuario y la confirma cada vez.
+
+## 40. Las semanas empiezan en lunes y el periodo del Resumen vive en la dirección
+
+16 de diciembre de 2026, fase 34.
+
+### Decisión
+
+El Calendario empieza la semana en lunes, como ya lo hacía el Resumen. El encabezado dice "L M M J V S D", la tira de una semana va de lunes a domingo, y en la vista de mes el día 1 cae en su columna. La cuenta vive en `utils/dates.ts` (`daysSinceMonday` y `startOfWeek`), y la usan las dos pantallas.
+
+El Resumen guarda el periodo en la dirección: `#/resumen?periodo=mes&desde=2026-11-01`. `desde` es siempre el primer día del periodo. Al cambiar de periodo o moverse con las flechas, la dirección se reemplaza (`navigate` con `replace`), igual que el Calendario al elegir un día. Si la dirección trae un periodo que no existe o una fecha que no se entiende, se ve esta semana; una fecha futura cuenta como hoy.
+
+### Por qué
+
+Con el Calendario en domingo y el Resumen en lunes, "esta semana" eran dos cosas distintas. Empezar en lunes también deja juntos el sábado y el domingo al final de la fila, y el fin de semana es cuando una pastelería tiene más pedidos.
+
+Antes el periodo vivía en el estado de la pantalla. Al ir a Por cobrar y regresar, la pantalla se volvía a montar y se perdía: la dueña que revisaba marzo regresaba a esta semana. En la dirección sobrevive a la navegación y a recargar.
+
+Reemplazar la entrada evita que "Atrás" recorra cada periodo que se vio. Después de revisar diez semanas, salir del Resumen sigue siendo un toque.
+
+### Otras opciones
+
+Agregar una entrada al historial por cada cambio de periodo. "Atrás" regresaría al periodo anterior, pero salir del Resumen podría tomar muchos toques.
+
+Guardar el periodo en `sessionStorage`. Sobrevive a la navegación, pero no se puede compartir ni guardar como favorito, y la dirección diría algo distinto de lo que se ve.
+
+Una opción en Ajustes para elegir el día de inicio de semana. Sería otra pantalla que mantener, y `StatsPeriod` en el backend también cuenta las semanas desde el lunes, así que habría que cambiarlo ahí también.
+
+### Pregunta de entrevista
+
+¿Por qué `(date.getDay() + 6) % 7` da los días desde el lunes?
+
+`getDay()` numera desde el domingo: domingo 0, lunes 1, sábado 6. Sumar 6 corre todo un lugar hacia atrás en una rueda de 7: el lunes queda en 7, que con `% 7` es 0, y el domingo en 6. Restar 1 no sirve, porque el domingo daría -1.
