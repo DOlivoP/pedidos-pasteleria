@@ -8,6 +8,7 @@ import { CalendarScreen } from './screens/CalendarScreen'
 import { LoginScreen } from './screens/LoginScreen'
 import { OrderDetailScreen } from './screens/OrderDetailScreen'
 import { OrderFormScreen } from './screens/OrderFormScreen'
+import { OrdersDeskScreen } from './screens/OrdersDeskScreen'
 import { ModelFormScreen } from './screens/ModelFormScreen'
 import { ProductFormScreen } from './screens/ProductFormScreen'
 import { ProductsScreen } from './screens/ProductsScreen'
@@ -30,12 +31,15 @@ import { CatalogProvider } from './store/CatalogProvider'
 import { ProductsProvider } from './store/ProductsProvider'
 import { RequestsProvider } from './store/RequestsProvider'
 import { SessionProvider } from './store/SessionProvider'
+import { hasDesktopDesign } from './utils/sections'
+import { useIsDesktop } from './utils/useIsDesktop'
 
 function CurrentScreen() {
   const route = useRoute()
+  const isDesktop = useIsDesktop()
   switch (route.name) {
     case 'today':
-      return <TodayScreen />
+      return isDesktop ? <OrdersDeskScreen view={route.view} openId={route.order} /> : <TodayScreen />
     case 'calendar':
       return <CalendarScreen day={route.day} />
     case 'order':
@@ -80,6 +84,7 @@ function CurrentScreen() {
  * llega la pastelería se muestra el logo, para que no aparezca Hoy y luego cambie de golpe.
  */
 function Main() {
+  const route = useRoute()
   const { user } = useSession()
   const { setup } = useBrand()
   if (user?.role === 'owner') {
@@ -102,7 +107,7 @@ function Main() {
   return (
     <div className="flex h-full">
       <SideNav />
-      <Column>
+      <Column wide={hasDesktopDesign(route)}>
         <CurrentScreen />
       </Column>
     </div>
@@ -111,14 +116,14 @@ function Main() {
 
 /**
  * La columna donde va cada pantalla. En el celular ocupa todo el ancho, hasta 480 px. En
- * computadora, junto a la barra lateral, llega a 672 px: las pantallas todavía están pensadas
- * para el celular, y así no se estiran mientras llega su diseño de computadora. Los avisos se
- * centran sobre ella.
+ * computadora, junto a la barra lateral, llega a 672 px si la pantalla todavía está pensada
+ * para el celular, para que no se estire mientras llega su diseño de computadora. Las que ya
+ * lo tienen (`wide`) usan todo el ancho. Los avisos se centran sobre ella.
  */
-function Column({ children }: { children: ReactNode }) {
+function Column({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   return (
     <div className="min-w-0 flex-1">
-      <div className="relative mx-auto h-full max-w-[480px] lg:max-w-2xl">
+      <div className={`relative mx-auto h-full max-w-[480px] ${wide ? 'lg:max-w-none' : 'lg:max-w-2xl'}`}>
         {children}
         <Toast />
       </div>
