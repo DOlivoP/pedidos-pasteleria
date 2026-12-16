@@ -1465,6 +1465,7 @@ Antes de pedir, `ensureRange` revisa un `Set` de rangos en camino y la lista de 
 - La herramienta `pending_payments` del MCP usa el mismo método. Antes revisaba solo de hoy a 14 días y contaba los entregados con saldo; ahora da el mismo total que la app.
 - En el Resumen hay una tarjeta "Por cobrar" al final, fuera de las tarjetas del periodo. Dice cuántos pedidos y cuánto, y aparte cuántos están atrasados (ya pasó su fecha y no se han entregado).
 - La pantalla `#/por-cobrar` muestra los pedidos en tres grupos: atrasados, hoy y próximos. La tarjeta y la pantalla piden la lista una vez y después leen cada pedido del almacén: si alguien cobra o entrega un pedido, sale de la lista sin recargar.
+- La regla también se aplica al cambiar de estado. `OrderService.changeStatus` responde 400 si se marca entregado un pedido que todavía debe, con el monto que falta. En el detalle, el botón "Marcar entregado" queda desactivado y arriba dice cuánto falta cobrar. El modo muestra hace la misma revisión, y los pedidos de ejemplo entregados ya vienen pagados completos.
 
 ### Por qué
 
@@ -1476,7 +1477,7 @@ La suma de pagos va en la base para no traer cada pedido con todos sus pagos sol
 
 ### Otras opciones
 
-Incluir los entregados con saldo, como hacía la herramienta del MCP. En esta pastelería ese caso no existe; si aparece uno, es un error de captura y no una deuda.
+Incluir los entregados con saldo, como hacía la herramienta del MCP. En esta pastelería ese caso no existe, y desde esta fase la API no deja crearlo.
 
 Guardar el saldo en una columna del pedido. Haría la consulta más simple, pero habría que actualizarla con cada pago y cada cambio de precio, y un olvido dejaría el total mal.
 
