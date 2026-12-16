@@ -325,6 +325,15 @@ class McpServerIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         assertThat(JsonPath.<Object>read(fromTool, "$.sales")).isEqualTo(JsonPath.read(fromApp, "$.sales"));
         assertThat(JsonPath.<Object>read(fromTool, "$.team")).isEqualTo(JsonPath.read(fromApp, "$.team"));
+
+        // La gráfica de la semana también: la IA puede decir cuál fue el mejor día.
+        String weekFromTool = text(call(ana, "sales_summary", Map.of("period", "week", "date", inDays(3))));
+        String weekFromApp = mockMvc.perform(get("/api/stats").param("period", "week").param("date", inDays(3))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + anaToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<?>>read(weekFromTool, "$.series")).hasSize(7);
+        assertThat(JsonPath.<Object>read(weekFromTool, "$.series")).isEqualTo(JsonPath.read(weekFromApp, "$.series"));
     }
 
     @Test

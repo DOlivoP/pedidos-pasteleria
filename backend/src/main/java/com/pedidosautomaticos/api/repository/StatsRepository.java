@@ -1,6 +1,7 @@
 package com.pedidosautomaticos.api.repository;
 
 import com.pedidosautomaticos.api.model.Order;
+import com.pedidosautomaticos.api.repository.stats.BucketSales;
 import com.pedidosautomaticos.api.repository.stats.ChannelSales;
 import com.pedidosautomaticos.api.repository.stats.CustomerSales;
 import com.pedidosautomaticos.api.repository.stats.PersonTotals;
@@ -88,6 +89,34 @@ public interface StatsRepository extends Repository<Order, UUID> {
             """)
     List<CustomerSales> topCustomers(
             @Param("shopId") UUID shopId, @Param("from") Instant from, @Param("to") Instant to, Limit limit);
+
+    /**
+     * La venta agrupada por día o por mes, con las mismas reglas que sales(): las barras suman lo
+     * mismo que el total.
+     *
+     * Es SQL nativo (nativeQuery = true) porque JPQL no tiene AT TIME ZONE. Los pedidos se guardan
+     * en UTC, y un pedido del domingo a las 23:30 de México es lunes en UTC. AT TIME ZONE convierte
+     * cada instante a la hora de la pastelería antes de cortar el día, y PostgreSQL ya sabe de los
+     * cambios de horario de cada zona. Por ser nativo usa los nombres de tablas y columnas, y el
+     * estado se escribe como texto, como lo guarda la columna.
+     *
+     * @param unit "day" o "month", lo que entiende date_trunc
+     * @param zone la zona de la pastelería, como "America/Mexico_City"
+     */
+    @Query(nativeQuery = true, value = """
+            SELECT CAST(date_trunc(:unit, o.delivery_at AT TIME ZONE :zone) AS date) AS bucket,
+                   COUNT(*) AS orders,
+                   SUM(o.total_price) AS amount
+            FROM orders o
+            WHERE o.shop_id = :shopId
+              AND o.delivery_at >= :from AND o.delivery_at < :to
+              AND o.status <> 'CANCELLED'
+            GROUP BY bucket
+            ORDER BY bucket
+            """)
+    List<BucketSales> salesBy(
+            @Param("unit") String unit, @Param("zone") String zone,
+            @Param("shopId") UUID shopId, @Param("from") Instant from, @Param("to") Instant to);
 
     /** Con las mismas reglas que sales(): lo que anotó todo el equipo suma lo mismo que la venta. */
     @Query("""

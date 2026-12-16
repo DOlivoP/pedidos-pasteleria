@@ -198,7 +198,39 @@ class StatsApiIntegrationTest {
                 .andExpect(jsonPath("$.sales.count").value(0))
                 .andExpect(jsonPath("$.sales.amount").value(0))
                 .andExpect(jsonPath("$.topProducts.length()").value(0))
-                .andExpect(jsonPath("$.team.length()").value(0));
+                .andExpect(jsonPath("$.team.length()").value(0))
+                // Un solo día no lleva gráfica.
+                .andExpect(jsonPath("$.series.length()").value(0));
+    }
+
+    @Test
+    void laGraficaDeLaSemanaTieneLosSieteDiasEnLaHoraDeMexico() throws Exception {
+        mockMvc.perform(stats(anaToken, "week", "2026-12-15"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.series.length()").value(7))
+                .andExpect(jsonPath("$.series[0].date").value("2026-12-14"))
+                .andExpect(jsonPath("$.series[0].amount").value(0))
+                .andExpect(jsonPath("$.series[1].date").value("2026-12-15"))
+                .andExpect(jsonPath("$.series[1].orders").value(1))
+                .andExpect(jsonPath("$.series[1].amount").value(980))
+                // El miércoles solo tenía el cancelado.
+                .andExpect(jsonPath("$.series[2].amount").value(0))
+                // Los cupcakes son del domingo a las 23:30 de México, aunque en UTC ya sea lunes 21.
+                .andExpect(jsonPath("$.series[6].date").value("2026-12-20"))
+                .andExpect(jsonPath("$.series[6].amount").value(360));
+    }
+
+    @Test
+    void laGraficaDelAnoVaMesPorMesYSumaLaVenta() throws Exception {
+        mockMvc.perform(stats(anaToken, "year", "2026-12-15"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.series.length()").value(12))
+                .andExpect(jsonPath("$.series[0].date").value("2026-01-01"))
+                .andExpect(jsonPath("$.series[0].amount").value(0))
+                .andExpect(jsonPath("$.series[11].date").value("2026-12-01"))
+                .andExpect(jsonPath("$.series[11].orders").value(4))
+                .andExpect(jsonPath("$.series[11].amount").value(3040))
+                .andExpect(jsonPath("$.sales.amount").value(3040));
     }
 
     @Test

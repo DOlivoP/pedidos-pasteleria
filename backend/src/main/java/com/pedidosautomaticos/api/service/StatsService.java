@@ -3,12 +3,14 @@ package com.pedidosautomaticos.api.service;
 import com.pedidosautomaticos.api.dto.stats.ChannelRow;
 import com.pedidosautomaticos.api.dto.stats.CustomerRow;
 import com.pedidosautomaticos.api.dto.stats.ProductRow;
+import com.pedidosautomaticos.api.dto.stats.SeriesPoint;
 import com.pedidosautomaticos.api.dto.stats.StatsResponse;
 import com.pedidosautomaticos.api.dto.stats.TeamRow;
 import com.pedidosautomaticos.api.dto.stats.TotalsDto;
 import com.pedidosautomaticos.api.mapper.ApiEnums;
 import com.pedidosautomaticos.api.model.Channel;
 import com.pedidosautomaticos.api.repository.StatsRepository;
+import com.pedidosautomaticos.api.repository.stats.BucketSales;
 import com.pedidosautomaticos.api.repository.stats.ChannelSales;
 import com.pedidosautomaticos.api.repository.stats.PersonTotals;
 import com.pedidosautomaticos.api.repository.stats.Totals;
@@ -20,6 +22,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -78,6 +81,7 @@ public class StatsService {
                 range.last(),
                 compare(stats.sales(shopId, from, to), stats.sales(shopId, previous.from(zone), previous.to(zone))),
                 compare(stats.collected(shopId, from, to), stats.collected(shopId, previous.from(zone), previous.to(zone))),
+                series(period, range, zone, shopId),
                 stats.topProducts(shopId, from, to, Limit.of(TOP)).stream()
                         .map(p -> new ProductRow(p.productName(), p.pieces(), p.amount()))
                         .toList(),
@@ -98,6 +102,29 @@ public class StatsService {
 
     private static TotalsDto compare(Totals now, Totals before) {
         return new TotalsDto(now.count(), now.amount(), before.count(), before.amount(), changePercent(now.amount(), before.amount()));
+    }
+
+    /**
+     * Las barras de la gráfica: un día por barra en la semana y el mes, un mes por barra en el año.
+     * La base solo regresa los días con ventas; aquí se recorre el periodo completo y se ponen en
+     * cero los que faltan, para que la gráfica tenga siempre 7, 28 a 31 o 12 barras.
+     */
+    private List<SeriesPoint> series(StatsPeriod period, StatsPeriod.Range range, ZoneId zone, UUID shopId) {
+        if (period == StatsPeriod.DAY) {
+            return List.of();
+        }
+        boolean byMonth = period == StatsPeriod.YEAR;
+        Map<LocalDate, BucketSales> found = stats.salesBy(byMonth ? "month" : "day", zone.getId(), shopId, range.from(zone), range.to(zone))
+                .stream()
+                .collect(Collectors.toMap(BucketSales::getBucket, Function.identity()));
+        List<SeriesPoint> points = new ArrayList<>();
+        for (LocalDate date = range.first(); date.isBefore(range.end()); date = byMonth ? date.plusMonths(1) : date.plusDays(1)) {
+            BucketSales sales = found.get(date);
+            points.add(sales == null
+                    ? new SeriesPoint(date, 0, BigDecimal.ZERO)
+                    : new SeriesPoint(date, sales.getOrders(), sales.getAmount()));
+        }
+        return points;
     }
 
     /** Los cuatro canales siempre, en el mismo orden, aunque alguno no tenga pedidos. */

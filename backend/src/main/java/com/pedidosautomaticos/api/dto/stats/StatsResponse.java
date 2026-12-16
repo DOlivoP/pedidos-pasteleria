@@ -12,6 +12,8 @@ import java.util.List;
  * @param to el último día del periodo, incluido
  * @param sales los pedidos no cancelados que se entregan en el periodo y cuánto suman
  * @param collected los pagos que se recibieron en el periodo y cuánto suman
+ * @param series la venta día por día (semana y mes) o mes por mes (año), con ceros donde no hubo
+ *     nada. Suma lo mismo que sales. En el periodo de un día va vacía
  */
 public record StatsResponse(
         String period,
@@ -19,6 +21,7 @@ public record StatsResponse(
         LocalDate to,
         TotalsDto sales,
         TotalsDto collected,
+        List<SeriesPoint> series,
         List<ProductRow> topProducts,
         List<ChannelRow> channels,
         List<CustomerRow> topCustomers,
