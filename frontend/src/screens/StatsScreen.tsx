@@ -3,13 +3,16 @@ import { BottomNav } from '../components/BottomNav'
 import { HelpButton, HelpNote } from '../components/Help'
 import { BackIcon, ChartIcon, ForwardIcon } from '../components/icons'
 import { ListSkeleton, LoadError, StateMessage } from '../components/states'
+import { Link } from '../components/Link'
 import { Card } from '../components/ui'
 import { ServiceError } from '../services/errors'
 import { getStats } from '../services/statsService'
 import { useSession } from '../store/context'
+import { useUnpaid } from '../store/useUnpaid'
 import type { Channel } from '../types/order'
 import type { SeriesPoint, Stats, StatsPeriod, StatsTotals } from '../types/stats'
-import { capitalize, DAY_INITIALS, dateKey, formatDayMonth, formatLongDate, isSameDay, MONTHS } from '../utils/dates'
+import { capitalize, DAY_INITIALS, dateKey, formatDayMonth, formatLongDate, isSameDay, MONTHS, startOfDay } from '../utils/dates'
+import { remainingTotal } from '../utils/orders'
 import { formatPrice } from '../utils/payments'
 import { periodAfter, periodAround, periodBefore, type Range } from '../utils/stats'
 import { useHelp } from '../utils/useHelp'
@@ -137,6 +140,8 @@ export function StatsScreen() {
       ) : (
         <StatsCards stats={load.stats} today={now} />
       )}
+
+      <UnpaidCard today={now} />
     </Layout>
   )
 }
@@ -324,6 +329,43 @@ function SalesChart({ series, period, today }: { series: SeriesPoint[]; period: 
       </div>
       <p className="text-label font-normal text-ink-muted">{bestText}</p>
     </div>
+  )
+}
+
+/**
+ * Lo que falta por cobrar hoy, de todos los pedidos pendientes. Va fuera de las tarjetas del
+ * periodo porque no cambia con él: el saldo de un pedido de enero se debe igual viendo diciembre.
+ */
+function UnpaidCard({ today }: { today: Date }) {
+  const { unpaid, retry } = useUnpaid()
+  const overdue = unpaid.status === 'ready' ? unpaid.orders.filter((o) => o.deliveryAt < startOfDay(today)) : []
+
+  return (
+    <Card>
+      <CardTitle title="Por cobrar" caption="Lo que deben los pedidos pendientes, al día de hoy. No cambia con el periodo." />
+      {unpaid.status === 'loading' ? (
+        <ListSkeleton label="Cargando lo que falta por cobrar…" rows={1} />
+      ) : unpaid.status === 'error' ? (
+        <LoadError onRetry={retry} title="No pudimos cargar lo que falta por cobrar" message="Puede ser el internet. Vuelve a intentarlo en un momento." />
+      ) : unpaid.orders.length === 0 ? (
+        <p>Todos los pedidos pendientes ya están pagados.</p>
+      ) : (
+        <>
+          <div className="flex items-baseline justify-between gap-3">
+            <span>{plural(unpaid.orders.length, 'pedido', 'pedidos')}</span>
+            <span className="text-amount">{formatPrice(unpaid.total)}</span>
+          </div>
+          {overdue.length > 0 && (
+            <p className="text-label font-normal">
+              <span className="font-bold text-unpaid">{plural(overdue.length, 'pedido atrasado', 'pedidos atrasados')}</span>: {formatPrice(remainingTotal(overdue))}. Ya pasó su fecha y {overdue.length === 1 ? 'no se ha entregado' : 'no se han entregado'}.
+            </p>
+          )}
+          <Link to="/por-cobrar" className="flex h-12 items-center justify-center rounded-md border border-line-strong text-label text-primary-ink no-underline">
+            Ver pedidos por cobrar
+          </Link>
+        </>
+      )}
+    </Card>
   )
 }
 
