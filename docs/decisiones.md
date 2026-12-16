@@ -1374,3 +1374,41 @@ Guardar el periodo en la dirección (`#/resumen?periodo=mes`). Permitiría compa
 ¿Cómo te aseguras de que el modo sin servidor y la API den el mismo número?
 
 Con las mismas reglas escritas dos veces y una prueba en cada lado con los mismos datos y los mismos resultados esperados: el pedido del domingo a las 23:30, el cancelado con anticipo, el periodo anterior en cero. Lo que no se puede compartir es el código, porque uno es SQL y el otro TypeScript, así que la prueba es el contrato. Un detalle que apareció al copiarlas: Java redondea con `HALF_UP` y `Math.round` de JavaScript no redondea igual los negativos (-2.5 da -2), así que hubo que escribir el redondeo a mano.
+
+## 36. La gráfica del Resumen se agrupa por día con SQL nativo
+
+16 de diciembre de 2026, fase 30.
+
+### Decisión
+
+`StatsResponse` trae un campo `series` con la venta de cada día de la semana o del mes, o de cada mes del año, para la gráfica de la tarjeta Ventas. En el periodo de un día va vacía.
+
+- `StatsRepository.salesBy` es una consulta SQL nativa que agrupa con `date_trunc` sobre `delivery_at AT TIME ZONE` la zona de la pastelería. Tiene las mismas reglas que la venta: sin cancelados y por fecha de entrega.
+- `StatsService` recorre el periodo completo y pone en cero los días o meses que la base no regresó. La semana tiene siempre 7 barras, el mes de 28 a 31 y el año 12.
+- La serie va en la misma respuesta de `/api/stats`, así que `sales_summary` del MCP también la regresa.
+- En el frontend, la gráfica está hecha con `span` y Tailwind, sin librería. La barra de hoy (o del mes actual) va en el color fuerte, y debajo una frase dice el mejor día o mes. Para lectores de pantalla, la gráfica es una imagen con esa frase como descripción.
+- Los días que todavía no llegan también salen, con los pedidos agendados para ellos, porque el total ya los cuenta.
+
+### Por qué
+
+Los pedidos se guardan en UTC. Agrupar por la fecha UTC pondría un pedido del domingo a las 23:30 de México en el lunes, y la gráfica no sumaría lo mismo que la semana. `AT TIME ZONE` convierte cada instante a la hora local antes de cortar el día, y PostgreSQL ya conoce los cambios de horario de cada zona. JPQL no tiene esa función, así que la consulta tiene que ser nativa.
+
+Los ceros los pone Java porque la base solo puede agrupar lo que existe. Sin ellos, un día sin ventas desaparecería de la gráfica en lugar de verse como una barra baja.
+
+En la misma respuesta porque la pantalla siempre muestra la gráfica junto con el total, y la IA puede contestar "¿cuál fue mi mejor día?" con el mismo número que ve la dueña. Un año agrega 12 números y un mes 31.
+
+Sin librería porque es una sola gráfica de barras simple. Una librería de gráficas pesa más que toda la pantalla y habría que ajustarla a los colores de cada pastelería.
+
+### Otras opciones
+
+Traer la fecha y el total de cada pedido del periodo y agrupar en Java con `atZone(zone).toLocalDate()`. Funciona con JPQL y con cualquier base, pero carga una fila por pedido: para un año, miles.
+
+Guardar en cada pedido una columna con su fecha local de entrega. Permite agrupar con JPQL y un índice, pero duplica un dato que se puede calcular, y si la pastelería cambia de zona horaria la columna queda mal.
+
+Un endpoint aparte, `/api/stats/series`. Separa responsabilidades, pero la pantalla haría dos peticiones para una tarjeta y el MCP necesitaría otra herramienta.
+
+### Pregunta de entrevista
+
+¿Cuándo vale la pena salirse de JPQL y escribir SQL nativo, y qué se pierde?
+
+Cuando se necesita algo que JPQL no tiene y que la base hace mejor, como `AT TIME ZONE` o `date_trunc` aquí. Se pierde la revisión de Hibernate: la consulta usa nombres de tablas y columnas, y un error solo aparece al correrla, por eso necesita una prueba de integración contra la base real. También se pierde la portabilidad a otra base, y el resultado ya no se puede mapear con `SELECT new`: se usa una proyección con interfaz.
