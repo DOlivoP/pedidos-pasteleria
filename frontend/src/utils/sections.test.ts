@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sectionOf, visibleSections } from './sections'
+import { hasDesktopDesign, sectionOf, visibleSections } from './sections'
 
 describe('visibleSections', () => {
   it('a la dueña le muestra el Resumen', () => {
@@ -22,5 +22,19 @@ describe('sectionOf', () => {
 
   it('el link para clientes no pertenece a ninguna sección', () => {
     expect(sectionOf({ name: 'public', slug: 'mi-pasteleria' })).toBeUndefined()
+  })
+})
+
+describe('hasDesktopDesign', () => {
+  it('las solicitudes y los productos usan todo el ancho, con su detalle incluido', () => {
+    expect(hasDesktopDesign({ name: 'requests' })).toBe(true)
+    expect(hasDesktopDesign({ name: 'request', id: 's1' })).toBe(true)
+    expect(hasDesktopDesign({ name: 'products' })).toBe(true)
+    expect(hasDesktopDesign({ name: 'model', productId: 'x' })).toBe(true)
+  })
+
+  it('las pantallas sin diseño de computadora siguen en una columna', () => {
+    expect(hasDesktopDesign({ name: 'settings' })).toBe(false)
+    expect(hasDesktopDesign({ name: 'order', id: 'p1' })).toBe(false)
   })
 })

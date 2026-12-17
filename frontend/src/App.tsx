@@ -12,9 +12,11 @@ import { OrderFormScreen } from './screens/OrderFormScreen'
 import { OrdersDeskScreen } from './screens/OrdersDeskScreen'
 import { ModelFormScreen } from './screens/ModelFormScreen'
 import { ProductFormScreen } from './screens/ProductFormScreen'
+import { ProductsDeskScreen } from './screens/ProductsDeskScreen'
 import { ProductsScreen } from './screens/ProductsScreen'
 import { PublicOrderScreen } from './screens/PublicOrderScreen'
 import { RequestDetailScreen } from './screens/RequestDetailScreen'
+import { RequestsDeskScreen } from './screens/RequestsDeskScreen'
 import { RequestsScreen } from './screens/RequestsScreen'
 import { SearchScreen } from './screens/SearchScreen'
 import { AiConnectionScreen } from './screens/AiConnectionScreen'
@@ -60,20 +62,24 @@ function CurrentScreen() {
     case 'ai':
       return <AiConnectionScreen />
     case 'products':
-      return <ProductsScreen />
-    case 'product':
+      return isDesktop ? <ProductsDeskScreen /> : <ProductsScreen />
+    case 'product': {
       // La clave no incluye el grupo: abrir un grupo no debe borrar el borrador del producto.
-      return <ProductFormScreen key={route.id ?? 'nuevo'} id={route.id} group={route.group} />
-    case 'model':
-      return <ModelFormScreen key={route.id ?? `nuevo-${route.productId ?? ''}-${route.photo ?? ''}`} productId={route.productId} id={route.id} fromOrder={route.fromOrder} photo={route.photo} />
+      const form = <ProductFormScreen key={route.id ?? 'nuevo'} id={route.id} group={route.group} />
+      return isDesktop ? <ProductsDeskScreen selectedId={route.id}>{form}</ProductsDeskScreen> : form
+    }
+    case 'model': {
+      const form = <ModelFormScreen key={route.id ?? `nuevo-${route.productId ?? ''}-${route.photo ?? ''}`} productId={route.productId} id={route.id} fromOrder={route.fromOrder} photo={route.photo} />
+      return isDesktop ? <ProductsDeskScreen selectedId={route.productId}>{form}</ProductsDeskScreen> : form
+    }
     case 'unpaid':
       return <UnpaidScreen />
     case 'stats':
       return <StatsScreen period={route.period} from={route.from} />
     case 'requests':
-      return <RequestsScreen />
+      return isDesktop ? <RequestsDeskScreen /> : <RequestsScreen />
     case 'request':
-      return <RequestDetailScreen key={route.id} id={route.id} />
+      return isDesktop ? <RequestsDeskScreen selectedId={route.id} /> : <RequestDetailScreen key={route.id} id={route.id} />
     case 'public':
       // Se atiende en Shell, antes de revisar la sesión.
       return null
