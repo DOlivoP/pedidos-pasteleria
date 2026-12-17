@@ -1792,3 +1792,32 @@ Abrir el detalle en un panel encima de la lista, como en Pedidos. Ahí funciona 
 ¿Por qué un contexto de React y no un prop para decirle a la pantalla que está en un panel?
 
 Porque quien necesita el dato es `BackHeader`, que está varios niveles adentro, y en `ProductFormScreen` hay cuatro encabezados distintos según el estado (cargando, sin producto, editando un grupo, el formulario). Con un prop habría que pasarlo por todas esas ramas. El contexto lo pone una sola vez el marco de dos columnas, y fuera de él vale `false`, así que el celular no cambia.
+
+## 48. El Resumen es la misma pantalla, acomodada en cuadrícula en computadora
+
+### Decisión
+
+- Desde 1024 px, las tarjetas del Resumen forman una cuadrícula de tres columnas. Ventas ocupa dos columnas y dos filas, con la gráfica más alta. A su lado van "Dinero que entró" y "Por cobrar". Abajo siguen lo que más se vende, de dónde vienen, clientes y equipo.
+- El selector de periodo y las flechas suben al encabezado, junto al título, como en el boceto.
+- No hay una pantalla nueva: `StatsScreen` es la misma en los dos tamaños, y el acomodo sale de clases `lg:` de Tailwind. En la cuadrícula, `lg:order-*` pone Por cobrar junto a Ventas; en el celular sigue al final.
+- Quedaron fuera tres cosas del boceto porque la API no las calcula todavía: "Lo favorito en pasteles", cuántas solicitudes del link se aceptaron, y los clientes nuevos contra los que repiten.
+
+### Por qué
+
+A diferencia de Pedidos o del Calendario, aquí la computadora no cambia lo que se hace en la pantalla: se leen las mismas tarjetas con los mismos números. Solo cambia cuánto cabe a la vez. Para eso basta con CSS, y no hace falta decidir con `useIsDesktop` qué componente se dibuja.
+
+Con una sola pantalla, los números del celular y de la computadora salen de la misma llamada a `getStats`. La decisión 34 pide justo eso: que el Resumen y la IA cuenten igual.
+
+Las tarjetas faltantes necesitan consultas nuevas en `StatsService`. Agregarlas solo en la interfaz con datos inventados rompería esa misma regla.
+
+### Otras opciones
+
+Una `StatsDeskScreen` aparte, como en las fases anteriores. Duplicaría la carga, los estados de error y el cálculo de cada tarjeta para cambiar solo el acomodo.
+
+Usar `grid-template-areas` con nombres, como el boceto. Funciona cuando todas las tarjetas existen, pero varias se esconden si no tienen datos (no hay clientes, no hay equipo), y las áreas con nombre dejarían huecos. Con `order` y `col-span` la cuadrícula se reacomoda sola.
+
+### Pregunta de entrevista
+
+¿Cuándo conviene un componente distinto para computadora y cuándo basta con CSS responsivo?
+
+Si cambia la interacción (una tabla con panel en lugar de una lista que abre otra pantalla), conviene otro componente. Si solo cambia el acomodo de lo mismo, CSS. Además, CSS no depende de JavaScript para decidir: no hay parpadeo al cargar y las pruebas en jsdom cubren el mismo código.
