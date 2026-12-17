@@ -104,10 +104,14 @@ function Main() {
     }
     // La configuración inicial va sin barra lateral: todavía no hay nada a dónde ir.
     if (setup === 'pending') {
+      // En computadora va en una tarjeta centrada, como en el inicio de sesión.
       return (
-        <Column>
-          <SetupScreen />
-        </Column>
+        <div className="flex h-full justify-center lg:items-center lg:p-8">
+          <div className="relative h-full w-full max-w-[480px] lg:h-[min(760px,100%)] lg:max-w-[600px] lg:overflow-hidden lg:rounded-xl lg:border lg:border-line lg:bg-surface lg:shadow-sm">
+            <SetupScreen />
+            <Toast />
+          </div>
+        </div>
       )
     }
   }
@@ -151,7 +155,7 @@ function Shell() {
   // El link para clientes no pide sesión.
   if (route.name === 'public') {
     return (
-      <div className="mx-auto h-full max-w-[480px]">
+      <div className="mx-auto h-full max-w-[480px] lg:max-w-[1080px]">
         <PublicOrderScreen key={route.slug} slug={route.slug} />
       </div>
     )

@@ -152,7 +152,7 @@ function Welcome({ onStart }: { onStart: () => void }) {
   const { finish, saving, error } = useFinish()
   return (
     <>
-      <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto px-6 text-center">
+      <main className="flex min-h-0 flex-1 flex-col items-center justify-center-safe gap-4 overflow-y-auto px-6 py-8 text-center">
         <LogoFull />
         <h1 className="font-heading text-title">Hola, {user?.name}</h1>
         <p className="text-ink-muted">Vamos a dejar lista tu pastelería en 3 pasos: tu nombre y logo, lo que vendes y el link para que tus clientes te hagan pedidos.</p>
@@ -275,7 +275,7 @@ function Done() {
   const { finish, saving, error } = useFinish()
   return (
     <>
-      <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto px-6 text-center">
+      <main className="flex min-h-0 flex-1 flex-col items-center justify-center-safe gap-4 overflow-y-auto px-6 py-8 text-center">
         <h1 className="font-heading text-title">Tu pastelería está lista</h1>
         <p className="text-ink-muted">Ya puedes capturar pedidos. Cuando quieras, en Ajustes agregas fotos de tus pasteles al catálogo e invitas a tu equipo.</p>
       </main>
