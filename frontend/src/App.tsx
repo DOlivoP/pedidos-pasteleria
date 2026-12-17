@@ -4,6 +4,7 @@ import { ServerWakingNotice } from './components/ServerWakingNotice'
 import { SideNav } from './components/SideNav'
 import { Toast } from './components/Toast'
 import { useRoute } from './router'
+import { CalendarDeskScreen } from './screens/CalendarDeskScreen'
 import { CalendarScreen } from './screens/CalendarScreen'
 import { LoginScreen } from './screens/LoginScreen'
 import { OrderDetailScreen } from './screens/OrderDetailScreen'
@@ -41,7 +42,7 @@ function CurrentScreen() {
     case 'today':
       return isDesktop ? <OrdersDeskScreen view={route.view} openId={route.order} /> : <TodayScreen />
     case 'calendar':
-      return <CalendarScreen day={route.day} />
+      return isDesktop ? <CalendarDeskScreen day={route.day} openId={route.order} /> : <CalendarScreen day={route.day} />
     case 'order':
       return <OrderDetailScreen key={route.id} id={route.id} />
     case 'edit':
