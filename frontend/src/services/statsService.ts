@@ -5,6 +5,7 @@ import { requireOwner } from './authService'
 import { apiRequest, isApiEnabled } from './http'
 import { simulateNetwork } from './mock/network'
 import { readStoredOrders } from './ordersService'
+import { readStoredRequests } from './requestsService'
 
 /*
   Con la API:
@@ -31,5 +32,5 @@ export async function getStats(period: StatsPeriod, date: Date): Promise<Stats> 
   }
   await simulateNetwork()
   requireOwner()
-  return computeStats(readStoredOrders(), period, date)
+  return computeStats(readStoredOrders(), period, date, readStoredRequests())
 }

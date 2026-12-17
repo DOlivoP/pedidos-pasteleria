@@ -1,5 +1,19 @@
 import type { Channel, Order } from '../types/order'
-import type { ChannelRow, CustomerRow, ProductRow, SeriesPoint, Stats, StatsPeriod, StatsTotals, TeamRow } from '../types/stats'
+import type { OrderRequest } from '../types/request'
+import type {
+  ChannelRow,
+  CustomerCounts,
+  CustomerRow,
+  FavoriteOption,
+  Favorites,
+  ProductRow,
+  RequestCounts,
+  SeriesPoint,
+  Stats,
+  StatsPeriod,
+  StatsTotals,
+  TeamRow,
+} from '../types/stats'
 import { addDays, dateKey, parseDateKey, startOfDay, startOfWeek } from './dates'
 
 /*
@@ -179,11 +193,61 @@ function series(sold: Order[], period: StatsPeriod, range: Range): SeriesPoint[]
   return points
 }
 
+/**
+ * Lo favorito del producto que más se vendió, como optionChoices() del backend: por grupo, la
+ * opción con más piezas. Los grupos van por la posición más baja en que aparecieron en un pedido.
+ */
+function favorites(sold: Order[], top: ProductRow | undefined): Favorites | null {
+  if (!top) return null
+  const choices = new Map<string, { group: string; option: string; pieces: number; position: number }>()
+  for (const line of sold.flatMap((o) => o.lines).filter((l) => l.productName === top.name)) {
+    line.options.forEach((option, position) => {
+      const key = `${option.group}\n${option.name}`
+      const choice = choices.get(key) ?? { group: option.group, option: option.name, pieces: 0, position }
+      choice.pieces += line.quantity
+      choice.position = Math.min(choice.position, position)
+      choices.set(key, choice)
+    })
+  }
+  const groupPosition = new Map<string, number>()
+  for (const c of choices.values()) groupPosition.set(c.group, Math.min(groupPosition.get(c.group) ?? c.position, c.position))
+  const sorted = [...choices.values()].sort(
+    (a, b) =>
+      groupPosition.get(a.group)! - groupPosition.get(b.group)! ||
+      byText(a.group, b.group) ||
+      b.pieces - a.pieces ||
+      byText(a.option, b.option),
+  )
+  const options: FavoriteOption[] = []
+  for (const c of sorted) {
+    if (options.some((o) => o.group === c.group)) continue
+    options.push({ group: c.group, option: c.option, pieces: c.pieces, percent: Math.round((c.pieces * 100) / top.pieces) })
+  }
+  return { productName: top.name, pieces: top.pieces, options }
+}
+
+/** Las solicitudes del link que llegaron en el periodo, por la fecha en que llegaron. */
+function requestCounts(requests: OrderRequest[], range: Range): RequestCounts {
+  const found = requests.filter((r) => inRange(r.createdAt, range))
+  const count = (status: OrderRequest['status']) => found.filter((r) => r.status === status).length
+  return { received: found.length, accepted: count('accepted'), rejected: count('rejected'), pending: count('new') }
+}
+
+/** Quién compró en el periodo y quién ya había comprado antes, como customers() del backend. */
+function customerCounts(orders: Order[], sold: Order[], range: Range): CustomerCounts {
+  const key = (o: Order) => `${o.customer.name}\n${o.customer.phone}`
+  const buyers = new Set(sold.map(key))
+  const before = new Set(orders.filter((o) => o.status !== 'cancelled' && o.deliveryAt < range.first).map(key))
+  const repeaters = [...buyers].filter((k) => before.has(k)).length
+  return { buyers: buyers.size, newCustomers: buyers.size - repeaters, repeaters }
+}
+
 /** El Resumen del periodo que contiene a date, calculado con los pedidos que hay en el navegador. */
-export function computeStats(orders: Order[], period: StatsPeriod, date: Date): Stats {
+export function computeStats(orders: Order[], period: StatsPeriod, date: Date, requests: OrderRequest[] = []): Stats {
   const range = periodAround(period, date)
   const previous = periodBefore(period, range)
   const sold = orders.filter((o) => o.status !== 'cancelled' && inRange(o.deliveryAt, range))
+  const top = topProducts(sold)
   return {
     period,
     from: range.first,
@@ -191,9 +255,12 @@ export function computeStats(orders: Order[], period: StatsPeriod, date: Date): 
     sales: totals(sales(orders, range), sales(orders, previous)),
     collected: totals(collected(orders, range), collected(orders, previous)),
     series: series(sold, period, range),
-    topProducts: topProducts(sold),
+    topProducts: top,
     channels: channels(sold),
     topCustomers: topCustomers(sold),
     team: team(sold, payments(orders, range)),
+    favorites: favorites(sold, top[0]),
+    requests: requestCounts(requests, range),
+    customers: customerCounts(orders, sold, range),
   }
 }

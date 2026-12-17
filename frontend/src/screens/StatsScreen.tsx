@@ -183,6 +183,7 @@ function StatsCards({ stats, today }: { stats: Stats; today: Date }) {
   const compareTo = previousLabel(stats.period, stats.from)
   const maxPieces = Math.max(1, ...stats.topProducts.map((p) => p.pieces))
   const channelOrders = stats.channels.reduce((sum, c) => sum + c.orders, 0)
+  const { favorites, requests, customers } = stats
 
   return (
     <>
@@ -228,33 +229,75 @@ function StatsCards({ stats, today }: { stats: Stats; today: Date }) {
         </Card>
       )}
 
-      {channelOrders > 0 && (
+      {favorites && favorites.options.length > 0 && (
         <Card className="lg:order-3">
-          <CardTitle title="De dónde vienen" caption="Por dónde llegó cada pedido." />
-          <div aria-hidden="true" className="flex h-3.5 gap-0.5 overflow-hidden rounded-pill">
-            {stats.channels
-              .filter((c) => c.orders > 0)
-              .map((c) => (
-                <span key={c.channel} className={CHANNELS[c.channel].color} style={{ flex: c.orders }} />
-              ))}
-          </div>
-          <ul className="grid grid-cols-2 gap-x-4 gap-y-2 lg:grid-cols-1">
-            {stats.channels.map((c) => (
-              <li key={c.channel} className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2">
-                  <span aria-hidden="true" className={`size-2.5 rounded-[3px] ${CHANNELS[c.channel].color}`} />
-                  {CHANNELS[c.channel].label}
+          <CardTitle title="Lo favorito" caption={`Lo más pedido en ${favorites.productName}.`} />
+          <ul className="flex flex-col gap-2.5">
+            {favorites.options.map((o) => (
+              <li key={o.group} className="flex items-baseline justify-between gap-3">
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-label font-normal text-ink-muted">{o.group}</span>
+                  <span className="truncate font-bold">{o.option}</span>
                 </span>
-                <span className="font-bold">{c.orders}</span>
+                <span className="shrink-0 text-label font-normal">
+                  <b>{o.percent} %</b> de las piezas
+                </span>
               </li>
             ))}
           </ul>
         </Card>
       )}
 
+      {(channelOrders > 0 || requests.received > 0) && (
+        <Card className="lg:order-3">
+          <CardTitle title="De dónde vienen" caption="Por dónde llegó cada pedido." />
+          {channelOrders > 0 && (
+            <>
+              <div aria-hidden="true" className="flex h-3.5 gap-0.5 overflow-hidden rounded-pill">
+                {stats.channels
+                  .filter((c) => c.orders > 0)
+                  .map((c) => (
+                    <span key={c.channel} className={CHANNELS[c.channel].color} style={{ flex: c.orders }} />
+                  ))}
+              </div>
+              <ul className="grid grid-cols-2 gap-x-4 gap-y-2 lg:grid-cols-1">
+                {stats.channels.map((c) => (
+                  <li key={c.channel} className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2">
+                      <span aria-hidden="true" className={`size-2.5 rounded-[3px] ${CHANNELS[c.channel].color}`} />
+                      {CHANNELS[c.channel].label}
+                    </span>
+                    <span className="font-bold">{c.orders}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {requests.received > 0 && (
+            <p className="border-t border-line pt-3 text-label font-normal">
+              Llegaron <b>{plural(requests.received, 'solicitud', 'solicitudes')}</b> por el link
+              {requests.accepted > 0 ? (
+                <>
+                  {' '}
+                  y aceptaste <b>{requests.accepted}</b>.
+                </>
+              ) : (
+                '. Todavía no aceptas ninguna.'
+              )}
+              {requests.pending > 0 && ` ${plural(requests.pending, 'sigue', 'siguen')} sin respuesta.`}
+            </p>
+          )}
+        </Card>
+      )}
+
       {stats.topCustomers.length > 0 && (
         <Card className="lg:order-3">
-          <CardTitle title="Clientes" caption="Los que más te compraron." />
+          <CardTitle title="Clientes" caption="Quién te compró y los que más gastaron." />
+          <dl className="grid grid-cols-3 gap-2 text-center">
+            <CustomerCount label="Compraron" value={customers.buyers} />
+            <CustomerCount label="Nuevos" value={customers.newCustomers} />
+            <CustomerCount label="Repiten" value={customers.repeaters} />
+          </dl>
           <ul className="flex flex-col gap-2">
             {stats.topCustomers.map((c) => (
               <li key={`${c.name}-${c.phone}`} className="flex items-baseline justify-between gap-3">
@@ -438,4 +481,13 @@ function previousLabel(period: StatsPeriod, from: Date): string {
     case 'year':
       return `que en ${from.getFullYear() - 1}`
   }
+}
+
+function CustomerCount({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="flex flex-col rounded-md bg-muted px-2 py-2">
+      <dt className="order-2 text-label font-normal text-ink-muted">{label}</dt>
+      <dd className="order-1 text-amount">{value.toLocaleString('es-MX')}</dd>
+    </div>
+  )
 }

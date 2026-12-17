@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Channel, Order } from '../types/order'
+import type { Channel, LineOption, Order } from '../types/order'
+import type { OrderRequest, RequestStatus } from '../types/request'
 import type { User } from '../types/user'
 import { changePercent, computeStats, periodAfter, periodAround, periodBefore, readStatsParams, statsPath } from './stats'
 import { dateKey } from './dates'
@@ -146,6 +147,59 @@ describe('computeStats', () => {
     expect(dateKey(series[0].date)).toBe('2026-01-01')
     expect(series[11]).toEqual({ date: new Date(2026, 11, 1), orders: 4, amount: 3040 })
     expect(series.reduce((total, p) => total + p.amount, 0)).toBe(sales.amount)
+  })
+
+  it('lo favorito es la opción más pedida de cada grupo del producto que más se vende', () => {
+    const opt = (group: string, name: string): LineOption => ({ optionId: `${group}-${name}`, group, name, price: 0 })
+    const withOptions = (o: Order, options: LineOption[]) => {
+      o.lines[0].options = options
+      return o
+    }
+    const cancelled = withOptions(order(ana, 'Lucía Prueba', 'whatsapp', new Date(2026, 11, 18, 12), 3000, 'Cupcakes', 100, 30), [opt('Sabor', 'Vainilla')])
+    cancelled.status = 'cancelled'
+    const orders = [
+      ...sampleOrders(),
+      withOptions(order(ana, 'Karla Prueba', 'whatsapp', new Date(2026, 11, 17, 12), 720, 'Cupcakes', 24, 30), [opt('Sabor', 'Chocolate')]),
+      withOptions(order(ana, 'Óscar Prueba', 'whatsapp', new Date(2026, 11, 18, 12), 180, 'Cupcakes', 6, 30), [opt('Sabor', 'Vainilla'), opt('Betún', 'Queso crema')]),
+      cancelled,
+    ]
+    const { favorites } = computeStats(orders, 'week', tuesday)
+    // 24 de 42 piezas, y 6 de 42 con betún. Los 100 cancelados no cuentan.
+    expect(favorites).toEqual({
+      productName: 'Cupcakes',
+      pieces: 42,
+      options: [
+        { group: 'Sabor', option: 'Chocolate', pieces: 24, percent: 57 },
+        { group: 'Betún', option: 'Queso crema', pieces: 6, percent: 14 },
+      ],
+    })
+  })
+
+  it('sin ventas no hay favoritos ni clientes', () => {
+    const stats = computeStats(sampleOrders(), 'day', new Date(2027, 2, 1))
+    expect(stats.favorites).toBeNull()
+    expect(stats.customers).toEqual({ buyers: 0, newCustomers: 0, repeaters: 0 })
+  })
+
+  it('cuenta las solicitudes del link que llegaron en el periodo', () => {
+    const request = (status: RequestStatus, createdAt: Date) => ({ id: `s${createdAt.getTime()}`, status, createdAt }) as OrderRequest
+    const requests = [
+      request('accepted', new Date(2026, 11, 14, 12)),
+      request('rejected', new Date(2026, 11, 16, 12)),
+      request('new', new Date(2026, 11, 20, 12)),
+      // Llegó la semana anterior: no cuenta.
+      request('accepted', new Date(2026, 11, 10, 12)),
+    ]
+    expect(computeStats(sampleOrders(), 'week', tuesday, requests).requests).toEqual({ received: 3, accepted: 1, rejected: 1, pending: 1 })
+  })
+
+  it('separa los clientes nuevos de los que ya habían comprado', () => {
+    const before = order(ana, 'Mariana Prueba', 'whatsapp', new Date(2026, 10, 20, 12), 600, 'Pastel redondo', 1, 600)
+    // El pedido anterior de Ernesto se canceló: para la cuenta, es nuevo.
+    const cancelled = order(ana, 'Ernesto Prueba', 'link', new Date(2026, 10, 1, 12), 300, 'Cupcakes', 10, 30)
+    cancelled.status = 'cancelled'
+    const { customers } = computeStats([...sampleOrders(), before, cancelled], 'week', tuesday)
+    expect(customers).toEqual({ buyers: 2, newCustomers: 1, repeaters: 1 })
   })
 })
 

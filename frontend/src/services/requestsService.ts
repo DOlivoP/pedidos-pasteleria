@@ -39,6 +39,11 @@ function loadAll(): OrderRequestDto[] {
   return seeded
 }
 
+/** Las solicitudes guardadas en este navegador, sin esperar. Para las cuentas del Resumen en modo muestra. */
+export function readStoredRequests(): OrderRequest[] {
+  return loadAll().map(requestFromDto)
+}
+
 function saveAll(requests: OrderRequestDto[]): void {
   writeJson(KEY, requests)
 }
