@@ -7,15 +7,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.pedidosautomaticos.api.TestcontainersConfiguration;
 import com.pedidosautomaticos.api.model.Channel;
 import com.pedidosautomaticos.api.model.Customer;
+import com.pedidosautomaticos.api.model.LineOption;
 import com.pedidosautomaticos.api.model.Delivery;
 import com.pedidosautomaticos.api.model.Order;
 import com.pedidosautomaticos.api.model.OrderLine;
+import com.pedidosautomaticos.api.model.OrderRequest;
 import com.pedidosautomaticos.api.model.OrderStatus;
 import com.pedidosautomaticos.api.model.Payment;
 import com.pedidosautomaticos.api.model.Role;
 import com.pedidosautomaticos.api.model.Shop;
 import com.pedidosautomaticos.api.model.User;
 import com.pedidosautomaticos.api.repository.OrderRepository;
+import com.pedidosautomaticos.api.repository.OrderRequestRepository;
 import com.pedidosautomaticos.api.repository.ShopRepository;
 import com.pedidosautomaticos.api.repository.UserRepository;
 import com.pedidosautomaticos.api.security.TokenService;
@@ -62,19 +65,24 @@ class StatsApiIntegrationTest {
     private OrderRepository orders;
 
     @Autowired
+    private OrderRequestRepository requests;
+
+    @Autowired
     private TestcontainersConfiguration.DatabaseCleaner database;
 
     private MockMvc mockMvc;
     private String anaToken;
     private String luisToken;
+    private Shop shop;
+    private User ana;
 
     @BeforeEach
     void setUp() {
         database.clean();
         mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(SecurityMockMvcConfigurers.springSecurity()).build();
 
-        Shop shop = shops.save(new Shop("Mi pastelería", "mia", ZoneId.of("America/Mexico_City")));
-        User ana = users.save(new User(shop, "Ana", "ana@ejemplo.com", Role.OWNER));
+        shop = shops.save(new Shop("Mi pastelería", "mia", ZoneId.of("America/Mexico_City")));
+        ana = users.save(new User(shop, "Ana", "ana@ejemplo.com", Role.OWNER));
         User luis = users.save(new User(shop, "Luis", "luis@ejemplo.com", Role.STAFF));
         anaToken = tokens.issue(ana);
         luisToken = tokens.issue(luis);
@@ -244,5 +252,93 @@ class StatsApiIntegrationTest {
         mockMvc.perform(stats(anaToken, "quincena", "2026-12-15"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("No se reconoce el periodo: \"quincena\"."));
+    }
+
+    private static LineOption option(String group, String name) {
+        return new LineOption(null, group, name, BigDecimal.ZERO);
+    }
+
+    @Test
+    void loFavoritoEsLaOpcionMasPedidaDeCadaGrupoDelProductoQueMasSeVende() throws Exception {
+        // Con estos, los cupcakes de la semana son 12 + 24 + 6 = 42 piezas.
+        orders.save(order(shop, ana, "Karla Prueba", Channel.WHATSAPP, "2026-12-17T18:00:00Z", "720",
+                new OrderLine(null, "Cupcakes", 24, new BigDecimal("30"), List.of(option("Sabor", "Chocolate")))));
+        orders.save(order(shop, ana, "Óscar Prueba", Channel.WHATSAPP, "2026-12-18T18:00:00Z", "180",
+                new OrderLine(null, "Cupcakes", 6, new BigDecimal("30"),
+                        List.of(option("Sabor", "Vainilla"), option("Betún", "Queso crema")))));
+        // Cancelado: sus 100 de vainilla no cuentan.
+        Order cancelled = order(shop, ana, "Lucía Prueba", Channel.WHATSAPP, "2026-12-18T18:00:00Z", "3000",
+                new OrderLine(null, "Cupcakes", 100, new BigDecimal("30"), List.of(option("Sabor", "Vainilla"))));
+        cancelled.changeStatus(OrderStatus.CANCELLED);
+        orders.save(cancelled);
+
+        mockMvc.perform(stats(anaToken, "week", "2026-12-15"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.favorites.productName").value("Cupcakes"))
+                .andExpect(jsonPath("$.favorites.pieces").value(42))
+                // Los grupos en el orden del pedido: primero el sabor, luego el betún.
+                .andExpect(jsonPath("$.favorites.options.length()").value(2))
+                .andExpect(jsonPath("$.favorites.options[0].group").value("Sabor"))
+                .andExpect(jsonPath("$.favorites.options[0].option").value("Chocolate"))
+                .andExpect(jsonPath("$.favorites.options[0].pieces").value(24))
+                // 24 de 42 piezas.
+                .andExpect(jsonPath("$.favorites.options[0].percent").value(57))
+                .andExpect(jsonPath("$.favorites.options[1].group").value("Betún"))
+                .andExpect(jsonPath("$.favorites.options[1].percent").value(14));
+    }
+
+    @Test
+    void sinVentasNoHayFavoritos() throws Exception {
+        mockMvc.perform(stats(anaToken, "day", "2027-03-01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.favorites").doesNotExist())
+                .andExpect(jsonPath("$.requests.received").value(0))
+                .andExpect(jsonPath("$.customers.buyers").value(0));
+    }
+
+    @Test
+    void cuentaLasSolicitudesDelLinkQueLlegaronEnElPeriodo() throws Exception {
+        Order fromLink = orders.save(order(shop, ana, "Valeria Link", Channel.LINK, "2026-12-19T18:00:00Z", "800",
+                new OrderLine(null, "Pastel redondo", 1, new BigDecimal("800"), List.of())));
+        OrderRequest accepted = request(shop, "2026-12-14T18:00:00Z");
+        accepted.accept(fromLink, ana, Instant.parse("2026-12-14T19:00:00Z"));
+        requests.save(accepted);
+        OrderRequest rejected = request(shop, "2026-12-16T18:00:00Z");
+        rejected.reject(ana, Instant.parse("2026-12-16T19:00:00Z"));
+        requests.save(rejected);
+        requests.save(request(shop, "2026-12-20T18:00:00Z"));
+        // Llegó la semana anterior, aunque se aceptara esta semana: no cuenta.
+        requests.save(request(shop, "2026-12-10T18:00:00Z"));
+
+        mockMvc.perform(stats(anaToken, "week", "2026-12-15"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.requests.received").value(3))
+                .andExpect(jsonPath("$.requests.accepted").value(1))
+                .andExpect(jsonPath("$.requests.rejected").value(1))
+                .andExpect(jsonPath("$.requests.pending").value(1));
+    }
+
+    private static OrderRequest request(Shop shop, String createdAt) {
+        return new OrderRequest(shop, "Cliente del link", "55 8765 4321", Instant.parse("2026-12-24T18:00:00Z"),
+                new BigDecimal("500"), "{}", Instant.parse(createdAt));
+    }
+
+    @Test
+    void separaLosClientesNuevosDeLosQueYaHabianComprado() throws Exception {
+        // Mariana ya había comprado en noviembre: repite.
+        orders.save(order(shop, ana, "Mariana Prueba", Channel.WHATSAPP, "2026-11-20T18:00:00Z", "600",
+                new OrderLine(null, "Pastel redondo", 1, new BigDecimal("600"), List.of())));
+        // El pedido anterior de Ernesto se canceló: para la cuenta, es nuevo.
+        Order cancelled = order(shop, ana, "Ernesto Prueba", Channel.LINK, "2026-11-01T18:00:00Z", "300",
+                new OrderLine(null, "Cupcakes", 10, new BigDecimal("30"), List.of()));
+        cancelled.changeStatus(OrderStatus.CANCELLED);
+        orders.save(cancelled);
+
+        mockMvc.perform(stats(anaToken, "week", "2026-12-15"))
+                .andExpect(status().isOk())
+                // Mariana y Ernesto. Silvia solo tuvo el cancelado y Valeria compró la semana anterior.
+                .andExpect(jsonPath("$.customers.buyers").value(2))
+                .andExpect(jsonPath("$.customers.repeaters").value(1))
+                .andExpect(jsonPath("$.customers.newCustomers").value(1));
     }
 }

@@ -3,9 +3,12 @@ package com.pedidosautomaticos.api.repository;
 import com.pedidosautomaticos.api.model.Order;
 import com.pedidosautomaticos.api.repository.stats.BucketSales;
 import com.pedidosautomaticos.api.repository.stats.ChannelSales;
+import com.pedidosautomaticos.api.repository.stats.CustomerCounts;
 import com.pedidosautomaticos.api.repository.stats.CustomerSales;
+import com.pedidosautomaticos.api.repository.stats.OptionChoice;
 import com.pedidosautomaticos.api.repository.stats.PersonTotals;
 import com.pedidosautomaticos.api.repository.stats.ProductSales;
+import com.pedidosautomaticos.api.repository.stats.RequestCounts;
 import com.pedidosautomaticos.api.repository.stats.Totals;
 import java.time.Instant;
 import java.util.List;
@@ -128,6 +131,74 @@ public interface StatsRepository extends Repository<Order, UUID> {
             GROUP BY u.id, u.name
             """)
     List<PersonTotals> createdBy(@Param("shopId") UUID shopId, @Param("from") Instant from, @Param("to") Instant to);
+
+    /**
+     * Las opciones que llevaron las piezas de un producto, con las mismas reglas que topProducts():
+     * por el nombre copiado en el renglón y sin cancelados.
+     *
+     * JOIN l.options recorre las opciones guardadas en order_line_options, aunque no sean una
+     * entidad sino un @ElementCollection. INDEX(op) es su posición en la lista (la columna de
+     * @OrderColumn): ordenar por la menor posición deja los grupos como se ven en el pedido, el
+     * tamaño antes que el sabor. Dentro de cada grupo, primero la opción con más piezas.
+     */
+    @Query("""
+            SELECT new com.pedidosautomaticos.api.repository.stats.OptionChoice(
+                op.groupName, op.optionName, SUM(l.quantity))
+            FROM Order o JOIN o.lines l JOIN l.options op
+            WHERE o.shop.id = :shopId
+              AND o.deliveryAt >= :from AND o.deliveryAt < :to
+              AND o.status <> com.pedidosautomaticos.api.model.OrderStatus.CANCELLED
+              AND l.productName = :productName
+            GROUP BY op.groupName, op.optionName
+            ORDER BY MIN(INDEX(op)), op.groupName, SUM(l.quantity) DESC, op.optionName
+            """)
+    List<OptionChoice> optionChoices(
+            @Param("shopId") UUID shopId, @Param("from") Instant from, @Param("to") Instant to,
+            @Param("productName") String productName);
+
+    /**
+     * Las solicitudes del link por la fecha en que llegaron. CASE WHEN convierte cada fila en 1 o 0
+     * según su estado, y SUM cuenta los unos: así salen los tres números en una sola consulta.
+     */
+    @Query("""
+            SELECT new com.pedidosautomaticos.api.repository.stats.RequestCounts(
+                COUNT(r),
+                SUM(CASE WHEN r.status = com.pedidosautomaticos.api.model.RequestStatus.ACCEPTED THEN 1 ELSE 0 END),
+                SUM(CASE WHEN r.status = com.pedidosautomaticos.api.model.RequestStatus.REJECTED THEN 1 ELSE 0 END))
+            FROM OrderRequest r
+            WHERE r.shop.id = :shopId
+              AND r.createdAt >= :from AND r.createdAt < :to
+            """)
+    RequestCounts requests(@Param("shopId") UUID shopId, @Param("from") Instant from, @Param("to") Instant to);
+
+    /**
+     * Cuántos clientes compraron en el periodo y cuántos ya habían comprado antes.
+     *
+     * Es SQL nativo por dos cosas que JPQL no tiene: contar pares distintos (nombre y teléfono) y
+     * COUNT(*) FILTER. WITH arma primero la lista de clientes del periodo, sin repetidos. Después,
+     * para cada uno, EXISTS busca si hay un pedido suyo entregado antes de {@code from}; FILTER
+     * cuenta solo los que sí. "Antes" significa cualquier fecha anterior, no solo el periodo pasado.
+     */
+    @Query(nativeQuery = true, value = """
+            WITH buyers AS (
+                SELECT DISTINCT o.customer_name, o.customer_phone
+                FROM orders o
+                WHERE o.shop_id = :shopId
+                  AND o.delivery_at >= :from AND o.delivery_at < :to
+                  AND o.status <> 'CANCELLED'
+            )
+            SELECT COUNT(*) AS buyers,
+                   COUNT(*) FILTER (WHERE EXISTS (
+                       SELECT 1
+                       FROM orders p
+                       WHERE p.shop_id = :shopId
+                         AND p.delivery_at < :from
+                         AND p.status <> 'CANCELLED'
+                         AND p.customer_name = b.customer_name
+                         AND p.customer_phone = b.customer_phone)) AS repeaters
+            FROM buyers b
+            """)
+    CustomerCounts customers(@Param("shopId") UUID shopId, @Param("from") Instant from, @Param("to") Instant to);
 
     /** Con las mismas reglas que collected(): lo que recibió todo el equipo suma lo cobrado. */
     @Query("""

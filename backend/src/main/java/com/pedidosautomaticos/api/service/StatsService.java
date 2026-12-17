@@ -2,7 +2,11 @@ package com.pedidosautomaticos.api.service;
 
 import com.pedidosautomaticos.api.dto.stats.ChannelRow;
 import com.pedidosautomaticos.api.dto.stats.CustomerRow;
+import com.pedidosautomaticos.api.dto.stats.CustomersDto;
+import com.pedidosautomaticos.api.dto.stats.FavoriteOption;
+import com.pedidosautomaticos.api.dto.stats.FavoritesDto;
 import com.pedidosautomaticos.api.dto.stats.ProductRow;
+import com.pedidosautomaticos.api.dto.stats.RequestsDto;
 import com.pedidosautomaticos.api.dto.stats.SeriesPoint;
 import com.pedidosautomaticos.api.dto.stats.StatsResponse;
 import com.pedidosautomaticos.api.dto.stats.TeamRow;
@@ -12,7 +16,11 @@ import com.pedidosautomaticos.api.model.Channel;
 import com.pedidosautomaticos.api.repository.StatsRepository;
 import com.pedidosautomaticos.api.repository.stats.BucketSales;
 import com.pedidosautomaticos.api.repository.stats.ChannelSales;
+import com.pedidosautomaticos.api.repository.stats.CustomerCounts;
+import com.pedidosautomaticos.api.repository.stats.OptionChoice;
 import com.pedidosautomaticos.api.repository.stats.PersonTotals;
+import com.pedidosautomaticos.api.repository.stats.ProductSales;
+import com.pedidosautomaticos.api.repository.stats.RequestCounts;
 import com.pedidosautomaticos.api.repository.stats.Totals;
 import com.pedidosautomaticos.api.security.CurrentUserProvider;
 import com.pedidosautomaticos.api.security.Roles;
@@ -75,6 +83,8 @@ public class StatsService {
         Instant from = range.from(zone);
         Instant to = range.to(zone);
 
+        List<ProductSales> topProducts = stats.topProducts(shopId, from, to, Limit.of(TOP));
+
         return new StatsResponse(
                 ApiEnums.toApi(period),
                 range.first(),
@@ -82,14 +92,54 @@ public class StatsService {
                 compare(stats.sales(shopId, from, to), stats.sales(shopId, previous.from(zone), previous.to(zone))),
                 compare(stats.collected(shopId, from, to), stats.collected(shopId, previous.from(zone), previous.to(zone))),
                 series(period, range, zone, shopId),
-                stats.topProducts(shopId, from, to, Limit.of(TOP)).stream()
+                topProducts.stream()
                         .map(p -> new ProductRow(p.productName(), p.pieces(), p.amount()))
                         .toList(),
                 channels(stats.channels(shopId, from, to)),
                 stats.topCustomers(shopId, from, to, Limit.of(TOP)).stream()
                         .map(c -> new CustomerRow(c.name(), c.phone(), c.orders(), c.amount()))
                         .toList(),
-                team(stats.createdBy(shopId, from, to), stats.receivedBy(shopId, from, to)));
+                team(stats.createdBy(shopId, from, to), stats.receivedBy(shopId, from, to)),
+                favorites(topProducts, shopId, from, to),
+                requests(stats.requests(shopId, from, to)),
+                customers(stats.customers(shopId, from, to)));
+    }
+
+    /**
+     * La opción más pedida de cada grupo para el producto que más se vendió. Sin ventas no hay
+     * producto, y la respuesta va en null. Las opciones llegan ordenadas: la primera de cada grupo
+     * es la de más piezas, y el LinkedHashMap respeta el orden de los grupos.
+     */
+    private FavoritesDto favorites(List<ProductSales> topProducts, UUID shopId, Instant from, Instant to) {
+        if (topProducts.isEmpty()) {
+            return null;
+        }
+        ProductSales top = topProducts.get(0);
+        Map<String, OptionChoice> firstOfGroup = new LinkedHashMap<>();
+        for (OptionChoice choice : stats.optionChoices(shopId, from, to, top.productName())) {
+            firstOfGroup.putIfAbsent(choice.groupName(), choice);
+        }
+        List<FavoriteOption> options = firstOfGroup.values().stream()
+                .map(choice -> new FavoriteOption(choice.groupName(), choice.optionName(), choice.pieces(), percent(choice.pieces(), top.pieces())))
+                .toList();
+        return new FavoritesDto(top.productName(), top.pieces(), options);
+    }
+
+    /** Qué parte de {@code total} es {@code part}, de 0 a 100 y redondeado. */
+    static int percent(long part, long total) {
+        if (total == 0) {
+            return 0;
+        }
+        return BigDecimal.valueOf(part).multiply(HUNDRED).divide(BigDecimal.valueOf(total), 0, RoundingMode.HALF_UP).intValueExact();
+    }
+
+    private static RequestsDto requests(RequestCounts counts) {
+        long pending = counts.received() - counts.accepted() - counts.rejected();
+        return new RequestsDto(counts.received(), counts.accepted(), counts.rejected(), pending);
+    }
+
+    private static CustomersDto customers(CustomerCounts counts) {
+        return new CustomersDto(counts.getBuyers(), counts.getBuyers() - counts.getRepeaters(), counts.getRepeaters());
     }
 
     /** "+18 %": cuánto cambió el monto contra el periodo anterior. Sin nada antes, no hay porcentaje. */
