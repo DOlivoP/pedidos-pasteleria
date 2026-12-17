@@ -1821,3 +1821,36 @@ Usar `grid-template-areas` con nombres, como el boceto. Funciona cuando todas la
 ¿Cuándo conviene un componente distinto para computadora y cuándo basta con CSS responsivo?
 
 Si cambia la interacción (una tabla con panel en lugar de una lista que abre otra pantalla), conviene otro componente. Si solo cambia el acomodo de lo mismo, CSS. Además, CSS no depende de JavaScript para decidir: no hay parpadeo al cargar y las pruebas en jsdom cubren el mismo código.
+
+## 49. Ajustes, Nuevo pedido, el primer arranque y el link para clientes se acomodan con CSS
+
+### Decisión
+
+- **Ajustes:** en computadora va en dos columnas, tu cuenta a la izquierda y tu pastelería a la derecha. Lleva el encabezado grande de las demás secciones, sin flecha de regresar.
+- **Nuevo pedido y Editar pedido:** el formulario queda a la izquierda. A la derecha va una columna de 340 px con el pago, lo que falta por cobrar y el botón de guardar, que no se mueve al bajar (`sticky`).
+- **Primer arranque:** en computadora es una tarjeta centrada de 600 px, como el inicio de sesión. La bienvenida usa `justify-center-safe` en lugar de `justify-center`, y así el logo ya no se pega al borde de arriba.
+- **Link para clientes:** la tienda usa hasta 1080 px, con los productos de tres en tres. Un producto, los datos del pedido y la confirmación se quedan en una columna centrada.
+- Las cuatro son las mismas pantallas del celular, con clases `lg:`. No hay componentes nuevos de computadora.
+- En el celular, Cerrar sesión ahora va justo después de la contraseña, junto con lo demás de la cuenta. Antes estaba después del menú de la pastelería.
+
+### Por qué
+
+Ninguna de estas pantallas cambia de interacción en computadora. Lo que cambia es cuánto cabe, así que se resolvió como el Resumen (decisión 48).
+
+El botón de guardar fijo responde a un problema real del formulario: en computadora, con el precio y el botón al final, había que bajar todo el formulario para ver cuánto va a costar el pedido.
+
+`justify-center` centra el contenido aunque no quepa, y lo que sobra arriba queda fuera del área con scroll, donde no se puede ver. `justify-center-safe` centra solo cuando sí cabe; si no, alinea arriba.
+
+En Ajustes no se usó `order` para que el celular conservara su acomodo anterior. Con `order`, lo que se ve y lo que lee un lector de pantalla quedarían en distinto orden, igual que el recorrido con Tab. Mover Cerrar sesión junto a la cuenta tiene sentido y mantiene los dos órdenes iguales.
+
+### Otras opciones
+
+Hacer Ajustes como en el boceto, con un menú a la izquierda y cada sección (Personalizar, Link, Equipo) abierta a la derecha, igual que Productos. Es la versión más completa, pero toca cinco pantallas. Se puede hacer después con el mismo `PaneContext` de la decisión 47.
+
+Hacer el resumen del pedido como en el boceto, con la lista de productos y el total. Por ahora la columna derecha es el mismo bloque de pago del celular.
+
+### Pregunta de entrevista
+
+En el Resumen se usó `lg:order-*` y en Ajustes se evitó. ¿No es contradictorio?
+
+En el Resumen, `order` solo actúa en computadora y únicamente sube Por cobrar junto a Ventas. Lo que lee el lector sigue siendo razonable: primero las tarjetas del periodo y al final lo que no cambia con él. En Ajustes, el `order` habría actuado en el celular, la pantalla que más se usa, y habría movido una acción (Cerrar sesión) a otro lugar en el recorrido con Tab. La regla es que el orden visual y el del HTML no se separen en algo que la persona tiene que operar.
