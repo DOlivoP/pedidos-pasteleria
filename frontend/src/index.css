@@ -102,6 +102,13 @@ body,
     outline: 3px solid var(--color-primary);
     outline-offset: 2px;
   }
+
+  /* Tailwind v4 deja la flecha en los botones. En computadora, la mano avisa que se puede tocar;
+     un botón deshabilitado se queda con la flecha. */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
 }
 
 /* SOFT redondea las puntas de Fraunces; con 60 se ve amable sin perder lo serio. */
