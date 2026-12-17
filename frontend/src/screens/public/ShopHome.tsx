@@ -41,14 +41,14 @@ export function ShopHome({ shop, cart, onOpen, onContinue }: { shop: PublicShop;
         ) : (
           <>
             <p className="text-ink-muted">Elige lo que quieres y para cuándo. Te confirmamos el precio por WhatsApp.</p>
-            <ul className="flex flex-col gap-3">
+            <ul className="flex flex-col gap-3 lg:grid lg:grid-cols-3 lg:gap-4">
               {shop.products.map((product) => {
                 const models = shop.catalog.filter((m) => m.productId === product.id)
                 const photoId = product.photoId ?? models[0]?.photoId
                 const summary = productSummary(product, models.length)
                 return (
                   <li key={product.id}>
-                    <button type="button" onClick={() => onOpen(product)} className="flex w-full items-center gap-3 rounded-lg border border-line bg-surface p-3 text-left">
+                    <button type="button" onClick={() => onOpen(product)} className="flex h-full w-full items-center gap-3 rounded-lg border border-line bg-surface p-3 text-left hover:border-line-strong">
                       {photoId ? (
                         <StoredPhoto id={photoId} alt="" className="size-20 shrink-0 rounded-md" isPublic />
                       ) : (
@@ -71,7 +71,7 @@ export function ShopHome({ shop, cart, onOpen, onContinue }: { shop: PublicShop;
       </main>
       {cart.length > 0 && (
         <div className="shrink-0 border-t border-line bg-surface px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
-          <PrimaryButton type="button" onClick={onContinue}>
+          <PrimaryButton type="button" onClick={onContinue} className="lg:ml-auto lg:w-auto lg:px-8">
             Ver mi pedido · {cart.length} {cart.length === 1 ? 'producto' : 'productos'}
             {ready && ` · ${formatPrice(estimate(shop, cart, 'pickup'))}`}
           </PrimaryButton>

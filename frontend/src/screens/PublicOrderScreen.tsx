@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { AlertIcon } from '../components/icons'
 import { applyBrand } from '../config/applyBrand'
 import { ListSkeleton, LoadError, StateMessage } from '../components/states'
@@ -46,7 +46,7 @@ export function PublicOrderScreen({ slug }: { slug: string }) {
   if (load.status === 'ready') return <PublicShopView shop={load.shop} />
 
   return (
-    <div className="flex h-full flex-col gap-4 p-4 pt-8">
+    <div className="mx-auto flex h-full max-w-2xl flex-col gap-4 p-4 pt-8">
       {load.status === 'loading' && <ListSkeleton label="Cargando…" />}
       {load.status === 'error' && (
         <LoadError
@@ -135,52 +135,63 @@ function PublicShopView({ shop }: { shop: PublicShop }) {
 
   if (view.name === 'product') {
     return (
-      <ProductView
-        key={view.editing?.key ?? view.product.id}
-        shop={shop}
-        product={view.product}
-        editing={view.editing}
-        onSave={saveLine}
-        onBack={() => setView(view.editing ? { name: 'details' } : { name: 'home' })}
-      />
+      <Narrow>
+        <ProductView
+          key={view.editing?.key ?? view.product.id}
+          shop={shop}
+          product={view.product}
+          editing={view.editing}
+          onSave={saveLine}
+          onBack={() => setView(view.editing ? { name: 'details' } : { name: 'home' })}
+        />
+      </Narrow>
     )
   }
   if (view.name === 'details') {
     return (
-      <DetailsView
-        shop={shop}
-        cart={cart}
-        details={details}
-        onChange={(next) => {
-          setDetails(next)
-          setSendError('')
-        }}
-        onEditLine={(line) => {
-          const product = shop.products.find((p) => p.id === line.productId)
-          if (product) setView({ name: 'product', product, editing: line })
-        }}
-        onRemoveLine={(key) => setCart((c) => c.filter((l) => l.key !== key))}
-        onAddMore={() => setView({ name: 'home' })}
-        onBack={() => setView({ name: 'home' })}
-        onSend={() => void send()}
-        sending={sending}
-        sendError={sendError}
-      />
+      <Narrow>
+        <DetailsView
+          shop={shop}
+          cart={cart}
+          details={details}
+          onChange={(next) => {
+            setDetails(next)
+            setSendError('')
+          }}
+          onEditLine={(line) => {
+            const product = shop.products.find((p) => p.id === line.productId)
+            if (product) setView({ name: 'product', product, editing: line })
+          }}
+          onRemoveLine={(key) => setCart((c) => c.filter((l) => l.key !== key))}
+          onAddMore={() => setView({ name: 'home' })}
+          onBack={() => setView({ name: 'home' })}
+          onSend={() => void send()}
+          sending={sending}
+          sendError={sendError}
+        />
+      </Narrow>
     )
   }
   if (view.name === 'sent') {
     return (
-      <SentView
-        shop={shop}
-        sent={view.sent}
-        onMore={() => {
-          // Para otra solicitud se queda con su nombre y su WhatsApp.
-          setCart([])
-          setDetails({ ...emptyDetails(), name: details.name, phone: details.phone })
-          setView({ name: 'home' })
-        }}
-      />
+      <Narrow>
+        <SentView
+          shop={shop}
+          sent={view.sent}
+          onMore={() => {
+            // Para otra solicitud se queda con su nombre y su WhatsApp.
+            setCart([])
+            setDetails({ ...emptyDetails(), name: details.name, phone: details.phone })
+            setView({ name: 'home' })
+          }}
+        />
+      </Narrow>
     )
   }
   return <ShopHome shop={shop} cart={cart} onOpen={(product) => setView({ name: 'product', product })} onContinue={() => setView({ name: 'details' })} />
+}
+
+/** En computadora la tienda usa todo el ancho, pero un producto y los datos del pedido se leen mejor en una columna. */
+function Narrow({ children }: { children: ReactNode }) {
+  return <div className="mx-auto h-full max-w-2xl">{children}</div>
 }
