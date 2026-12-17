@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { applyBrand } from '../config/applyBrand'
-import { cacheBrand, getMyShop, readCachedBrand } from '../services/shopService'
+import { cacheBrand, getMyShop, neutralBrand, readCachedBrand } from '../services/shopService'
 import { BrandContext, type BrandStore, type CurrentBrand, type SetupStatus } from './context'
 
 /**
@@ -36,10 +36,11 @@ export function BrandProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const finishSetup = useCallback(() => setSetup('done'), [])
+  const forgetBrand = useCallback(() => setBrand(neutralBrand()), [])
 
   const store = useMemo<BrandStore>(
-    () => ({ brand, setBrand, refresh, setup, finishSetup, deliveryFee, setDeliveryFee }),
-    [brand, refresh, setup, finishSetup, deliveryFee],
+    () => ({ brand, setBrand, refresh, forgetBrand, setup, finishSetup, deliveryFee, setDeliveryFee }),
+    [brand, refresh, forgetBrand, setup, finishSetup, deliveryFee],
   )
   return <BrandContext.Provider value={store}>{children}</BrandContext.Provider>
 }

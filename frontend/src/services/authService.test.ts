@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  forgetAccount,
   getCurrentSession,
   lastLoginMethod,
   loginWithPassword,
   logout,
   passwordError,
+  rememberAccount,
+  rememberedAccount,
   rememberLoginMethod,
   requestLoginCode,
   requestSignupCode,
@@ -187,6 +190,20 @@ describe('authService con contraseña', () => {
     expect(lastLoginMethod()).toBe('code')
     rememberLoginMethod('password')
     expect(lastLoginMethod()).toBe('password')
+  })
+
+  it('recuerda la última cuenta sin su contraseña, y la olvida', () => {
+    expect(rememberedAccount()).toBeUndefined()
+    rememberAccount({ email: 'ana@ejemplo.com', name: 'Ana' })
+    expect(rememberedAccount()).toEqual({ email: 'ana@ejemplo.com', name: 'Ana' })
+    expect(window.localStorage.getItem('pedidos.lastAccount.v1')).not.toContain(DEMO_PASSWORD)
+    forgetAccount()
+    expect(rememberedAccount()).toBeUndefined()
+  })
+
+  it('ignora una cuenta recordada a la que le falta el correo o el nombre', () => {
+    window.localStorage.setItem('pedidos.lastAccount.v1', JSON.stringify({ email: 'ana@ejemplo.com' }))
+    expect(rememberedAccount()).toBeUndefined()
   })
 })
 

@@ -3,7 +3,7 @@ import { ForwardIcon } from '../components/icons'
 import { Link } from '../components/Link'
 import { ShareLink } from '../components/ShareLink'
 import { BackHeader, Card, Field, MoneyInput, PasswordInput, SecondaryButton, TextInput } from '../components/ui'
-import { CODE_LENGTH, passwordError } from '../services/authService'
+import { CODE_LENGTH, forgetAccount, passwordError } from '../services/authService'
 import { errorMessage } from '../services/errors'
 import { deleteMyShop, deliveryFeeError, getMyShop, updateDeliveryFee, type Shop } from '../services/shopService'
 import { useBrand, useOrders, useSession } from '../store/context'
@@ -194,6 +194,7 @@ function DeliveryFee({ initial, isOwner }: { initial: number; isOwner: boolean }
  */
 function DeleteShopCard() {
   const { expire } = useSession()
+  const { forgetBrand } = useBrand()
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string>()
 
@@ -203,6 +204,9 @@ function DeleteShopCard() {
     setError(undefined)
     try {
       await deleteMyShop()
+      // La entrada ya no debe mostrar el nombre, los colores ni la cuenta de una pastelería que no existe.
+      forgetAccount()
+      forgetBrand()
       expire('Borramos tu pastelería con todos sus datos.')
     } catch (e) {
       console.error('No se pudo borrar la pastelería', e)

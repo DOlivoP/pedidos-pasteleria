@@ -26,6 +26,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // Cada vez que alguien entra (o cambia su nombre), la entrada de este navegador lo recuerda
+  // para ofrecerle "Continuar como" la próxima vez.
+  const { user } = state
+  useEffect(() => {
+    if (user) authService.rememberAccount(user)
+  }, [user])
+
   const expire = useCallback((reason: string) => {
     void authService.logout()
     setState({ status: 'signed-out', signedOutReason: reason })

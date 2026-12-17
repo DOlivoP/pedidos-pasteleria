@@ -2,7 +2,16 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { AlertIcon, BackIcon, CalendarIcon, InboxIcon, TodayIcon } from '../components/icons'
 import { LogoBadge, LogoFull } from '../components/Logo'
 import { Field, PasswordInput, PrimaryButton, SecondaryButton, TextInput } from '../components/ui'
-import { CODE_LENGTH, lastLoginMethod, MIN_PASSWORD_LENGTH, passwordError, type LoginMethod } from '../services/authService'
+import {
+  CODE_LENGTH,
+  forgetAccount,
+  lastLoginMethod,
+  MIN_PASSWORD_LENGTH,
+  passwordError,
+  rememberedAccount,
+  type LoginMethod,
+  type RememberedAccount,
+} from '../services/authService'
 import { errorMessage, ServiceError } from '../services/errors'
 import { isApiEnabled } from '../services/http'
 import { DEMO_PASSWORD } from '../services/mock/users'
@@ -20,14 +29,18 @@ type Mode = 'login' | 'signup' | 'reset'
     el correo, y con él se crea la cuenta ya con su contraseña.
   - "¿Olvidaste tu contraseña?" es el camino del código, y en el segundo paso pide también la
     contraseña nueva.
+  - Si alguien ya entró en este navegador, la entrada muestra su cuenta en lugar del campo del
+    correo y solo pide la contraseña o el código. "Usar otra cuenta" la olvida.
 */
 export function LoginScreen() {
   const { signedOutReason, requestLoginCode, requestSignupCode } = useSession()
+  const { forgetBrand } = useBrand()
   const [mode, setMode] = useState<Mode>('login')
   const [method, setMethod] = useState<LoginMethod>(lastLoginMethod)
+  const [remembered, setRemembered] = useState(rememberedAccount)
   const [name, setName] = useState('')
   const [shopName, setShopName] = useState('')
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(() => remembered?.email ?? '')
   // La contraseña de una cuenta nueva: se escribe en el primer paso y se manda con el código.
   const [newPassword, setNewPassword] = useState('')
   const [challenge, setChallenge] = useState<CodeChallenge>()
@@ -35,7 +48,19 @@ export function LoginScreen() {
   const changeMode = (next: Mode) => {
     setMode(next)
     setChallenge(undefined)
+    // Al volver de "Crear cuenta" la tarjeta sigue mostrando la cuenta recordada: el correo que se
+    // manda tiene que ser el suyo, no el que se escribió en el otro formulario.
+    if (next === 'login' && remembered) setEmail(remembered.email)
   }
+
+  // La marca guardada también es de esa cuenta: al olvidarla, la entrada vuelve a la neutral.
+  const switchAccount = () => {
+    forgetAccount()
+    forgetBrand()
+    setRemembered(undefined)
+    setEmail('')
+  }
+  const account = remembered ? { account: remembered, onForget: switchAccount } : undefined
 
   return (
     <div className="flex h-full">
@@ -66,6 +91,7 @@ export function LoginScreen() {
             />
           ) : mode === 'login' && method === 'password' ? (
             <PasswordStep
+              remembered={account}
               email={email}
               onEmail={setEmail}
               onUseCode={() => setMethod('code')}
@@ -74,6 +100,7 @@ export function LoginScreen() {
             />
           ) : (
             <EmailStep
+              remembered={mode === 'login' ? account : undefined}
               mode={mode}
               name={name}
               shopName={shopName}
@@ -166,13 +193,43 @@ function SwitchAccountMode({ toSignup, onClick }: { toSignup: boolean; onClick: 
   )
 }
 
+/** La cuenta que ya entró en este navegador, con la forma de olvidarla. */
+type RememberedProps = { account: RememberedAccount; onForget: () => void }
+
+/**
+ * "Continuar como": ocupa el lugar del campo del correo. El correo va también en un campo oculto
+ * para que el gestor de contraseñas del navegador sepa de qué cuenta es la contraseña.
+ */
+function RememberedAccountCard({ account, onForget }: RememberedProps) {
+  const { brand } = useBrand()
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-label">Continuar como</span>
+      <div className="flex items-center gap-3 rounded-md border-[1.5px] border-line bg-surface p-3">
+        <LogoBadge />
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-bold">{account.name}</div>
+          <div className="truncate text-caption text-ink-muted">{brand.name}</div>
+          <div className="truncate text-caption text-ink-muted">{account.email}</div>
+        </div>
+      </div>
+      <input type="email" name="username" autoComplete="username" value={account.email} readOnly hidden />
+      <button type="button" onClick={onForget} className="h-11 self-end px-2 font-bold text-primary-ink underline underline-offset-2">
+        Usar otra cuenta
+      </button>
+    </div>
+  )
+}
+
 function PasswordStep({
+  remembered,
   email,
   onEmail,
   onUseCode,
   onForgot,
   onSignup,
 }: {
+  remembered: RememberedProps | undefined
   email: string
   onEmail: (value: string) => void
   onUseCode: () => void
@@ -209,24 +266,30 @@ function PasswordStep({
     <form noValidate onSubmit={submit} className="flex flex-col gap-5">
       <h1 className="text-center font-heading text-title">Entra a tu cuenta</h1>
 
-      <Field label="Correo" htmlFor="correo">
-        <TextInput
-          id="correo"
-          type="email"
-          inputMode="email"
-          autoComplete="username"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          value={email}
-          onChange={(e) => (onEmail(e.target.value), clearError())}
-        />
-      </Field>
+      {remembered ? (
+        <RememberedAccountCard {...remembered} />
+      ) : (
+        <Field label="Correo" htmlFor="correo">
+          <TextInput
+            id="correo"
+            type="email"
+            inputMode="email"
+            autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            value={email}
+            onChange={(e) => (onEmail(e.target.value), clearError())}
+          />
+        </Field>
+      )}
 
       <div className="flex flex-col gap-1">
         <Field label="Contraseña" htmlFor="contrasena" error={error}>
           <PasswordInput
             id="contrasena"
+            // Con la cuenta ya puesta, lo único que falta escribir es la contraseña.
+            autoFocus={Boolean(remembered)}
             autoComplete="current-password"
             invalid={Boolean(error)}
             value={password}
@@ -255,7 +318,7 @@ function PasswordStep({
 
       <SwitchAccountMode toSignup onClick={onSignup} />
 
-      <DemoAccounts withPassword />
+      {!remembered && <DemoAccounts withPassword />}
     </form>
   )
 }
@@ -271,6 +334,7 @@ const EMAIL_STEP_TEXT: Record<Mode, { title: string; intro: string; button: stri
 }
 
 function EmailStep({
+  remembered,
   mode,
   name,
   shopName,
@@ -284,6 +348,8 @@ function EmailStep({
   onUsePassword,
   onSent,
 }: {
+  /** Solo al entrar: al crear una cuenta o una contraseña nueva se escribe el correo. */
+  remembered: RememberedProps | undefined
   mode: Mode
   name: string
   shopName: string
@@ -358,20 +424,31 @@ function EmailStep({
         </Field>
       )}
 
-      <Field label="Correo" htmlFor="correo" hint="Ahí te llega el código." error={error}>
-        <TextInput
-          id="correo"
-          type="email"
-          inputMode="email"
-          autoComplete={isSignup ? 'username' : 'email'}
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          invalid={Boolean(error)}
-          value={email}
-          onChange={(e) => (onEmail(e.target.value), setError(''))}
-        />
-      </Field>
+      {remembered ? (
+        <>
+          <RememberedAccountCard {...remembered} />
+          {error && (
+            <p role="alert" className="-mt-3 text-caption text-unpaid">
+              {error}
+            </p>
+          )}
+        </>
+      ) : (
+        <Field label="Correo" htmlFor="correo" hint="Ahí te llega el código." error={error}>
+          <TextInput
+            id="correo"
+            type="email"
+            inputMode="email"
+            autoComplete={isSignup ? 'username' : 'email'}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            invalid={Boolean(error)}
+            value={email}
+            onChange={(e) => (onEmail(e.target.value), setError(''))}
+          />
+        </Field>
+      )}
 
       {isSignup && (
         <Field label="Contraseña" htmlFor="contrasena-cuenta" hint={`Al menos ${MIN_PASSWORD_LENGTH} caracteres.`} error={passwordProblem}>
@@ -406,7 +483,7 @@ function EmailStep({
         />
       )}
 
-      {mode !== 'signup' && <DemoAccounts withPassword={false} />}
+      {mode !== 'signup' && !remembered && <DemoAccounts withPassword={false} />}
     </form>
   )
 }

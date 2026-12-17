@@ -122,8 +122,13 @@ type CachedBrand = Pick<Shop, 'name' | 'palette' | 'logoPhotoId'>
  */
 export function readCachedBrand(): CachedBrand {
   const cached = readJson<Omit<CachedBrand, 'palette'> & { palette?: unknown } & Legacy>(CACHE_KEY)
-  if (!cached) return { name: brand.name, palette: brand.palette, logoPhotoId: null }
+  if (!cached) return neutralBrand()
   return { name: cached.name, palette: storedPalette(cached), logoPhotoId: cached.logoPhotoId }
+}
+
+/** La marca neutral de brand.ts, para cuando la del dispositivo ya no corresponde a nadie. */
+export function neutralBrand(): CachedBrand {
+  return { name: brand.name, palette: brand.palette, logoPhotoId: null }
 }
 
 export function cacheBrand(value: CachedBrand): void {

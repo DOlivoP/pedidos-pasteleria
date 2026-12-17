@@ -2,7 +2,7 @@ import type { AuthSession, CodeChallenge, SessionUser, User } from '../types/use
 import { parseEmail } from '../utils/email'
 import { ServiceError } from './errors'
 import { apiRequest, isApiEnabled } from './http'
-import { newId, readJson, simulateNetwork, writeJson } from './mock/network'
+import { newId, readJson, removeKey, simulateNetwork, writeJson } from './mock/network'
 import { DEMO_ACCOUNTS, type Account } from './mock/users'
 import { clearSession, readSession, writeSession } from './session'
 import { resetSetupForNewAccount } from './shopService'
@@ -366,4 +366,29 @@ export function lastLoginMethod(): LoginMethod {
 
 export function rememberLoginMethod(method: LoginMethod): void {
   writeJson(METHOD_KEY, method)
+}
+
+/* ---------- La última cuenta que entró en este navegador ---------- */
+
+/**
+ * Lo que la entrada muestra en "Continuar como": el correo y el nombre, nunca la contraseña ni
+ * el token. El nombre de la pastelería no se guarda aquí; sale de la marca guardada, que es la
+ * de esta misma cuenta.
+ */
+export type RememberedAccount = Pick<SessionUser, 'email' | 'name'>
+const ACCOUNT_KEY = 'lastAccount.v1'
+
+export function rememberedAccount(): RememberedAccount | undefined {
+  const saved = readJson<Partial<RememberedAccount>>(ACCOUNT_KEY)
+  if (!saved?.email || !saved.name) return undefined
+  return { email: saved.email, name: saved.name }
+}
+
+export function rememberAccount({ email, name }: RememberedAccount): void {
+  writeJson(ACCOUNT_KEY, { email, name })
+}
+
+/** "Usar otra cuenta", o la pastelería se borró: la entrada vuelve a pedir el correo. */
+export function forgetAccount(): void {
+  removeKey(ACCOUNT_KEY)
 }

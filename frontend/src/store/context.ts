@@ -188,6 +188,11 @@ export type BrandStore = {
   /** Pide la marca a la API. Se llama al entrar a la cuenta. */
   refresh: () => void
   /**
+   * Regresa a la marca neutral. Para cuando la pastelería guardada en el dispositivo ya no es de
+   * nadie: se borró, o la persona eligió "Usar otra cuenta" en la entrada.
+   */
+  forgetBrand: () => void
+  /**
    * Si falta la configuración inicial. "unknown" mientras llega la pastelería; si no se pudo
    * cargar queda en "done", para no detener la app por eso.
    */
