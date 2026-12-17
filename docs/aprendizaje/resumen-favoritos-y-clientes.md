@@ -17,7 +17,26 @@ La dueña quería tres respuestas más:
 
 Las tres salen de datos que ya se guardaban. No hubo migración.
 
-## 1. Lo favorito: JOIN a un @ElementCollection
+## 1. Lo favorito: COUNT(DISTINCT) y JOIN a un @ElementCollection
+
+### Qué producto
+
+Primero hay que escoger el producto. Se usa el que aparece en más pedidos, no el de más piezas: una docena de cupcakes son 12 piezas, y por piezas los cupcakes le ganarían a un pastel que se pidió en diez pedidos distintos.
+
+```sql
+SELECT new com.pedidosautomaticos.api.repository.stats.ProductSales(
+    l.productName, SUM(l.quantity), SUM(l.unitPrice * l.quantity))
+FROM Order o JOIN o.lines l
+WHERE ...
+GROUP BY l.productName
+ORDER BY COUNT(DISTINCT o) DESC, SUM(l.quantity) DESC, l.productName
+```
+
+Después del `JOIN` hay una fila por renglón. Si un pedido trae dos pasteles redondos en renglones distintos (uno de chocolate y otro de vainilla), `COUNT(o)` lo contaría dos veces. `COUNT(DISTINCT o)` cuenta cada pedido una sola vez. Si dos productos empatan en pedidos, gana el de más piezas.
+
+La consulta se llama con `Limit.of(1)`, que Spring Data traduce a `LIMIT 1` en el SQL. Regresa una lista con uno o ningún elemento: vacía si no hubo ventas, y entonces `favorites` va en `null`.
+
+### Sus opciones
 
 Las opciones de un renglón no son una entidad. Son un `@ElementCollection` dentro de `OrderLine`:
 
@@ -34,14 +53,14 @@ Aunque no sea entidad, JPQL puede recorrerla con `JOIN`, igual que una relación
 
 ```sql
 SELECT new com.pedidosautomaticos.api.repository.stats.OptionChoice(
-    op.groupName, op.optionName, SUM(l.quantity))
+    op.groupName, op.optionName, SUM(l.quantity), SUM(INDEX(op)), COUNT(op))
 FROM Order o JOIN o.lines l JOIN l.options op
 WHERE o.shop.id = :shopId
   AND o.deliveryAt >= :from AND o.deliveryAt < :to
   AND o.status <> com.pedidosautomaticos.api.model.OrderStatus.CANCELLED
   AND l.productName = :productName
 GROUP BY op.groupName, op.optionName
-ORDER BY MIN(INDEX(op)), op.groupName, SUM(l.quantity) DESC, op.optionName
+ORDER BY SUM(l.quantity) DESC, op.optionName
 ```
 
 Se lee de adentro hacia afuera:
@@ -49,20 +68,31 @@ Se lee de adentro hacia afuera:
 - `FROM Order o JOIN o.lines l JOIN l.options op` arma una fila por cada opción escogida, con su renglón y su pedido al lado. Un renglón de 12 cupcakes con sabor Chocolate y betún Queso crema produce dos filas.
 - `GROUP BY op.groupName, op.optionName` junta las filas iguales: todas las de "Sabor: Chocolate" en un grupo.
 - `SUM(l.quantity)` cuenta piezas, no renglones. Doce cupcakes de chocolate pesan 12, no 1.
-- `INDEX(op)` es la posición de la opción en la lista, la columna de `@OrderColumn`. Ordenar por `MIN(INDEX(op))` deja los grupos como se ven en el pedido.
+- `INDEX(op)` es la posición de la opción en la lista, la columna de `@OrderColumn`. `SUM(INDEX(op))` y `COUNT(op)` sirven para sacar después la posición promedio de cada grupo.
+- `ORDER BY SUM(l.quantity) DESC` pone primero las opciones con más piezas, sin importar su grupo.
 
-La consulta regresa todas las opciones, no solo la ganadora de cada grupo. La ganadora la escoge Java:
+La consulta regresa todas las opciones, no solo la ganadora de cada grupo. La ganadora y el orden de los grupos los resuelve Java:
 
 ```java
-Map<String, OptionChoice> firstOfGroup = new LinkedHashMap<>();
-for (OptionChoice choice : stats.optionChoices(shopId, from, to, top.productName())) {
-    firstOfGroup.putIfAbsent(choice.groupName(), choice);
+for (OptionChoice choice : choices) {
+    favoriteOfGroup.putIfAbsent(choice.groupName(), choice);
+    positionSum.merge(choice.groupName(), choice.positionSum(), Long::sum);
+    times.merge(choice.groupName(), choice.times(), Long::sum);
 }
 ```
 
-Como dentro de cada grupo la consulta ya ordenó de más a menos piezas, la primera que aparece es la favorita. `putIfAbsent` guarda solo esa e ignora las demás. Se usa `LinkedHashMap` y no `HashMap` porque recuerda el orden en que entraron las llaves, y así los grupos no se revuelven.
+Como las opciones llegan de más a menos piezas, la primera de cada grupo es la favorita. `putIfAbsent` guarda solo esa e ignora las demás. `merge` va sumando las posiciones y las veces de todas las opciones del grupo. Al final, los grupos se ordenan por `positionSum / times`, su posición promedio.
 
-Se podría escoger la ganadora en SQL con una función de ventana (`ROW_NUMBER() OVER (PARTITION BY group_name ORDER BY ...)`), pero JPQL no las tiene y habría que pasar a SQL nativo. Para unas cuantas filas, escogerla en Java es más claro.
+### Por qué el promedio y no la posición más baja
+
+La primera versión ordenaba en SQL con `ORDER BY MIN(INDEX(op)), op.groupName, SUM(l.quantity) DESC`. Tenía dos fallas, y las dos salen cuando un pedido se salta un grupo:
+
+- Un pastel sin sabor tiene `[Tamaño, Extras]`, así que su extra queda en la posición 1, la que el sabor ocupa en los demás. Con la posición más baja, Extras empataba con Sabor y, por orden alfabético, salía antes.
+- `MIN(INDEX(op))` se calcula para cada opción, no para cada grupo. Un Topper en la posición 1 se ordenaba antes que unas Velas en la posición 2 aunque las Velas tuvieran más piezas, y `putIfAbsent` se quedaba con el Topper.
+
+El promedio no se mueve tanto por un pedido suelto, y escoger la favorita solo por piezas evita la segunda falla. La prueba `losGruposVanEnSuOrdenAunqueUnPedidoSeSalteUno` arma justo ese caso.
+
+Se podría escoger la ganadora en SQL con una función de ventana (`ROW_NUMBER() OVER (PARTITION BY group_name ORDER BY ...)`), pero JPQL no las tiene y habría que pasar a SQL nativo. Para unas cuantas filas, hacerlo en Java es más claro.
 
 El porcentaje se redondea con `BigDecimal` y `RoundingMode.HALF_UP`, la misma regla que el cambio contra el periodo anterior. 24 de 42 piezas son 57.14 %, y queda en 57.
 

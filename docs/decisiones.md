@@ -1859,7 +1859,7 @@ En el Resumen, `order` solo actúa en computadora y únicamente sube Por cobrar 
 
 ### Decisión
 
-- **Lo favorito:** para el producto con más piezas del periodo, la opción más pedida de cada grupo, con qué parte de las piezas la llevó. Ejemplo: "Sabor: Chocolate, 57 % de las piezas". Se agrupa por el nombre que quedó copiado en el renglón (`group_name`, `option_name`), igual que Lo que más se vende, y no cuenta cancelados. Los grupos salen en el orden en que aparecen en el pedido.
+- **Lo favorito:** para el producto que aparece en más pedidos del periodo, la opción más pedida de cada grupo, con qué parte de las piezas la llevó. Ejemplo: "Sabor: Chocolate, 57 % de las piezas". Se agrupa por el nombre que quedó copiado en el renglón (`group_name`, `option_name`), igual que Lo que más se vende, y no cuenta cancelados. Los grupos salen en el orden en que aparecen en el pedido, por su posición promedio: así un pedido que se salta un grupo (un pastel sin sabor) no revuelve el orden.
 - **Solicitudes del link:** las que llegaron en el periodo, contadas por `created_at`, separadas en aceptadas, rechazadas y sin responder. Se muestran al final de De dónde vienen.
 - **Clientes:** un cliente es su nombre más su teléfono, como en Los que más compran. Compraron son los clientes distintos con pedidos no cancelados entregados en el periodo. Repiten son los que ya tenían un pedido no cancelado entregado antes del periodo, en cualquier fecha. Nuevos son el resto.
 - Los tres datos van en `StatsResponse`, así que la herramienta `sales_summary` del MCP también los regresa.
@@ -1877,7 +1877,7 @@ Las solicitudes se cuentan por la fecha en que llegaron, no por la fecha en que 
 
 ### Otras opciones
 
-Elegir el producto de Lo favorito por número de pedidos en lugar de piezas. En los datos de muestra gana Cupcakes, porque una docena cuenta como 12 piezas, aunque haya muchos más pedidos de pastel. Por ahora se dejó igual que Lo que más se vende, para que la tarjeta hable del mismo producto que aparece primero arriba.
+Elegir el producto de Lo favorito por piezas, como Lo que más se vende. Así la tarjeta hablaría del mismo producto que aparece primero arriba, pero en los datos de muestra ganaban los cupcakes: una docena cuenta como 12 piezas, aunque haya muchos más pedidos de pastel. Contar pedidos responde mejor a "qué piden más mis clientes". Si dos productos empatan en pedidos, gana el de más piezas.
 
 Mostrar lo favorito de los cinco productos. Llenaría la tarjeta, y el boceto solo pedía uno.
 

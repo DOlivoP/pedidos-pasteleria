@@ -90,7 +90,7 @@ El rol se lee de la base en cada petición, así que un cambio o una baja cuenta
 
 Responde las preguntas de la pestaña Resumen: pedidos y venta, dinero cobrado, los cinco productos con más piezas, los cuatro canales, los cinco clientes que más gastaron y lo que anotó y cobró cada persona del equipo. Desde la Fase 44 trae también `favorites`, `requests` y `customers` (decisión 50):
 
-- `favorites`: la opción más pedida de cada grupo en el producto con más piezas. Es `null` si no hubo ventas.
+- `favorites`: la opción más pedida de cada grupo en el producto que aparece en más pedidos. Es `null` si no hubo ventas.
 - `requests`: las solicitudes del link que llegaron en el periodo, con cuántas se aceptaron, se rechazaron o siguen sin responder.
 - `customers`: cuántos clientes compraron, cuántos por primera vez y cuántos ya tenían un pedido entregado antes del periodo.
 
