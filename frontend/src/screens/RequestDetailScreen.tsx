@@ -7,6 +7,7 @@ import { ListSkeleton, LoadError, StateMessage } from '../components/states'
 import { BackHeader, Card, PrimaryButton, SecondaryButton } from '../components/ui'
 import { navigate } from '../router'
 import { useBrand, useCatalog, useOrders, useRequests } from '../store/context'
+import { useInPane } from '../store/pane'
 import type { OrderRequest } from '../types/request'
 import { capitalize, formatLongDate, timeAgo, whenLabel } from '../utils/dates'
 import { formatPrice, totalPaid } from '../utils/payments'
@@ -16,12 +17,13 @@ import { useNow } from '../utils/useNow'
 
 export function RequestDetailScreen({ id }: { id: string }) {
   const { status, retry, getRequest } = useRequests()
+  const inPane = useInPane()
   const request = getRequest(id)
 
   if (!request) {
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <BackHeader title="Solicitud" fallback="/solicitudes" />
+        <BackHeader title="Solicitud" fallback="/solicitudes" showBack={!inPane} />
         <div className="p-4">
           {status === 'loading' ? (
             <ListSkeleton label="Cargando la solicitud…" />
@@ -41,6 +43,7 @@ export function RequestDetailScreen({ id }: { id: string }) {
 
 function RequestDetail({ request }: { request: OrderRequest }) {
   const { reject } = useRequests()
+  const inPane = useInPane()
   const { getOrder } = useOrders()
   const now = useNow()
   const [confirming, setConfirming] = useState(false)
@@ -67,7 +70,7 @@ function RequestDetail({ request }: { request: OrderRequest }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <BackHeader title={request.customer.name} fallback="/solicitudes" />
+      <BackHeader title={request.customer.name} fallback="/solicitudes" showBack={!inPane} />
 
       <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-2 pb-4 *:shrink-0">
         {request.status === 'accepted' && (

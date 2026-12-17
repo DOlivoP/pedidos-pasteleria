@@ -9,13 +9,30 @@ import { Link } from './Link'
 export const inputClass =
   'h-12 w-full rounded-md border-[1.5px] border-line-strong bg-surface px-4 text-ink placeholder:text-ink-muted/70'
 
-/** `onBack` cambia lo que hace la flecha, para las vistas que viven dentro de una misma pantalla. */
-export function BackHeader({ title, fallback = '/', action, onBack }: { title: string; fallback?: string; action?: ReactNode; onBack?: () => void }) {
+/**
+ * `onBack` cambia lo que hace la flecha, para las vistas que viven dentro de una misma pantalla.
+ * `showBack` la quita, para las pantallas que en computadora van junto a su lista.
+ */
+export function BackHeader({
+  title,
+  fallback = '/',
+  action,
+  onBack,
+  showBack = true,
+}: {
+  title: string
+  fallback?: string
+  action?: ReactNode
+  onBack?: () => void
+  showBack?: boolean
+}) {
   return (
-    <header className="flex shrink-0 items-center gap-1 pt-4 pr-4 pb-2 pl-1">
-      <button type="button" aria-label="Volver" onClick={() => (onBack ? onBack() : goBack(fallback))} className="inline-flex size-12 shrink-0 items-center justify-center text-ink">
-        <BackIcon size={24} />
-      </button>
+    <header className={`flex shrink-0 items-center gap-1 pt-4 pr-4 pb-2 ${showBack ? 'pl-1' : 'pl-5'}`}>
+      {showBack && (
+        <button type="button" aria-label="Volver" onClick={() => (onBack ? onBack() : goBack(fallback))} className="inline-flex size-12 shrink-0 items-center justify-center text-ink">
+          <BackIcon size={24} />
+        </button>
+      )}
       <h1 className="min-w-0 grow truncate font-heading text-title">{title}</h1>
       {action}
     </header>

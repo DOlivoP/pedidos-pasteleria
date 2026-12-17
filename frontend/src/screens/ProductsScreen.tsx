@@ -7,6 +7,7 @@ import { BackHeader } from '../components/ui'
 import { useCatalog, useProducts, useSession } from '../store/context'
 import type { Product } from '../types/product'
 import { priceLabel } from '../utils/linePrice'
+import { byCategory } from '../utils/productGroups'
 import { useHelp } from '../utils/useHelp'
 
 /** Ajustes > Productos: lo que vende la pastelería, por categoría, con su precio y su catálogo. */
@@ -95,16 +96,4 @@ function ProductRow({ product, modelCount }: { product: Product; modelCount: num
       <ForwardIcon size={20} className="shrink-0 text-ink-muted" />
     </Link>
   )
-}
-
-/** Los productos por categoría, en el orden en que aparece cada una. Los que no tienen van al final. */
-function byCategory(products: Product[]): [string, Product[]][] {
-  const groups = new Map<string, Product[]>()
-  for (const product of products) {
-    const category = product.category || ''
-    groups.set(category, [...(groups.get(category) ?? []), product])
-  }
-  const named = [...groups].filter(([category]) => category)
-  const others = groups.get('')
-  return others ? [...named, [named.length > 0 ? 'Otros' : 'Tus productos', others]] : named
 }

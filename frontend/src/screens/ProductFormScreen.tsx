@@ -7,6 +7,7 @@ import { ListSkeleton, LoadError, StateMessage } from '../components/states'
 import { BackHeader, ChipButton, Field, FormSection, inputClass, MoneyInput, PrimaryButton, Switch, TextInput } from '../components/ui'
 import { goBack, navigate } from '../router'
 import { useCatalog, useProducts, useSession } from '../store/context'
+import { useInPane } from '../store/pane'
 import type { Product } from '../types/product'
 import { groupRule, modelPriceLabel, optionsSummary } from '../utils/linePrice'
 import { formatPrice } from '../utils/payments'
@@ -18,12 +19,13 @@ import { amount, draftToGroup, draftToInput, emptyGroup, productToDraft, type Gr
  */
 export function ProductFormScreen({ id, group }: { id?: string; group?: string }) {
   const { status, retry, getProduct } = useProducts()
+  const inPane = useInPane()
   const product = id ? getProduct(id) : undefined
 
   if (id && !product) {
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <BackHeader title="Producto" fallback="/ajustes/productos" />
+        <BackHeader title="Producto" fallback="/ajustes/productos" showBack={!inPane} />
         <div className="p-4">
           {status === 'loading' ? (
             <ListSkeleton label="Cargando el producto…" rows={3} />
@@ -42,6 +44,7 @@ export function ProductFormScreen({ id, group }: { id?: string; group?: string }
 }
 
 function ProductForm({ product, group }: { product: Product | undefined; group: string | undefined }) {
+  const inPane = useInPane()
   const { products, save, remove } = useProducts()
   const isOwner = useSession().user?.role === 'owner'
   const initial = useMemo(() => productToDraft(product), [product])
@@ -117,7 +120,7 @@ function ProductForm({ product, group }: { product: Product | undefined; group: 
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <BackHeader title={!product ? 'Nuevo producto' : readOnly ? product.name : 'Editar producto'} fallback="/ajustes/productos" />
+      <BackHeader title={!product ? 'Nuevo producto' : readOnly ? product.name : 'Editar producto'} fallback="/ajustes/productos" showBack={!inPane} />
       <form
         noValidate
         className="flex min-h-0 flex-1 flex-col"
