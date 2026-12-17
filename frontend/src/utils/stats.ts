@@ -194,35 +194,54 @@ function series(sold: Order[], period: StatsPeriod, range: Range): SeriesPoint[]
 }
 
 /**
- * Lo favorito del producto que más se vendió, como optionChoices() del backend: por grupo, la
- * opción con más piezas. Los grupos van por la posición más baja en que aparecieron en un pedido.
+ * El producto que aparece en más pedidos, como mostOrderedProduct() del backend. Un pedido cuenta
+ * una vez aunque traiga el producto en dos renglones. Si empatan, gana el de más piezas.
  */
-function favorites(sold: Order[], top: ProductRow | undefined): Favorites | null {
+function mostOrderedProduct(sold: Order[]): ProductRow | undefined {
+  const rows = new Map<string, ProductRow & { orders: Set<string> }>()
+  for (const order of sold) {
+    for (const line of order.lines) {
+      const row = rows.get(line.productName) ?? { name: line.productName, pieces: 0, amount: 0, orders: new Set<string>() }
+      row.pieces += line.quantity
+      row.amount += (line.unitPrice ?? 0) * line.quantity
+      row.orders.add(order.id)
+      rows.set(line.productName, row)
+    }
+  }
+  const [top] = [...rows.values()].sort((a, b) => b.orders.size - a.orders.size || b.pieces - a.pieces || byText(a.name, b.name))
+  return top && { name: top.name, pieces: top.pieces, amount: top.amount }
+}
+
+/**
+ * Lo favorito del producto con más pedidos, como optionChoices() del backend: por grupo, la
+ * opción con más piezas. Los grupos van por su posición promedio en los renglones.
+ */
+function favorites(sold: Order[]): Favorites | null {
+  const top = mostOrderedProduct(sold)
   if (!top) return null
-  const choices = new Map<string, { group: string; option: string; pieces: number; position: number }>()
+  const choices = new Map<string, { group: string; option: string; pieces: number }>()
+  const positions = new Map<string, { sum: number; times: number }>()
   for (const line of sold.flatMap((o) => o.lines).filter((l) => l.productName === top.name)) {
     line.options.forEach((option, position) => {
       const key = `${option.group}\n${option.name}`
-      const choice = choices.get(key) ?? { group: option.group, option: option.name, pieces: 0, position }
+      const choice = choices.get(key) ?? { group: option.group, option: option.name, pieces: 0 }
       choice.pieces += line.quantity
-      choice.position = Math.min(choice.position, position)
       choices.set(key, choice)
+      const group = positions.get(option.group) ?? { sum: 0, times: 0 }
+      group.sum += position
+      group.times += 1
+      positions.set(option.group, group)
     })
   }
-  const groupPosition = new Map<string, number>()
-  for (const c of choices.values()) groupPosition.set(c.group, Math.min(groupPosition.get(c.group) ?? c.position, c.position))
-  const sorted = [...choices.values()].sort(
-    (a, b) =>
-      groupPosition.get(a.group)! - groupPosition.get(b.group)! ||
-      byText(a.group, b.group) ||
-      b.pieces - a.pieces ||
-      byText(a.option, b.option),
-  )
-  const options: FavoriteOption[] = []
-  for (const c of sorted) {
-    if (options.some((o) => o.group === c.group)) continue
-    options.push({ group: c.group, option: c.option, pieces: c.pieces, percent: Math.round((c.pieces * 100) / top.pieces) })
+  // La favorita de cada grupo: la primera que aparece al ir de más a menos piezas.
+  const favoriteOfGroup = new Map<string, FavoriteOption>()
+  for (const c of [...choices.values()].sort((a, b) => b.pieces - a.pieces || byText(a.option, b.option))) {
+    if (!favoriteOfGroup.has(c.group)) {
+      favoriteOfGroup.set(c.group, { group: c.group, option: c.option, pieces: c.pieces, percent: Math.round((c.pieces * 100) / top.pieces) })
+    }
   }
+  const average = (group: string) => positions.get(group)!.sum / positions.get(group)!.times
+  const options = [...favoriteOfGroup.values()].sort((a, b) => average(a.group) - average(b.group) || byText(a.group, b.group))
   return { productName: top.name, pieces: top.pieces, options }
 }
 
@@ -247,7 +266,6 @@ export function computeStats(orders: Order[], period: StatsPeriod, date: Date, r
   const range = periodAround(period, date)
   const previous = periodBefore(period, range)
   const sold = orders.filter((o) => o.status !== 'cancelled' && inRange(o.deliveryAt, range))
-  const top = topProducts(sold)
   return {
     period,
     from: range.first,
@@ -255,11 +273,11 @@ export function computeStats(orders: Order[], period: StatsPeriod, date: Date, r
     sales: totals(sales(orders, range), sales(orders, previous)),
     collected: totals(collected(orders, range), collected(orders, previous)),
     series: series(sold, period, range),
-    topProducts: top,
+    topProducts: topProducts(sold),
     channels: channels(sold),
     topCustomers: topCustomers(sold),
     team: team(sold, payments(orders, range)),
-    favorites: favorites(sold, top[0]),
+    favorites: favorites(sold),
     requests: requestCounts(requests, range),
     customers: customerCounts(orders, sold, range),
   }

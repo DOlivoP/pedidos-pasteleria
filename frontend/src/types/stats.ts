@@ -39,7 +39,7 @@ export type TeamRow = {
 /** La opción más pedida de un grupo: "Sabor del pan: Chocolate", en 41 de cada 100 piezas. */
 export type FavoriteOption = { group: string; option: string; pieces: number; percent: number }
 
-/** Lo favorito del producto que más se vendió. Los grupos van en el orden del pedido. */
+/** Lo favorito del producto que aparece en más pedidos. Los grupos van en el orden del pedido. */
 export type Favorites = { productName: string; pieces: number; options: FavoriteOption[] }
 
 /** Las solicitudes del link que llegaron en el periodo y en qué quedaron. */

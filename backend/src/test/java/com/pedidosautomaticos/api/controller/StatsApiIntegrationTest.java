@@ -288,6 +288,46 @@ class StatsApiIntegrationTest {
     }
 
     @Test
+    void loFavoritoEsDelProductoConMasPedidosAunqueOtroTengaMasPiezas() throws Exception {
+        // Pastel redondo queda con dos pedidos y dos piezas; Cupcakes, con un pedido de 12.
+        orders.save(order(shop, ana, "Karla Prueba", Channel.WHATSAPP, "2026-12-17T18:00:00Z", "900",
+                new OrderLine(null, "Pastel redondo", 1, new BigDecimal("900"), List.of(option("Sabor", "Chocolate")))));
+
+        mockMvc.perform(stats(anaToken, "week", "2026-12-15"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.topProducts[0].name").value("Cupcakes"))
+                .andExpect(jsonPath("$.favorites.productName").value("Pastel redondo"))
+                .andExpect(jsonPath("$.favorites.pieces").value(2))
+                .andExpect(jsonPath("$.favorites.options[0].option").value("Chocolate"))
+                .andExpect(jsonPath("$.favorites.options[0].percent").value(50));
+    }
+
+    @Test
+    void losGruposVanEnSuOrdenAunqueUnPedidoSeSalteUno() throws Exception {
+        // El tercero no lleva sabor, así que su topper queda en la posición 1, la del sabor en los otros.
+        for (String customer : List.of("Karla Prueba", "Óscar Prueba")) {
+            orders.save(order(shop, ana, customer, Channel.WHATSAPP, "2026-12-17T18:00:00Z", "900",
+                    new OrderLine(null, "Pastel redondo", 1, new BigDecimal("900"),
+                            List.of(option("Tamaño", "20 personas"), option("Sabor", "Chocolate"), option("Extras", "Velas")))));
+        }
+        orders.save(order(shop, ana, "Lucía Prueba", Channel.WHATSAPP, "2026-12-18T18:00:00Z", "1200",
+                new OrderLine(null, "Pastel redondo", 1, new BigDecimal("1200"),
+                        List.of(option("Tamaño", "30 personas"), option("Extras", "Topper")))));
+
+        mockMvc.perform(stats(anaToken, "week", "2026-12-15"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.favorites.productName").value("Pastel redondo"))
+                .andExpect(jsonPath("$.favorites.options.length()").value(3))
+                .andExpect(jsonPath("$.favorites.options[0].group").value("Tamaño"))
+                .andExpect(jsonPath("$.favorites.options[1].group").value("Sabor"))
+                .andExpect(jsonPath("$.favorites.options[2].group").value("Extras"))
+                // Velas tiene dos piezas y Topper una, aunque Topper haya quedado más arriba en su renglón.
+                .andExpect(jsonPath("$.favorites.options[2].option").value("Velas"))
+                // Dos de las cuatro piezas, contando el pastel de Mariana, que no lleva opciones.
+                .andExpect(jsonPath("$.favorites.options[2].percent").value(50));
+    }
+
+    @Test
     void sinVentasNoHayFavoritos() throws Exception {
         mockMvc.perform(stats(anaToken, "day", "2027-03-01"))
                 .andExpect(status().isOk())

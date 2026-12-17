@@ -3,7 +3,7 @@ package com.pedidosautomaticos.api.dto.stats;
 import java.util.List;
 
 /**
- * Lo favorito del producto que más se vendió en el periodo: la opción más pedida de cada grupo.
+ * Lo favorito del producto que aparece en más pedidos del periodo: la opción más pedida de cada grupo.
  *
  * @param productName el producto, como "Pastel redondo"
  * @param pieces cuántas piezas se vendieron, la base de los porcentajes

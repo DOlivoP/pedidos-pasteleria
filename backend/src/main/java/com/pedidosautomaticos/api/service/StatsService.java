@@ -33,6 +33,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -100,26 +101,42 @@ public class StatsService {
                         .map(c -> new CustomerRow(c.name(), c.phone(), c.orders(), c.amount()))
                         .toList(),
                 team(stats.createdBy(shopId, from, to), stats.receivedBy(shopId, from, to)),
-                favorites(topProducts, shopId, from, to),
+                favorites(shopId, from, to),
                 requests(stats.requests(shopId, from, to)),
                 customers(stats.customers(shopId, from, to)));
     }
 
     /**
-     * La opción más pedida de cada grupo para el producto que más se vendió. Sin ventas no hay
-     * producto, y la respuesta va en null. Las opciones llegan ordenadas: la primera de cada grupo
-     * es la de más piezas, y el LinkedHashMap respeta el orden de los grupos.
+     * La opción más pedida de cada grupo para el producto que aparece en más pedidos. Sin ventas no hay
+     * producto, y la respuesta va en null.
+     *
+     * Las opciones llegan de más a menos piezas, así que putIfAbsent se queda con la favorita de
+     * cada grupo. Después los grupos se ordenan por su posición promedio en los renglones. Con la
+     * más baja, un grupo que a veces se salta (como el sabor cuando no se escoge) haría que el
+     * siguiente pareciera ir antes.
      */
-    private FavoritesDto favorites(List<ProductSales> topProducts, UUID shopId, Instant from, Instant to) {
-        if (topProducts.isEmpty()) {
+    private FavoritesDto favorites(UUID shopId, Instant from, Instant to) {
+        List<ProductSales> mostOrdered = stats.mostOrderedProduct(shopId, from, to, Limit.of(1));
+        if (mostOrdered.isEmpty()) {
             return null;
         }
-        ProductSales top = topProducts.get(0);
-        Map<String, OptionChoice> firstOfGroup = new LinkedHashMap<>();
-        for (OptionChoice choice : stats.optionChoices(shopId, from, to, top.productName())) {
-            firstOfGroup.putIfAbsent(choice.groupName(), choice);
+        ProductSales top = mostOrdered.get(0);
+        List<OptionChoice> choices = stats.optionChoices(shopId, from, to, top.productName());
+
+        Map<String, OptionChoice> favoriteOfGroup = new HashMap<>();
+        Map<String, Long> positionSum = new HashMap<>();
+        Map<String, Long> times = new HashMap<>();
+        for (OptionChoice choice : choices) {
+            favoriteOfGroup.putIfAbsent(choice.groupName(), choice);
+            positionSum.merge(choice.groupName(), choice.positionSum(), Long::sum);
+            times.merge(choice.groupName(), choice.times(), Long::sum);
         }
-        List<FavoriteOption> options = firstOfGroup.values().stream()
+        Comparator<OptionChoice> byAveragePosition = Comparator
+                .comparingDouble((OptionChoice choice) -> (double) positionSum.get(choice.groupName()) / times.get(choice.groupName()))
+                .thenComparing(OptionChoice::groupName);
+
+        List<FavoriteOption> options = favoriteOfGroup.values().stream()
+                .sorted(byAveragePosition)
                 .map(choice -> new FavoriteOption(choice.groupName(), choice.optionName(), choice.pieces(), percent(choice.pieces(), top.pieces())))
                 .toList();
         return new FavoritesDto(top.productName(), top.pieces(), options);

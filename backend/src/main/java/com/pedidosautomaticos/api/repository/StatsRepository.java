@@ -133,24 +133,46 @@ public interface StatsRepository extends Repository<Order, UUID> {
     List<PersonTotals> createdBy(@Param("shopId") UUID shopId, @Param("from") Instant from, @Param("to") Instant to);
 
     /**
+     * El producto que aparece en más pedidos del periodo, para Lo favorito. Se cuenta por pedidos y
+     * no por piezas: si no, una docena de cupcakes pesaría como doce pasteles. COUNT(DISTINCT o)
+     * cuenta cada pedido una vez aunque traiga el producto en dos renglones. Si empatan, gana el de
+     * más piezas. Regresa una lista para poder usar Limit.of(1); viene vacía si no hubo ventas.
+     */
+    @Query("""
+            SELECT new com.pedidosautomaticos.api.repository.stats.ProductSales(
+                l.productName, SUM(l.quantity), SUM(l.unitPrice * l.quantity))
+            FROM Order o JOIN o.lines l
+            WHERE o.shop.id = :shopId
+              AND o.deliveryAt >= :from AND o.deliveryAt < :to
+              AND o.status <> com.pedidosautomaticos.api.model.OrderStatus.CANCELLED
+            GROUP BY l.productName
+            ORDER BY COUNT(DISTINCT o) DESC, SUM(l.quantity) DESC, l.productName
+            """)
+    List<ProductSales> mostOrderedProduct(
+            @Param("shopId") UUID shopId, @Param("from") Instant from, @Param("to") Instant to, Limit limit);
+
+    /**
      * Las opciones que llevaron las piezas de un producto, con las mismas reglas que topProducts():
      * por el nombre copiado en el renglón y sin cancelados.
      *
      * JOIN l.options recorre las opciones guardadas en order_line_options, aunque no sean una
-     * entidad sino un @ElementCollection. INDEX(op) es su posición en la lista (la columna de
-     * @OrderColumn): ordenar por la menor posición deja los grupos como se ven en el pedido, el
-     * tamaño antes que el sabor. Dentro de cada grupo, primero la opción con más piezas.
+     * entidad sino un @ElementCollection. Van de la opción con más piezas a la de menos, así que
+     * la primera de cada grupo es su favorita.
+     *
+     * INDEX(op) es la posición de la opción en la lista (la columna de @OrderColumn). Se regresan
+     * la suma de sus posiciones y cuántas veces se escogió para que el servicio ordene los grupos
+     * por su posición promedio, como se ven en el pedido: el tamaño antes que el sabor.
      */
     @Query("""
             SELECT new com.pedidosautomaticos.api.repository.stats.OptionChoice(
-                op.groupName, op.optionName, SUM(l.quantity))
+                op.groupName, op.optionName, SUM(l.quantity), SUM(INDEX(op)), COUNT(op))
             FROM Order o JOIN o.lines l JOIN l.options op
             WHERE o.shop.id = :shopId
               AND o.deliveryAt >= :from AND o.deliveryAt < :to
               AND o.status <> com.pedidosautomaticos.api.model.OrderStatus.CANCELLED
               AND l.productName = :productName
             GROUP BY op.groupName, op.optionName
-            ORDER BY MIN(INDEX(op)), op.groupName, SUM(l.quantity) DESC, op.optionName
+            ORDER BY SUM(l.quantity) DESC, op.optionName
             """)
     List<OptionChoice> optionChoices(
             @Param("shopId") UUID shopId, @Param("from") Instant from, @Param("to") Instant to,

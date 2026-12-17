@@ -152,7 +152,7 @@ public class BakeryTools {
                     Las estadísticas de un periodo, las mismas que la pestaña Resumen de la app: pedidos y \
                     venta (por fecha de entrega, sin cancelados), dinero cobrado (por fecha del pago), los \
                     productos y clientes con más venta, los pedidos por canal y lo que anotó y cobró cada \
-                    persona del equipo, las opciones favoritas del producto más vendido, las solicitudes del \
+                    persona del equipo, las opciones favoritas del producto con más pedidos, las solicitudes del \
                     link (recibidas, aceptadas y rechazadas) y cuántos clientes compraron por primera vez o \
                     repitieron. Cada total trae el del periodo anterior y el cambio en porcentaje. \
                     Usa estos números tal cual en lugar de sumar pedidos. Solo la dueña puede verlas.""",

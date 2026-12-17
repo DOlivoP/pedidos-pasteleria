@@ -175,6 +175,41 @@ describe('computeStats', () => {
     })
   })
 
+
+  it('lo favorito es del producto con más pedidos aunque otro tenga más piezas', () => {
+    // Pastel redondo queda con dos pedidos y dos piezas; Cupcakes, con un pedido de 12.
+    const cake = order(ana, 'Karla Prueba', 'whatsapp', new Date(2026, 11, 17, 12), 900, 'Pastel redondo', 1, 900)
+    cake.lines[0].options = [{ optionId: 'sabor-chocolate', group: 'Sabor', name: 'Chocolate', price: 0 }]
+    const stats = computeStats([...sampleOrders(), cake], 'week', tuesday)
+    expect(stats.topProducts[0].name).toBe('Cupcakes')
+    expect(stats.favorites).toEqual({
+      productName: 'Pastel redondo',
+      pieces: 2,
+      options: [{ group: 'Sabor', option: 'Chocolate', pieces: 1, percent: 50 }],
+    })
+  })
+
+  it('los grupos van en su orden aunque un pedido se salte uno', () => {
+    const opt = (group: string, name: string): LineOption => ({ optionId: `${group}-${name}`, group, name, price: 0 })
+    const cake = (customer: string, options: LineOption[]) => {
+      const o = order(ana, customer, 'whatsapp', new Date(2026, 11, 17, 12), 900, 'Pastel redondo', 1, 900)
+      o.lines[0].options = options
+      return o
+    }
+    const orders = [
+      ...sampleOrders(),
+      cake('Karla Prueba', [opt('Tamaño', '20 personas'), opt('Sabor', 'Chocolate'), opt('Extras', 'Velas')]),
+      cake('Óscar Prueba', [opt('Tamaño', '20 personas'), opt('Sabor', 'Chocolate'), opt('Extras', 'Velas')]),
+      // Sin sabor: su topper queda en la posición 1, la del sabor en los otros.
+      cake('Lucía Prueba', [opt('Tamaño', '30 personas'), opt('Extras', 'Topper')]),
+    ]
+    const { favorites } = computeStats(orders, 'week', tuesday)
+    expect(favorites?.options.map((o) => `${o.group}: ${o.option} ${o.percent}`)).toEqual([
+      'Tamaño: 20 personas 50',
+      'Sabor: Chocolate 50',
+      'Extras: Velas 50',
+    ])
+  })
   it('sin ventas no hay favoritos ni clientes', () => {
     const stats = computeStats(sampleOrders(), 'day', new Date(2027, 2, 1))
     expect(stats.favorites).toBeNull()

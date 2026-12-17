@@ -14,7 +14,7 @@ import java.util.List;
  * @param collected los pagos que se recibieron en el periodo y cuánto suman
  * @param series la venta día por día (semana y mes) o mes por mes (año), con ceros donde no hubo
  *     nada. Suma lo mismo que sales. En el periodo de un día va vacía
- * @param favorites la opción más pedida de cada grupo para el producto que más se vendió. Null si
+ * @param favorites la opción más pedida de cada grupo para el producto que aparece en más pedidos. Null si
  *     no hubo ventas
  * @param requests las solicitudes del link que llegaron en el periodo y en qué quedaron
  * @param customers cuántos clientes compraron y cuántos de ellos ya habían comprado antes
