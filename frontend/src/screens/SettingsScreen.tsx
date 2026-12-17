@@ -9,11 +9,13 @@ import { deleteMyShop, deliveryFeeError, getMyShop, updateDeliveryFee, type Shop
 import { useBrand, useOrders, useSession } from '../store/context'
 import type { CodeChallenge } from '../types/user'
 import { formatPrice } from '../utils/payments'
+import { useIsDesktop } from '../utils/useIsDesktop'
 
 /** Ajustes: la cuenta y su contraseña, el link para clientes, la marca, los productos, el equipo, la conexión con IA, cerrar sesión y borrar la pastelería. */
 export function SettingsScreen() {
   const { user, logout } = useSession()
   const isOwner = user?.role === 'owner'
+  const isDesktop = useIsDesktop()
   // Personalizar y Conectar con IA son solo de la dueña. Los productos y el equipo los ve todo el equipo, aunque solo ella los cambia.
   const links = [
     ...(isOwner ? [{ to: '/ajustes/marca', title: 'Personalizar', description: 'Nombre, logo, colores y link de tu pastelería' }] : []),
@@ -24,39 +26,59 @@ export function SettingsScreen() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <BackHeader title="Ajustes" />
-      <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-2 pb-6 *:shrink-0">
-        <Card>
-          <div className="text-caption text-ink-muted">Entraste como</div>
-          <div className="text-section">{user?.name}</div>
-          <div className="text-caption text-ink-muted">{isOwner ? 'Admin' : 'Equipo'}</div>
-        </Card>
+      {/* En computadora Ajustes es una sección de la barra lateral: no hay a dónde regresar. */}
+      {isDesktop ? (
+        <header className="shrink-0 px-8 pt-5 pb-2">
+          <h1 className="font-heading text-[30px] leading-[38px] font-bold">Ajustes</h1>
+        </header>
+      ) : (
+        <BackHeader title="Ajustes" />
+      )}
+      {/*
+        En el celular, una tarjeta debajo de otra. En computadora, dos columnas: tu cuenta a la
+        izquierda y tu pastelería a la derecha. Las columnas usan `contents` en el celular, así que
+        ahí no existen y las tarjetas siguen en el mismo orden del HTML, que es el que lee el lector de pantalla.
+      */}
+      <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-2 pb-6 *:shrink-0 lg:grid lg:grid-cols-2 lg:content-start lg:items-start lg:max-w-5xl lg:gap-6 lg:px-8">
+        <div className="contents *:shrink-0 lg:flex lg:flex-col lg:gap-4">
+          <Card>
+            <div className="text-caption text-ink-muted">Entraste como</div>
+            <div className="text-section">{user?.name}</div>
+            <div className="text-caption text-ink-muted">{isOwner ? 'Admin' : 'Equipo'}</div>
+          </Card>
 
-        <PasswordCard />
+          <PasswordCard />
 
-        <ShareLinkCard isOwner={isOwner} />
+          <button type="button" onClick={logout} className="h-12 shrink-0 rounded-md border-[1.5px] border-line-strong bg-surface font-bold text-unpaid">
+            Cerrar sesión
+          </button>
+        </div>
 
-        <nav aria-label="Ajustes de la pastelería" className="overflow-hidden rounded-lg border border-line bg-surface">
-          {links.map((link, index) => (
-            <Link
-              key={link.to}
-              to={link.to}
-              className={`flex min-h-16 items-center gap-3 px-4 py-3 text-ink no-underline ${index > 0 ? 'border-t border-line' : ''}`}
-            >
-              <div className="grow">
-                <div className="font-bold">{link.title}</div>
-                <div className="text-caption text-ink-muted">{link.description}</div>
-              </div>
-              <ForwardIcon size={20} className="text-ink-muted" />
-            </Link>
-          ))}
-        </nav>
+        <div className="contents *:shrink-0 lg:flex lg:flex-col lg:gap-4">
+          <ShareLinkCard isOwner={isOwner} />
 
-        <button type="button" onClick={logout} className="h-12 rounded-md border-[1.5px] border-line-strong bg-surface font-bold text-unpaid">
-          Cerrar sesión
-        </button>
+          <nav aria-label="Ajustes de la pastelería" className="shrink-0 overflow-hidden rounded-lg border border-line bg-surface">
+            {links.map((link, index) => (
+              <Link
+                key={link.to}
+                to={link.to}
+                className={`flex min-h-16 items-center gap-3 px-4 py-3 text-ink no-underline ${index > 0 ? 'border-t border-line' : ''}`}
+              >
+                <div className="grow">
+                  <div className="font-bold">{link.title}</div>
+                  <div className="text-caption text-ink-muted">{link.description}</div>
+                </div>
+                <ForwardIcon size={20} className="text-ink-muted" />
+              </Link>
+            ))}
+          </nav>
 
-        {isOwner && <DeleteShopCard />}
+          {isOwner && (
+            <div className="shrink-0">
+              <DeleteShopCard />
+            </div>
+          )}
+        </div>
       </main>
     </div>
   )

@@ -240,7 +240,7 @@ function OrderForm({ existing, day, request }: { existing: Order | undefined; da
 
       <form
         noValidate
-        className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto px-4 pt-2 pb-8 *:shrink-0"
+        className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto px-4 pt-2 pb-8 *:shrink-0 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:content-start lg:items-start lg:max-w-6xl lg:gap-x-8 lg:px-8"
         onSubmit={(e) => {
           e.preventDefault()
           void submit()
@@ -335,50 +335,53 @@ function OrderForm({ existing, day, request }: { existing: Order | undefined; da
           )}
         </FormSection>
 
-        <FormSection title="Pago">
-          <div className="flex gap-3">
-            <Field label="Precio total" htmlFor="total" error={errors.total}>
-              <MoneyInput
-                id="total"
-                value={totalText}
-                invalid={!!errors.total}
-                onChange={(v) => {
-                  setDraft((d) => ({ ...d, total: v, priceTouched: true }))
-                  setErrors((e) => ({ ...e, total: undefined }))
-                }}
-              />
-            </Field>
-            {existing ? (
-              <Field label="Ya pagaron">
-                <div className="flex h-12 items-center px-1 text-ink-muted">{formatPrice(alreadyPaid)}</div>
+        {/* En computadora el pago y el botón de guardar van a la derecha y no se mueven al bajar. */}
+        <div className="flex flex-col gap-8 lg:sticky lg:top-0 lg:col-start-2 lg:row-span-4 lg:row-start-1 lg:rounded-lg lg:border lg:border-line lg:bg-surface lg:p-5">
+          <FormSection title="Pago">
+            <div className="flex gap-3">
+              <Field label="Precio total" htmlFor="total" error={errors.total}>
+                <MoneyInput
+                  id="total"
+                  value={totalText}
+                  invalid={!!errors.total}
+                  onChange={(v) => {
+                    setDraft((d) => ({ ...d, total: v, priceTouched: true }))
+                    setErrors((e) => ({ ...e, total: undefined }))
+                  }}
+                />
               </Field>
-            ) : (
-              <Field label="Anticipo recibido" htmlFor="anticipo" error={errors.deposit}>
-                <MoneyInput id="anticipo" value={draft.deposit} invalid={!!errors.deposit} onChange={(v) => set('deposit', v)} />
-              </Field>
-            )}
-          </div>
-          <SuggestedPrice
-            productsTotal={productsTotal}
-            fee={draft.method === 'delivery' ? deliveryFee : 0}
-            suggested={suggested}
-            hasOldLines={draft.lines.some((d) => d.line.unitPrice === null)}
-            total={total}
-            onUse={() => {
-              setDraft((d) => ({ ...d, priceTouched: false }))
-              setErrors((e) => ({ ...e, total: undefined }))
-            }}
-          />
-          <div className="flex items-center justify-between rounded-md border border-line bg-surface px-4 py-3">
-            <span>Por cobrar</span>
-            <span className="text-amount">{formatPrice(remaining)}</span>
-          </div>
-          {existing && <div className="-mt-2 text-caption text-ink-muted">Los pagos nuevos se registran desde el detalle del pedido.</div>}
-        </FormSection>
+              {existing ? (
+                <Field label="Ya pagaron">
+                  <div className="flex h-12 items-center px-1 text-ink-muted">{formatPrice(alreadyPaid)}</div>
+                </Field>
+              ) : (
+                <Field label="Anticipo recibido" htmlFor="anticipo" error={errors.deposit}>
+                  <MoneyInput id="anticipo" value={draft.deposit} invalid={!!errors.deposit} onChange={(v) => set('deposit', v)} />
+                </Field>
+              )}
+            </div>
+            <SuggestedPrice
+              productsTotal={productsTotal}
+              fee={draft.method === 'delivery' ? deliveryFee : 0}
+              suggested={suggested}
+              hasOldLines={draft.lines.some((d) => d.line.unitPrice === null)}
+              total={total}
+              onUse={() => {
+                setDraft((d) => ({ ...d, priceTouched: false }))
+                setErrors((e) => ({ ...e, total: undefined }))
+              }}
+            />
+            <div className="flex items-center justify-between rounded-md border border-line bg-surface px-4 py-3">
+              <span>Por cobrar</span>
+              <span className="text-amount">{formatPrice(remaining)}</span>
+            </div>
+            {existing && <div className="-mt-2 text-caption text-ink-muted">Los pagos nuevos se registran desde el detalle del pedido.</div>}
+          </FormSection>
 
-        <PrimaryButton type="submit" disabled={saving}>
-          {saving ? 'Guardando…' : existing ? 'Guardar cambios' : 'Guardar pedido'}
-        </PrimaryButton>
+          <PrimaryButton type="submit" disabled={saving}>
+            {saving ? 'Guardando…' : existing ? 'Guardar cambios' : 'Guardar pedido'}
+          </PrimaryButton>
+        </div>
       </form>
     </div>
   )

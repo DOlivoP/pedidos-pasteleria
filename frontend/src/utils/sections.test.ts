@@ -26,16 +26,18 @@ describe('sectionOf', () => {
 })
 
 describe('hasDesktopDesign', () => {
-  it('las solicitudes, los productos y el resumen usan todo el ancho', () => {
+  it('las secciones con diseño de computadora usan todo el ancho', () => {
     expect(hasDesktopDesign({ name: 'requests' })).toBe(true)
     expect(hasDesktopDesign({ name: 'request', id: 's1' })).toBe(true)
     expect(hasDesktopDesign({ name: 'products' })).toBe(true)
     expect(hasDesktopDesign({ name: 'model', productId: 'x' })).toBe(true)
     expect(hasDesktopDesign({ name: 'stats' })).toBe(true)
+    expect(hasDesktopDesign({ name: 'settings' })).toBe(true)
+    expect(hasDesktopDesign({ name: 'new' })).toBe(true)
   })
 
   it('las pantallas sin diseño de computadora siguen en una columna', () => {
-    expect(hasDesktopDesign({ name: 'settings' })).toBe(false)
+    expect(hasDesktopDesign({ name: 'brand' })).toBe(false)
     expect(hasDesktopDesign({ name: 'order', id: 'p1' })).toBe(false)
   })
 })
