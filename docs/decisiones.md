@@ -1854,3 +1854,39 @@ Hacer el resumen del pedido como en el boceto, con la lista de productos y el to
 En el Resumen se usó `lg:order-*` y en Ajustes se evitó. ¿No es contradictorio?
 
 En el Resumen, `order` solo actúa en computadora y únicamente sube Por cobrar junto a Ventas. Lo que lee el lector sigue siendo razonable: primero las tarjetas del periodo y al final lo que no cambia con él. En Ajustes, el `order` habría actuado en el celular, la pantalla que más se usa, y habría movido una acción (Cerrar sesión) a otro lugar en el recorrido con Tab. La regla es que el orden visual y el del HTML no se separen en algo que la persona tiene que operar.
+
+## 50. Lo favorito, las solicitudes del link y los clientes que repiten en el Resumen
+
+### Decisión
+
+- **Lo favorito:** para el producto con más piezas del periodo, la opción más pedida de cada grupo, con qué parte de las piezas la llevó. Ejemplo: "Sabor: Chocolate, 57 % de las piezas". Se agrupa por el nombre que quedó copiado en el renglón (`group_name`, `option_name`), igual que Lo que más se vende, y no cuenta cancelados. Los grupos salen en el orden en que aparecen en el pedido.
+- **Solicitudes del link:** las que llegaron en el periodo, contadas por `created_at`, separadas en aceptadas, rechazadas y sin responder. Se muestran al final de De dónde vienen.
+- **Clientes:** un cliente es su nombre más su teléfono, como en Los que más compran. Compraron son los clientes distintos con pedidos no cancelados entregados en el periodo. Repiten son los que ya tenían un pedido no cancelado entregado antes del periodo, en cualquier fecha. Nuevos son el resto.
+- Los tres datos van en `StatsResponse`, así que la herramienta `sales_summary` del MCP también los regresa.
+- Lo favorito y las solicitudes usan JPQL. Los clientes usan SQL nativo con `WITH`, `EXISTS` y `COUNT(*) FILTER`.
+
+### Por qué
+
+Son preguntas que la pastelería se hace y que el Resumen no contestaba: qué sabor conviene tener siempre listo, si vale la pena compartir el link y si los clientes regresan.
+
+Todo sale de tablas que ya existían, sin migración. Las opciones escogidas ya se guardaban como copia en `order_line_options` (decisión 30), justo para que las estadísticas no dependan de que la opción siga en el catálogo.
+
+Los clientes necesitan SQL nativo por dos cosas. JPQL no puede contar pares distintos (`COUNT(DISTINCT nombre, teléfono)`), y tampoco tiene `FILTER`. Con `WITH` se arma primero la lista de clientes del periodo sin repetidos, y con `EXISTS` se pregunta por cada uno si tiene un pedido anterior. `EXISTS` se detiene en el primer pedido que encuentra, así que no importa cuántas veces haya comprado antes.
+
+Las solicitudes se cuentan por la fecha en que llegaron, no por la fecha en que se respondieron. Así "de las que llegaron esta semana, aceptaste tantas" es una proporción con sentido. Contar por la respuesta mezclaría solicitudes de semanas distintas.
+
+### Otras opciones
+
+Elegir el producto de Lo favorito por número de pedidos en lugar de piezas. En los datos de muestra gana Cupcakes, porque una docena cuenta como 12 piezas, aunque haya muchos más pedidos de pastel. Por ahora se dejó igual que Lo que más se vende, para que la tarjeta hable del mismo producto que aparece primero arriba.
+
+Mostrar lo favorito de los cinco productos. Llenaría la tarjeta, y el boceto solo pedía uno.
+
+Contar como "repite" solo a quien compró en el periodo anterior, en lugar de en cualquier fecha antes. Eso mide otra cosa (clientes de la semana pasada que volvieron esta semana) y con periodos cortos casi siempre daría cero.
+
+Guardar una tabla de clientes. Daría un id estable y permitiría juntar a la misma persona con dos teléfonos, pero es un cambio grande al modelo y a las pantallas de pedido. Nombre más teléfono es la misma regla que ya usaba Los que más compran.
+
+### Pregunta de entrevista
+
+¿Por qué `EXISTS` y no un `JOIN` con los pedidos anteriores?
+
+Un `JOIN` regresaría una fila por cada pedido anterior del cliente: alguien con diez compras previas aparecería diez veces, y habría que agregar `DISTINCT` para volver a contarlo una vez. `EXISTS` solo pregunta si hay al menos uno, regresa verdadero o falso y deja de buscar en cuanto lo encuentra. Dice exactamente lo que se quiere saber, y con el índice `orders (shop_id, delivery_at)` la búsqueda es corta.

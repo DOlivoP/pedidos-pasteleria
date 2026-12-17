@@ -88,7 +88,13 @@ El rol se lee de la base en cada petición, así que un cambio o una baja cuenta
 |---|---|---|
 | `GET /api/stats?period=week&date=2026-12-15` | Hecho (Fase 28) | Solo el admin. Las estadísticas del periodo (`day`, `week`, `month` o `year`) que contiene a `date`. Sin fecha, el de hoy; sin periodo, la semana |
 
-Responde las seis preguntas de la pestaña Resumen: pedidos y venta, dinero cobrado, los cinco productos con más piezas, los cuatro canales, los cinco clientes que más gastaron y lo que anotó y cobró cada persona del equipo. La venta y el dinero cobrado traen también el periodo anterior y el cambio en porcentaje (`null` si el anterior fue cero). `series` trae la venta de cada día (semana y mes) o de cada mes (año), con ceros donde no hubo nada, para la gráfica; en el periodo de un día va vacía (decisión 36).
+Responde las preguntas de la pestaña Resumen: pedidos y venta, dinero cobrado, los cinco productos con más piezas, los cuatro canales, los cinco clientes que más gastaron y lo que anotó y cobró cada persona del equipo. Desde la Fase 44 trae también `favorites`, `requests` y `customers` (decisión 50):
+
+- `favorites`: la opción más pedida de cada grupo en el producto con más piezas. Es `null` si no hubo ventas.
+- `requests`: las solicitudes del link que llegaron en el periodo, con cuántas se aceptaron, se rechazaron o siguen sin responder.
+- `customers`: cuántos clientes compraron, cuántos por primera vez y cuántos ya tenían un pedido entregado antes del periodo.
+
+La venta y el dinero cobrado traen también el periodo anterior y el cambio en porcentaje (`null` si el anterior fue cero). `series` trae la venta de cada día (semana y mes) o de cada mes (año), con ceros donde no hubo nada, para la gráfica; en el periodo de un día va vacía (decisión 36).
 
 La venta cuenta los pedidos no cancelados por su fecha de entrega. El dinero cobrado cuenta los pagos por la fecha en que se recibieron, también los de pedidos cancelados. La semana va de lunes a domingo, y los cortes se hacen a la medianoche de la zona horaria de la pastelería (decisión 34). La herramienta `sales_summary` del servidor MCP regresa la misma respuesta. En el frontend la usa `statsService.ts`; en modo muestra, `utils/stats.ts` hace las mismas cuentas con los pedidos del navegador (decisión 35).
 
