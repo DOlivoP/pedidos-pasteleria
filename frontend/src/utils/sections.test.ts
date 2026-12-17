@@ -26,11 +26,12 @@ describe('sectionOf', () => {
 })
 
 describe('hasDesktopDesign', () => {
-  it('las solicitudes y los productos usan todo el ancho, con su detalle incluido', () => {
+  it('las solicitudes, los productos y el resumen usan todo el ancho', () => {
     expect(hasDesktopDesign({ name: 'requests' })).toBe(true)
     expect(hasDesktopDesign({ name: 'request', id: 's1' })).toBe(true)
     expect(hasDesktopDesign({ name: 'products' })).toBe(true)
     expect(hasDesktopDesign({ name: 'model', productId: 'x' })).toBe(true)
+    expect(hasDesktopDesign({ name: 'stats' })).toBe(true)
   })
 
   it('las pantallas sin diseño de computadora siguen en una columna', () => {

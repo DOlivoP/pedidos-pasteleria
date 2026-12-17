@@ -93,12 +93,13 @@ export function StatsScreen({ period: periodParam, from }: { period?: string; fr
         Son las mismas cuentas que hace la IA cuando le preguntas por tu negocio, así que puedes comparar sus respuestas.
       </HelpNote>
 
-      <div className="flex flex-col gap-2">
+      {/* En computadora el periodo sube junto al título y deja el ancho a las tarjetas. */}
+      <div className="flex flex-col gap-2 lg:absolute lg:top-5 lg:right-8 lg:flex-row-reverse lg:items-center lg:gap-4">
         <div className="flex items-center justify-between">
           <button type="button" aria-label="Periodo anterior" onClick={() => show(period, periodBefore(period, range).first)} className="inline-flex size-12 items-center justify-center rounded-md text-ink">
             <BackIcon />
           </button>
-          <h2 className="font-heading text-section" aria-live="polite">
+          <h2 className="font-heading text-section lg:min-w-48 lg:text-center" aria-live="polite">
             {periodLabel(period, range, now)}
           </h2>
           <button
@@ -111,7 +112,7 @@ export function StatsScreen({ period: periodParam, from }: { period?: string; fr
             <ForwardIcon />
           </button>
         </div>
-        <div role="radiogroup" aria-label="Periodo" className="flex gap-1 rounded-md bg-muted p-1">
+        <div role="radiogroup" aria-label="Periodo" className="flex gap-1 rounded-md bg-muted p-1 lg:w-80">
           {PERIODS.map((p) => (
             <button
               key={p.value}
@@ -129,35 +130,42 @@ export function StatsScreen({ period: periodParam, from }: { period?: string; fr
         </div>
       </div>
 
-      {load.status === 'loading' ? (
-        <ListSkeleton label="Cargando el resumen…" rows={3} />
-      ) : load.status === 'error' ? (
-        load.forbidden ? (
-          <OnlyOwner />
+      {/*
+        En el celular, una tarjeta debajo de otra, con Por cobrar al final. En computadora, una
+        cuadrícula de tres columnas: Ventas ocupa dos columnas y dos filas, y a su lado van el
+        dinero que entró y lo que falta por cobrar. Las clases lg:order-* deciden ese orden.
+      */}
+      <div className="flex flex-col gap-4 *:shrink-0 lg:grid lg:grid-cols-3 lg:items-start">
+        {load.status === 'loading' ? (
+          <div className="lg:order-1 lg:col-span-2">
+            <ListSkeleton label="Cargando el resumen…" rows={3} />
+          </div>
+        ) : load.status === 'error' ? (
+          <div className="lg:order-1 lg:col-span-2">
+            {load.forbidden ? <OnlyOwner /> : <LoadError onRetry={retry} title="No pudimos cargar el resumen" message="Puede ser el internet. Vuelve a intentarlo en un momento." />}
+          </div>
+        ) : load.stats.sales.count === 0 && load.stats.collected.count === 0 ? (
+          <StateMessage icon={<ChartIcon size={24} />} title="Sin movimiento en este periodo" className="lg:order-1 lg:col-span-2">
+            No hay entregas ni pagos en estas fechas. Prueba con el periodo anterior o uno más largo.
+          </StateMessage>
         ) : (
-          <LoadError onRetry={retry} title="No pudimos cargar el resumen" message="Puede ser el internet. Vuelve a intentarlo en un momento." />
-        )
-      ) : load.stats.sales.count === 0 && load.stats.collected.count === 0 ? (
-        <StateMessage icon={<ChartIcon size={24} />} title="Sin movimiento en este periodo">
-          No hay entregas ni pagos en estas fechas. Prueba con el periodo anterior o uno más largo.
-        </StateMessage>
-      ) : (
-        <StatsCards stats={load.stats} today={now} />
-      )}
+          <StatsCards stats={load.stats} today={now} />
+        )}
 
-      <UnpaidCard today={now} />
+        <UnpaidCard today={now} />
+      </div>
     </Layout>
   )
 }
 
 function Layout({ help, children }: { help: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <header className="flex shrink-0 items-center px-4 pt-5 pb-2">
-        <h1 className="grow font-heading text-title">Resumen</h1>
+    <div className="relative flex h-full min-h-0 flex-col">
+      <header className="flex shrink-0 items-center gap-1 px-4 pt-5 pb-2 lg:min-h-[76px] lg:px-8">
+        <h1 className="grow font-heading text-title lg:grow-0 lg:text-[30px] lg:leading-[38px]">Resumen</h1>
         {help}
       </header>
-      <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-2 pb-6 *:shrink-0">{children}</main>
+      <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-2 pb-6 lg:px-8 *:shrink-0">{children}</main>
       <BottomNav active="stats" />
     </div>
   )
@@ -178,7 +186,7 @@ function StatsCards({ stats, today }: { stats: Stats; today: Date }) {
 
   return (
     <>
-      <Card>
+      <Card className="lg:order-1 lg:col-span-2 lg:row-span-2 lg:self-stretch">
         <CardTitle title="Ventas" caption="Entregas del periodo, sin los cancelados." />
         <div className="flex flex-col gap-1">
           <span className="text-[2rem] leading-10 font-bold tracking-tight">{formatPrice(stats.sales.amount)}</span>
@@ -189,7 +197,7 @@ function StatsCards({ stats, today }: { stats: Stats; today: Date }) {
         <SalesChart series={stats.series} period={stats.period} today={today} />
       </Card>
 
-      <Card>
+      <Card className="lg:order-1">
         <CardTitle title="Dinero que entró" caption="Pagos recibidos en el periodo, de cualquier pedido." />
         <div className="flex items-baseline justify-between gap-3">
           <span>{plural(stats.collected.count, 'pago', 'pagos')}</span>
@@ -201,7 +209,7 @@ function StatsCards({ stats, today }: { stats: Stats; today: Date }) {
       </Card>
 
       {stats.topProducts.length > 0 && (
-        <Card>
+        <Card className="lg:order-3">
           <CardTitle title="Lo que más se vende" caption="Por piezas entregadas." />
           <ul className="flex flex-col gap-3">
             {stats.topProducts.map((p) => (
@@ -221,7 +229,7 @@ function StatsCards({ stats, today }: { stats: Stats; today: Date }) {
       )}
 
       {channelOrders > 0 && (
-        <Card>
+        <Card className="lg:order-3">
           <CardTitle title="De dónde vienen" caption="Por dónde llegó cada pedido." />
           <div aria-hidden="true" className="flex h-3.5 gap-0.5 overflow-hidden rounded-pill">
             {stats.channels
@@ -230,7 +238,7 @@ function StatsCards({ stats, today }: { stats: Stats; today: Date }) {
                 <span key={c.channel} className={CHANNELS[c.channel].color} style={{ flex: c.orders }} />
               ))}
           </div>
-          <ul className="grid grid-cols-2 gap-x-4 gap-y-2">
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-2 lg:grid-cols-1">
             {stats.channels.map((c) => (
               <li key={c.channel} className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2">
@@ -245,7 +253,7 @@ function StatsCards({ stats, today }: { stats: Stats; today: Date }) {
       )}
 
       {stats.topCustomers.length > 0 && (
-        <Card>
+        <Card className="lg:order-3">
           <CardTitle title="Clientes" caption="Los que más te compraron." />
           <ul className="flex flex-col gap-2">
             {stats.topCustomers.map((c) => (
@@ -261,7 +269,7 @@ function StatsCards({ stats, today }: { stats: Stats; today: Date }) {
       )}
 
       {stats.team.length > 0 && (
-        <Card>
+        <Card className="lg:order-3">
           <CardTitle title="Equipo" caption="Lo que anotó y lo que cobró cada quien." />
           <table className="w-full text-left">
             <thead className="text-label text-ink-muted">
@@ -315,7 +323,7 @@ function SalesChart({ series, period, today }: { series: SeriesPoint[]; period: 
 
   return (
     <div role="img" aria-label={`Ventas por ${byMonth ? 'mes' : 'día'}. ${bestText}`} className="flex flex-col gap-1.5">
-      <div className={`flex h-28 items-end ${series.length > 20 ? 'gap-0.5' : 'gap-2'}`}>
+      <div className={`flex h-28 items-end lg:h-40 ${series.length > 20 ? 'gap-0.5' : 'gap-2'}`}>
         {series.map((p) => (
           <span
             key={dateKey(p.date)}
@@ -345,7 +353,7 @@ function UnpaidCard({ today }: { today: Date }) {
   const overdue = unpaid.status === 'ready' ? unpaid.orders.filter((o) => o.deliveryAt < startOfDay(today)) : []
 
   return (
-    <Card>
+    <Card className="lg:order-2">
       <CardTitle title="Por cobrar" caption="Lo que deben los pedidos pendientes, al día de hoy. No cambia con el periodo." />
       {unpaid.status === 'loading' ? (
         <ListSkeleton label="Cargando lo que falta por cobrar…" rows={1} />

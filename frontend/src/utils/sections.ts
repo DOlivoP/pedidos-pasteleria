@@ -52,7 +52,7 @@ export function sectionOf(route: Route): SectionId | undefined {
   }
 }
 
-const DESKTOP_ROUTES: Route['name'][] = ['today', 'calendar', 'requests', 'request', 'products', 'product', 'model']
+const DESKTOP_ROUTES: Route['name'][] = ['today', 'calendar', 'requests', 'request', 'products', 'product', 'model', 'stats']
 
 /** Las pantallas que ya tienen diseño de computadora y ocupan todo el ancho junto a la barra lateral. */
 export function hasDesktopDesign(route: Route): boolean {
