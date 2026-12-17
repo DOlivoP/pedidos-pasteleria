@@ -1762,3 +1762,33 @@ Usar el número en lugar de puntos. Es lo que hace el celular, pero en celdas gr
 Los puntos solo se ven. ¿Cómo sabe una persona con lector de pantalla cuántos pedidos tiene un día?
 
 Cada día es un botón con su propio nombre accesible ("19 de diciembre, 5 pedidos"), y los puntos llevan `aria-hidden`. El lector anuncia el texto completo y no lee los puntos uno por uno. El día elegido se marca con `aria-pressed`.
+
+## 47. Solicitudes y Productos en dos columnas, con la misma pantalla de detalle
+
+### Decisión
+
+- Desde 1024 px, Solicitudes muestra la lista a la izquierda (360 px), con pestañas "Nuevas" y "Respondidas", y a la derecha la solicitud elegida con sus botones. Sin una elegida, se abre la primera de la pestaña.
+- Productos hace lo mismo: la lista por categoría a la izquierda (312 px) y a la derecha el producto con su formulario, sus opciones y su catálogo. "Agregar producto" y los modelos del catálogo también se abren a la derecha.
+- La columna derecha no es una pantalla nueva: es la misma `RequestDetailScreen` o `ProductFormScreen` del celular. Un contexto de React, `PaneContext`, le avisa que está dentro de un panel, y entonces `BackHeader` quita la flecha de regresar.
+- Las direcciones no cambian: `#/solicitud/<id>` y `#/ajustes/productos/<id>` abren la pantalla de dos columnas en computadora y la de una sola en el celular.
+- El agrupado por categoría pasó a `utils/productGroups.ts`, porque lo usan las dos listas.
+
+### Por qué
+
+El formulario de producto tiene más de 300 líneas, con grupos de opciones, precios y catálogo. Copiarlo para computadora daría dos formularios que, con el tiempo, se separan: un arreglo en uno y no en el otro. Al reusar la pantalla, lo único distinto en computadora es el marco.
+
+La flecha de regresar sobra en un panel, porque la lista sigue a la vista. Pasar un prop `inPane` por cada pantalla y sus partes internas sería más ruido que un contexto que solo lee `BackHeader` donde hace falta.
+
+Con la misma dirección en los dos tamaños, un link compartido o el botón de atrás funcionan igual en celular y en computadora.
+
+### Otras opciones
+
+Escribir pantallas de detalle propias para computadora, como el boceto, que acomoda la solicitud en dos columnas internas. Se ve mejor en pantalla ancha, pero duplica la lógica de aceptar, rechazar y guardar. Se puede hacer después, ya con la versión reusada funcionando.
+
+Abrir el detalle en un panel encima de la lista, como en Pedidos. Ahí funciona porque la tabla es lo principal y el detalle se consulta un momento. En Solicitudes y Productos el trabajo está en el detalle: se lee, se edita y se guarda, así que merece su columna fija.
+
+### Pregunta de entrevista
+
+¿Por qué un contexto de React y no un prop para decirle a la pantalla que está en un panel?
+
+Porque quien necesita el dato es `BackHeader`, que está varios niveles adentro, y en `ProductFormScreen` hay cuatro encabezados distintos según el estado (cargando, sin producto, editando un grupo, el formulario). Con un prop habría que pasarlo por todas esas ramas. El contexto lo pone una sola vez el marco de dos columnas, y fuera de él vale `false`, así que el celular no cambia.
