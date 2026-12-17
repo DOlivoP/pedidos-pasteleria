@@ -1890,3 +1890,36 @@ Guardar una tabla de clientes. Daría un id estable y permitiría juntar a la mi
 ¿Por qué `EXISTS` y no un `JOIN` con los pedidos anteriores?
 
 Un `JOIN` regresaría una fila por cada pedido anterior del cliente: alguien con diez compras previas aparecería diez veces, y habría que agregar `DISTINCT` para volver a contarlo una vez. `EXISTS` solo pregunta si hay al menos uno, regresa verdadero o falso y deja de buscar en cuanto lo encuentra. Dice exactamente lo que se quiere saber, y con el índice `orders (shop_id, delivery_at)` la búsqueda es corta.
+
+## 51. La entrada recuerda la última cuenta, y borrar la pastelería olvida su marca
+
+### Decisión
+
+- Al entrar, el navegador guarda el correo y el nombre de la persona (`pedidos.lastAccount.v1`). Nunca guarda la contraseña ni el token.
+- La siguiente vez, la entrada muestra una tarjeta "Continuar como" con el logo, el nombre, la pastelería y el correo, en el lugar del campo del correo. Solo falta escribir la contraseña, que ya tiene el foco, o tocar "Mandar código".
+- "Usar otra cuenta" olvida la cuenta y la marca guardada, y la entrada vuelve a pedir el correo con los colores neutrales.
+- Cerrar sesión no olvida nada: es justo cuando sirve la tarjeta.
+- Borrar la pastelería olvida la cuenta y regresa la marca a la neutral de `brand.ts`, además de cerrar la sesión.
+- El nombre de la pastelería de la tarjeta no se guarda junto a la cuenta. Sale de la marca guardada (`pedidos.brand.v1`), que ya era la de la última pastelería que se abrió en ese navegador.
+
+### Por qué
+
+Antes la entrada ya mostraba el nombre y los colores de la última pastelería, pero no estaban ligados a ninguna cuenta: parecían un inicio rápido y no lo eran. Y al borrar la pastelería nadie borraba esa marca, así que la entrada seguía mostrando una pastelería que ya no existía. En modo muestra el `localStorage` sí se vaciaba, pero el estado de React seguía en memoria con la marca vieja y la pintaba.
+
+Una pastelería casi siempre usa la app en el mismo celular o la misma computadora, con la misma cuenta, así que escribir el correo cada vez sobra.
+
+El correo va también en un campo oculto con `autoComplete="username"`. Sin él, el gestor de contraseñas del navegador no sabe de qué cuenta es la contraseña que ofrece llenar.
+
+### Otras opciones
+
+Guardar varias cuentas, como el selector de cuentas de Google. En una pastelería cada persona entra desde su propio celular; en una computadora compartida, "Usar otra cuenta" basta.
+
+No mostrar la tarjeta y solo dejar el correo ya escrito. Es más simple, pero no deja claro de quién es la cuenta ni cómo cambiarla.
+
+Guardar el nombre de la pastelería junto a la cuenta. Serían dos copias del mismo dato que pueden quedar distintas si alguien cambia el nombre en Personalizar.
+
+### Pregunta de entrevista
+
+¿Guardar el correo en `localStorage` es un riesgo de seguridad?
+
+Poco. El correo no sirve para entrar: hace falta la contraseña o un código que llega a ese correo. Quien tenga el navegador abierto vería a quién pertenece la cuenta, y por eso existe "Usar otra cuenta". Lo que sí sería un riesgo es guardar la contraseña, y no se guarda. El token de la sesión vive en otra clave y se borra al cerrar sesión.
