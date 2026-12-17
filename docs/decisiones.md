@@ -1731,3 +1731,34 @@ Hacer también la pestaña Por cobrar. Sería un segundo lugar para lo mismo que
 ¿Por qué toda la fila abre el pedido, pero el nombre del cliente además es un link?
 
 El clic en la fila es cómodo con el mouse, pero una fila de tabla no recibe el foco del teclado ni se anuncia como algo que se puede abrir. El link sí: se alcanza con Tab, se abre con Enter y el lector de pantalla dice el nombre del cliente. Así la tabla funciona igual con o sin mouse.
+
+## 46. En computadora el calendario es el mes en grande, con puntos por pedido
+
+### Decisión
+
+- Desde 1024 px el calendario es `CalendarDeskScreen`: el mes completo con celdas altas y, a la derecha, una columna de 340 px con los pedidos del día elegido y el botón para agregar uno ese día.
+- Cada pedido del día es un punto, hasta cuatro; con más se ve un +. Los días con seis pedidos o más van en ámbar. Una línea debajo del mes lo explica.
+- Arriba hay un botón Hoy y las flechas para cambiar de mes.
+- Al elegir un pedido se abre el mismo panel de detalle que en la tabla de pedidos. La dirección guarda el día y el pedido: `#/calendario?dia=2026-12-19&pedido=<id>`.
+- La semana empieza en lunes, como en el celular. El boceto la empezaba en domingo, pero eso ya se había decidido en la decisión 40.
+- La carga del mes (`useMonthOrders`) y las semanas (`monthWeeks`) pasaron a `utils/calendar.ts`, y las usan los dos calendarios.
+
+### Por qué
+
+En el celular cada día lleva un globito con el número de pedidos. En una celda grande, ese número junto al número del día se confunde: "19" y "5" se leen casi igual. Los puntos dejan ver de lejos qué días están cargados sin leer nada, y el ámbar avisa cuáles conviene no llenar más.
+
+La columna del día hace que la pregunta de siempre ("¿qué entrego el sábado?") se conteste con un clic, sin salir del mes.
+
+Con la carga del mes en un solo gancho, los dos calendarios piden al servidor exactamente los mismos días y no pueden quedar distintos.
+
+### Otras opciones
+
+Escribir los pedidos dentro de cada celda, como Google Calendar. Con cinco o seis pedidos por día las celdas crecerían o se cortarían, y el mes ya no cabría en la pantalla.
+
+Usar el número en lugar de puntos. Es lo que hace el celular, pero en celdas grandes se confunde con la fecha, como se explicó arriba.
+
+### Pregunta de entrevista
+
+Los puntos solo se ven. ¿Cómo sabe una persona con lector de pantalla cuántos pedidos tiene un día?
+
+Cada día es un botón con su propio nombre accesible ("19 de diciembre, 5 pedidos"), y los puntos llevan `aria-hidden`. El lector anuncia el texto completo y no lee los puntos uno por uno. El día elegido se marca con `aria-pressed`.
