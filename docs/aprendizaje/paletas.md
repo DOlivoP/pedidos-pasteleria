@@ -1,6 +1,6 @@
 # Paletas de colores: un enum, una migración de datos y variables CSS
 
-Esta guía explica cómo la marca de cada pastelería pasó de un color libre a una de cuatro paletas. Del lado de la API, los archivos están en `backend/src/main/java/com/pedidosautomaticos/api/`: `model/Palette.java`, `model/Shop.java` y `service/ShopService.java`; la migración es `V12__replace_brand_color_with_palette.sql` y su prueba `db/PaletteMigrationTest.java`. Del lado de la app, en `frontend/src/`: `config/palettes.ts`, `config/applyBrand.ts` y `components/BrandForm.tsx`.
+Esta guía explica cómo la marca de cada pastelería pasó de un color libre a una de cuatro paletas. Del lado de la API, los archivos están en `backend/src/main/java/com/pasteleria/pedidos/`: `model/Palette.java`, `model/Shop.java` y `service/ShopService.java`; la migración es `V12__replace_brand_color_with_palette.sql` y su prueba `db/PaletteMigrationTest.java`. Del lado de la app, en `frontend/src/`: `config/palettes.ts`, `config/applyBrand.ts` y `components/BrandForm.tsx`.
 
 La guía anterior, `marca-por-pasteleria.md`, cuenta cómo era el color libre. Esta explica qué cambió y por qué.
 

@@ -1,6 +1,6 @@
 # Lo favorito, las solicitudes y los clientes: JOIN a colecciones, CASE WHEN, WITH y EXISTS
 
-Esta guía explica las tres cuentas que se agregaron al Resumen en la Fase 44. Sigue a `estadisticas.md`, que explica cómo funciona el resto del Resumen. Los archivos están en `backend/src/main/java/com/pedidosautomaticos/api/`:
+Esta guía explica las tres cuentas que se agregaron al Resumen en la Fase 44. Sigue a `estadisticas.md`, que explica cómo funciona el resto del Resumen. Los archivos están en `backend/src/main/java/com/pasteleria/pedidos/`:
 
 - `repository/StatsRepository.java`: las consultas `optionChoices`, `requests` y `customers`.
 - `repository/stats/`: `OptionChoice`, `RequestCounts` y `CustomerCounts`, lo que regresan.
@@ -24,7 +24,7 @@ Las tres salen de datos que ya se guardaban. No hubo migración.
 Primero hay que escoger el producto. Se usa el que aparece en más pedidos, no el de más piezas: una docena de cupcakes son 12 piezas, y por piezas los cupcakes le ganarían a un pastel que se pidió en diez pedidos distintos.
 
 ```sql
-SELECT new com.pedidosautomaticos.api.repository.stats.ProductSales(
+SELECT new com.pasteleria.pedidos.repository.stats.ProductSales(
     l.productName, SUM(l.quantity), SUM(l.unitPrice * l.quantity))
 FROM Order o JOIN o.lines l
 WHERE ...
@@ -52,12 +52,12 @@ private List<LineOption> options = new ArrayList<>();
 Aunque no sea entidad, JPQL puede recorrerla con `JOIN`, igual que una relación `@OneToMany`:
 
 ```sql
-SELECT new com.pedidosautomaticos.api.repository.stats.OptionChoice(
+SELECT new com.pasteleria.pedidos.repository.stats.OptionChoice(
     op.groupName, op.optionName, SUM(l.quantity), SUM(INDEX(op)), COUNT(op))
 FROM Order o JOIN o.lines l JOIN l.options op
 WHERE o.shop.id = :shopId
   AND o.deliveryAt >= :from AND o.deliveryAt < :to
-  AND o.status <> com.pedidosautomaticos.api.model.OrderStatus.CANCELLED
+  AND o.status <> com.pasteleria.pedidos.model.OrderStatus.CANCELLED
   AND l.productName = :productName
 GROUP BY op.groupName, op.optionName
 ORDER BY SUM(l.quantity) DESC, op.optionName
@@ -101,7 +101,7 @@ El porcentaje se redondea con `BigDecimal` y `RoundingMode.HALF_UP`, la misma re
 Se quieren tres números de la misma tabla: cuántas llegaron, cuántas se aceptaron y cuántas se rechazaron. Se podrían hacer tres consultas con `COUNT` y un `WHERE` distinto cada una. Con `CASE WHEN` sale todo en una:
 
 ```sql
-SELECT new com.pedidosautomaticos.api.repository.stats.RequestCounts(
+SELECT new com.pasteleria.pedidos.repository.stats.RequestCounts(
     COUNT(r),
     SUM(CASE WHEN r.status = ...RequestStatus.ACCEPTED THEN 1 ELSE 0 END),
     SUM(CASE WHEN r.status = ...RequestStatus.REJECTED THEN 1 ELSE 0 END))

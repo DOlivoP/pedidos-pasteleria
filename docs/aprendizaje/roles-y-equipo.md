@@ -1,6 +1,6 @@
 # Roles y equipo: quién puede hacer qué
 
-Esta guía explica cómo la API sabe si quien hace una petición es el admin o alguien del equipo, y cómo el admin maneja a su equipo. Del lado de la API, los archivos están en `backend/src/main/java/com/pedidosautomaticos/api/`, sobre todo en `security/UserAuthenticationConverter.java`, `service/TeamService.java` y `model/User.java`; la migración es `V7__add_user_roles.sql`. Del lado de la app, en `frontend/src/`: `services/teamService.ts`, `screens/TeamScreen.tsx` y `services/authService.ts`.
+Esta guía explica cómo la API sabe si quien hace una petición es el admin o alguien del equipo, y cómo el admin maneja a su equipo. Del lado de la API, los archivos están en `backend/src/main/java/com/pasteleria/pedidos/`, sobre todo en `security/UserAuthenticationConverter.java`, `service/TeamService.java` y `model/User.java`; la migración es `V7__add_user_roles.sql`. Del lado de la app, en `frontend/src/`: `services/teamService.ts`, `screens/TeamScreen.tsx` y `services/authService.ts`.
 
 ## Qué problema resuelve
 

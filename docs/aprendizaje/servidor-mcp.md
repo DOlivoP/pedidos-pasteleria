@@ -33,7 +33,7 @@ Con MCP, tu código solo publica las herramientas. El ciclo lo corre el cliente 
 La dependencia `spring-ai-starter-mcp-server-webmvc` trae una autoconfiguración. Al arrancar, Spring busca en los beans los métodos con `@McpTool` y los registra como herramientas. En `application.properties` se dice cómo:
 
 ```properties
-spring.ai.mcp.server.name=pedidos-automaticos
+spring.ai.mcp.server.name=pedidos-pasteleria
 spring.ai.mcp.server.protocol=STATELESS
 spring.ai.mcp.server.instructions=Herramientas para los pedidos de una pastelería. ...
 ```

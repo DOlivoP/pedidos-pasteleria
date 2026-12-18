@@ -37,7 +37,7 @@ public class PedidosApplication {
 
 `@SpringBootApplication` junta tres cosas:
 
-1. **Escaneo de componentes.** Spring busca clases con `@RestController`, `@Service`, `@Repository` o `@Component` en este paquete y sus subpaquetes. Por eso todo va debajo de `com.pedidosautomaticos.api`.
+1. **Escaneo de componentes.** Spring busca clases con `@RestController`, `@Service`, `@Repository` o `@Component` en este paquete y sus subpaquetes. Por eso todo va debajo de `com.pasteleria.pedidos`.
 2. **Configuración automática.** Spring revisa qué hay en el classpath (las librerías del `pom.xml`) y configura lo que encuentra. Si ve el driver de PostgreSQL y una URL en las propiedades, crea un `DataSource` (el pool de conexiones). Si ve Flyway, corre las migraciones. Si ve Spring MVC, levanta Tomcat en el puerto 8080.
 3. **Configuración propia.** La clase también puede declarar beans con `@Bean`.
 
@@ -131,7 +131,7 @@ La prueba revisa solo lo que decide el controlador: qué código HTTP y qué cue
 
 | Concepto | Dónde |
 |---|---|
-| Paquetes y escaneo de componentes | `com.pedidosautomaticos.api` y sus subpaquetes |
+| Paquetes y escaneo de componentes | `com.pasteleria.pedidos` y sus subpaquetes |
 | Anotaciones | `@SpringBootApplication`, `@RestController`, `@Service`, `@GetMapping` |
 | Beans e inyección por constructor | `HealthController` recibe `HealthService` |
 | Campos `final` | Las dependencias no cambian después de crear el objeto |

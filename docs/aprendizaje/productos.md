@@ -1,6 +1,6 @@
 # Productos con opciones: tablas hijas, copias en el pedido y una migración que convierte datos
 
-Esta guía explica cómo la lista de precios fija se volvió productos que define cada pastelería. Los archivos están en `backend/src/main/java/com/pedidosautomaticos/api/`:
+Esta guía explica cómo la lista de precios fija se volvió productos que define cada pastelería. Los archivos están en `backend/src/main/java/com/pasteleria/pedidos/`:
 
 - Modelo: `model/Product.java`, `model/OptionGroup.java`, `model/ProductOption.java`, `model/OrderLine.java` y `model/LineOption.java`.
 - Servicios: `service/ProductService.java`, `service/LinePricing.java` y `service/OrderService.java` (el método `lines`).

@@ -1955,3 +1955,29 @@ Publicar la demo como un segundo sitio, compilado sin `VITE_API_URL`. No hace fa
 ¿Cómo evitas que la demo toque datos reales?
 
 Con dos separaciones. En la red, ningún servicio llama a la API mientras `isApiEnabled()` sea `false`, y una prueba falla si la demo intenta usar `fetch`. En el navegador, los prefijos son distintos, y otra prueba borra la pastelería de la demo y revisa que la sesión real siga ahí.
+
+## 53. El proyecto se llama por lo que hace
+
+### Decisión
+
+- El proyecto pasa de `pedidos-automaticos` a `pedidos-pasteleria` en `package.json`, en el servidor MCP y en el emisor del JWT.
+- Los paquetes de Java pasan de `com.pedidosautomaticos.api` a `com.pasteleria.pedidos`.
+- El historial conserva el nombre anterior.
+
+### Por qué
+
+El nombre venía del inicio del proyecto y prometía algo que la app no hace: los pedidos los captura una persona o los manda el cliente desde el link. La app tampoco tiene nombre propio, porque cada pastelería pone el suyo. `pedidos-pasteleria` describe el contenido sin parecer una marca.
+
+Cambiar el emisor del JWT no cierra sesiones. La API lo escribe en el token, pero al validarlo revisa la firma y la fecha de vencimiento.
+
+### Otras opciones
+
+Cambiar solo lo visible y dejar los paquetes como estaban. Era menos trabajo, pero quien abre el código encontraría dos nombres para lo mismo.
+
+Reescribir el historial para que el nombre anterior no aparezca. Cambiar de nombre es una decisión normal de un proyecto, y el commit que la explica sirve más que esconderla.
+
+### Pregunta de entrevista
+
+¿Qué puede romperse al renombrar los paquetes de una aplicación de Spring Boot?
+
+El compilador encuentra los `import` que faltan, pero no los nombres escritos como texto. Aquí había consultas JPQL con el nombre completo de una clase, como `SELECT new com...Totals(...)`, que fallan hasta que arranca la aplicación. También importa dónde queda la clase con `@SpringBootApplication`: Spring busca componentes desde su paquete hacia abajo, así que todo tiene que moverse junto.

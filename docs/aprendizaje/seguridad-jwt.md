@@ -1,6 +1,6 @@
 # Inicio de sesión: Spring Security, JWT y códigos de un solo uso
 
-Esta guía explica cómo entra una persona a la app y cómo la API sabe quién hace cada petición. Los archivos están en `backend/src/main/java/com/pedidosautomaticos/api/`, sobre todo en `security/`, `config/SecurityConfig.java` y `service/AuthService.java`.
+Esta guía explica cómo entra una persona a la app y cómo la API sabe quién hace cada petición. Los archivos están en `backend/src/main/java/com/pasteleria/pedidos/`, sobre todo en `security/`, `config/SecurityConfig.java` y `service/AuthService.java`.
 
 ## Qué problema resuelve
 
@@ -124,7 +124,7 @@ Las dos primeras son JSON en Base64. Si pegas un token en jwt.io (solo uno de pr
 ```json
 { "alg": "HS256" }
 {
-  "iss": "pedidos-automaticos",
+  "iss": "pedidos-pasteleria",
   "sub": "7c1e...",          // id de la persona
   "shop": "a93f...",         // id de su pastelería
   "iat": 1797040800,         // cuándo se creó

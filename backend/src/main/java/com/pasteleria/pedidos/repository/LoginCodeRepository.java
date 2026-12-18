@@ -1,0 +1,11 @@
+package com.pasteleria.pedidos.repository;
+
+import com.pasteleria.pedidos.model.LoginCode;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface LoginCodeRepository extends JpaRepository<LoginCode, UUID> {
+
+    Optional<LoginCode> findByEmail(String email);
+}

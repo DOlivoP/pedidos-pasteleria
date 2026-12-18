@@ -1,6 +1,6 @@
 # La API de pedidos: controladores, DTOs, validación, errores y transacciones
 
-Esta guía sigue una petición desde que sale de la app hasta que llega a PostgreSQL. Los archivos están en `backend/src/main/java/com/pedidosautomaticos/api/`.
+Esta guía sigue una petición desde que sale de la app hasta que llega a PostgreSQL. Los archivos están en `backend/src/main/java/com/pasteleria/pedidos/`.
 
 ## Qué problema resuelve
 

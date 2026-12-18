@@ -1,6 +1,6 @@
 # Mandar el código por correo
 
-Esta guía explica cómo sale el código para entrar desde la API hasta la bandeja de la persona. Los archivos están en `backend/src/main/java/com/pedidosautomaticos/api/`: `mail/EmailCodeSender.java`, `mail/CodeEmail.java`, `security/CodeSender.java`, `security/LogCodeSender.java` y `service/AuthService.java`. La configuración vive en `application.properties`, `application-dev.properties` y `.env.example`, y Mailpit en `docker-compose.yml`.
+Esta guía explica cómo sale el código para entrar desde la API hasta la bandeja de la persona. Los archivos están en `backend/src/main/java/com/pasteleria/pedidos/`: `mail/EmailCodeSender.java`, `mail/CodeEmail.java`, `security/CodeSender.java`, `security/LogCodeSender.java` y `service/AuthService.java`. La configuración vive en `application.properties`, `application-dev.properties` y `.env.example`, y Mailpit en `docker-compose.yml`.
 
 ## Qué problema resuelve
 

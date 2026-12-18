@@ -2,7 +2,7 @@
 
 Esta guía explica cómo la app deja de suponer que todos los pedidos están en memoria. Los archivos:
 
-- Backend, en `backend/src/main/java/com/pedidosautomaticos/api/`: `controller/OrderController.java` (la ruta `/search`), `service/OrderService.java` (`searchByCustomer`) y `repository/OrderRepository.java` (la consulta).
+- Backend, en `backend/src/main/java/com/pasteleria/pedidos/`: `controller/OrderController.java` (la ruta `/search`), `service/OrderService.java` (`searchByCustomer`) y `repository/OrderRepository.java` (la consulta).
 - Frontend, en `frontend/src/`: `services/ordersService.ts`, `store/OrdersProvider.tsx`, `utils/ranges.ts`, `screens/CalendarScreen.tsx`, `screens/SearchScreen.tsx` y `MissingOrder` en `components/states.tsx`.
 
 ## Qué problema resuelve

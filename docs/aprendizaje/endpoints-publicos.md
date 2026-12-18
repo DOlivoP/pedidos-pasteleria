@@ -1,6 +1,6 @@
 # El link para clientes: endpoints públicos, JSONB y límite de peticiones
 
-Esta guía explica cómo un cliente sin cuenta manda una solicitud a la pastelería, cómo la pastelería la acepta y cómo se protege la API de quien quiera llenarla de basura. Los archivos están en `backend/src/main/java/com/pedidosautomaticos/api/`, sobre todo en `service/RequestService.java`, `service/PriceListService.java`, `service/QuoteCalculator.java` y `security/RateLimiter.java`. La migración es `V4__create_price_lists_and_requests.sql`.
+Esta guía explica cómo un cliente sin cuenta manda una solicitud a la pastelería, cómo la pastelería la acepta y cómo se protege la API de quien quiera llenarla de basura. Los archivos están en `backend/src/main/java/com/pasteleria/pedidos/`, sobre todo en `service/RequestService.java`, `service/PriceListService.java`, `service/QuoteCalculator.java` y `security/RateLimiter.java`. La migración es `V4__create_price_lists_and_requests.sql`.
 
 ## Qué problema resuelve
 

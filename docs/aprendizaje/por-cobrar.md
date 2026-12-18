@@ -2,7 +2,7 @@
 
 Esta guía explica cómo se calcula lo que falta por cobrar. Los archivos:
 
-- Backend, en `backend/src/main/java/com/pedidosautomaticos/api/`: `repository/OrderRepository.java` (`findUnpaid`), `service/OrderService.java` (`findUnpaid`), `dto/order/UnpaidOrdersResponse.java`, `controller/OrderController.java` (la ruta `/unpaid`) y `mcp/BakeryTools.java` (`pending_payments`).
+- Backend, en `backend/src/main/java/com/pasteleria/pedidos/`: `repository/OrderRepository.java` (`findUnpaid`), `service/OrderService.java` (`findUnpaid`), `dto/order/UnpaidOrdersResponse.java`, `controller/OrderController.java` (la ruta `/unpaid`) y `mcp/BakeryTools.java` (`pending_payments`).
 - Frontend, en `frontend/src/`: `services/ordersService.ts` (`getUnpaidOrders`), `store/useUnpaid.ts`, `screens/UnpaidScreen.tsx` y la tarjeta `UnpaidCard` en `screens/StatsScreen.tsx`.
 
 ## Qué problema resuelve
@@ -17,7 +17,7 @@ El mismo número aparece en tres lugares: la tarjeta del Resumen, la pantalla Po
 @Query("""
         SELECT o FROM Order o
         WHERE o.shop.id = :shopId
-          AND o.status = com.pedidosautomaticos.api.model.OrderStatus.PENDING
+          AND o.status = com.pasteleria.pedidos.model.OrderStatus.PENDING
           AND o.totalPrice > (SELECT COALESCE(SUM(p.amount), 0) FROM Order paid JOIN paid.payments p WHERE paid = o)
         ORDER BY o.deliveryAt
         """)

@@ -2,7 +2,7 @@
 
 Esta guía explica cómo la app se entera de una solicitud nueva sin recargar. Los archivos:
 
-- Backend, en `backend/src/main/java/com/pedidosautomaticos/api/`: `config/HttpCacheConfig.java` (el filtro) y `controller/RequestController.java` (el `Cache-Control` de la bandeja).
+- Backend, en `backend/src/main/java/com/pasteleria/pedidos/`: `config/HttpCacheConfig.java` (el filtro) y `controller/RequestController.java` (el `Cache-Control` de la bandeja).
 - Frontend, en `frontend/src/`: `store/RequestsProvider.tsx` (el intervalo) y `utils/requestArrivals.ts` (el texto del aviso).
 
 ## Qué problema resuelve

@@ -1,6 +1,6 @@
 # Borrar la pastelería: un borrado real en varias tablas
 
-Esta guía explica cómo la API borra una pastelería con todo lo suyo. Del lado de la API, los archivos están en `backend/src/main/java/com/pedidosautomaticos/api/`: `service/ShopDeletionService.java`, `controller/ShopController.java` y, para los archivos, `service/PhotoFileListener.java`. La prueba es `controller/ShopDeletionApiIntegrationTest.java`. Del lado de la app, en `frontend/src/`: `services/shopService.ts` (`deleteMyShop`) y `screens/SettingsScreen.tsx` (`DeleteShopCard`).
+Esta guía explica cómo la API borra una pastelería con todo lo suyo. Del lado de la API, los archivos están en `backend/src/main/java/com/pasteleria/pedidos/`: `service/ShopDeletionService.java`, `controller/ShopController.java` y, para los archivos, `service/PhotoFileListener.java`. La prueba es `controller/ShopDeletionApiIntegrationTest.java`. Del lado de la app, en `frontend/src/`: `services/shopService.ts` (`deleteMyShop`) y `screens/SettingsScreen.tsx` (`DeleteShopCard`).
 
 ## Qué problema resuelve
 

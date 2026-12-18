@@ -1,6 +1,6 @@
 # Las fotos: almacenamiento S3, permisos y transacciones que tocan dos sistemas
 
-Esta guía explica cómo la API guarda, muestra, copia y borra las fotos del catálogo, de los pedidos y de los clientes. Los archivos están en `backend/src/main/java/com/pedidosautomaticos/api/`, sobre todo en `storage/`, `service/PhotoService.java`, `service/PhotoFileListener.java`, `service/CatalogService.java` y `controller/PhotoController.java`. La migración es `V5__create_photos_and_catalog.sql`.
+Esta guía explica cómo la API guarda, muestra, copia y borra las fotos del catálogo, de los pedidos y de los clientes. Los archivos están en `backend/src/main/java/com/pasteleria/pedidos/`, sobre todo en `storage/`, `service/PhotoService.java`, `service/PhotoFileListener.java`, `service/CatalogService.java` y `controller/PhotoController.java`. La migración es `V5__create_photos_and_catalog.sql`.
 
 ## Qué problema resuelve
 

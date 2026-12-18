@@ -1,0 +1,56 @@
+package com.pasteleria.pedidos.mapper;
+
+import com.pasteleria.pedidos.dto.order.UserSummary;
+import com.pasteleria.pedidos.dto.request.OrderRequestResponse;
+import com.pasteleria.pedidos.dto.request.PublicCustomerDto;
+import com.pasteleria.pedidos.dto.request.RequestContent;
+import com.pasteleria.pedidos.model.OrderRequest;
+import com.pasteleria.pedidos.model.User;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Convierte una solicitud en el JSON de la bandeja, y su contenido entre objetos y el texto que
+ * se guarda en la columna JSONB.
+ *
+ * JsonMapper es el convertidor de Jackson que Spring Boot ya configuró para la API. Se usa el
+ * mismo, así el JSON guardado tiene la misma forma que el que viaja (por ejemplo, "method": "pickup").
+ */
+@Component
+public class RequestMapper {
+
+    private final JsonMapper json;
+
+    public RequestMapper(JsonMapper json) {
+        this.json = json;
+    }
+
+    public String writeContent(RequestContent content) {
+        return json.writeValueAsString(content);
+    }
+
+    public RequestContent readContent(OrderRequest request) {
+        return json.readValue(request.getContent(), RequestContent.class);
+    }
+
+    public OrderRequestResponse toResponse(OrderRequest request) {
+        RequestContent content = readContent(request);
+        User reviewer = request.getReviewedBy();
+        return new OrderRequestResponse(
+                request.getId(),
+                new PublicCustomerDto(request.getCustomerName(), request.getCustomerPhone()),
+                content.lines(),
+                content.design(),
+                request.getDeliveryAt(),
+                content.delivery(),
+                request.getEstimatedPrice(),
+                ApiEnums.toApi(request.getStatus()),
+                request.getCreatedAt(),
+                reviewer == null ? null : new UserSummary(reviewer.getId(), reviewer.getName()),
+                request.getReviewedAt(),
+                request.getOrder() == null ? null : request.getOrder().getId(),
+                request.getModelId(),
+                request.getModelName(),
+                request.getReferencePhotoId());
+    }
+}

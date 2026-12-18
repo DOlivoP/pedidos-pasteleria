@@ -1,6 +1,6 @@
 # Estadísticas: consultas con GROUP BY, proyecciones y zonas horarias
 
-Esta guía explica cómo el servidor calcula la pestaña Resumen. Los archivos están en `backend/src/main/java/com/pedidosautomaticos/api/`:
+Esta guía explica cómo el servidor calcula la pestaña Resumen. Los archivos están en `backend/src/main/java/com/pasteleria/pedidos/`:
 
 - `repository/StatsRepository.java`: las consultas.
 - `repository/stats/`: los records que regresan.
@@ -38,11 +38,11 @@ Regresa una sola fila. En `StatsRepository` esa consulta está escrita en JPQL:
 
 ```java
 @Query("""
-        SELECT new com.pedidosautomaticos.api.repository.stats.Totals(COUNT(o), SUM(o.totalPrice))
+        SELECT new com.pasteleria.pedidos.repository.stats.Totals(COUNT(o), SUM(o.totalPrice))
         FROM Order o
         WHERE o.shop.id = :shopId
           AND o.deliveryAt >= :from AND o.deliveryAt < :to
-          AND o.status <> com.pedidosautomaticos.api.model.OrderStatus.CANCELLED
+          AND o.status <> com.pasteleria.pedidos.model.OrderStatus.CANCELLED
         """)
 Totals sales(@Param("shopId") UUID shopId, @Param("from") Instant from, @Param("to") Instant to);
 ```
@@ -50,7 +50,7 @@ Totals sales(@Param("shopId") UUID shopId, @Param("from") Instant from, @Param("
 Tres cosas nuevas:
 
 - JPQL habla de clases, no de tablas. `Order o` es la entidad, `o.totalPrice` su campo y `o.shop.id` sigue la relación. Hibernate lo traduce al SQL de arriba.
-- El enum se escribe con su nombre completo. `com.pedidosautomaticos.api.model.OrderStatus.CANCELLED` es una constante de Java dentro de la consulta. Hibernate la cambia por `'CANCELLED'`, el texto que guarda la columna.
+- El enum se escribe con su nombre completo. `com.pasteleria.pedidos.model.OrderStatus.CANCELLED` es una constante de Java dentro de la consulta. Hibernate la cambia por `'CANCELLED'`, el texto que guarda la columna.
 - `SELECT new ...Totals(...)` es una proyección. En lugar de regresar entidades, Hibernate llama al constructor del record con los valores de cada fila. El nombre del record va completo, con su paquete, porque JPQL no conoce los `import` de Java.
 
 ## GROUP BY: una fila por grupo
