@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import * as authService from '../services/authService'
+import { isDemo, leaveDemo } from '../services/demo'
 import type { SessionUser } from '../types/user'
 import { SessionContext, type Session } from './context'
 
@@ -35,6 +36,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const expire = useCallback((reason: string) => {
     void authService.logout()
+    // La demo no tiene entrada propia: al terminar la sesión se regresa a la app real.
+    if (isDemo()) return leaveDemo()
     setState({ status: 'signed-out', signedOutReason: reason })
   }, [])
 
@@ -63,6 +66,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
       logout: () => {
         void authService.logout()
+        if (isDemo()) return leaveDemo()
         setState({ status: 'signed-out' })
       },
       expire,

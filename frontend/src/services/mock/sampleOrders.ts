@@ -19,6 +19,11 @@ const NAMES = [
   'María Gil', 'Gabriela Soto', 'Fernando Ávila', 'Claudia Reyes', 'Jorge Navarro',
 ]
 
+/** Clientes que compran de vez en cuando, armados con los nombres de arriba. Los de NAMES son los que repiten. */
+const OCCASIONAL = [7, 11, 17, 23].flatMap((shift) =>
+  NAMES.map((name, i) => `${name.split(' ')[0]} ${NAMES[(i + shift) % NAMES.length].split(' ')[1]}`),
+)
+
 const DESIGNS = [
   'Flores rosas de azúcar y letrero "Felices 15, Regina".',
   'Sin decoración extra.',
@@ -59,6 +64,14 @@ export function createSampleOrders(products: Product[], deliveryFee: number, now
   const orders: Order[] = []
   let nameIndex = 0
 
+  /** El mismo cliente siempre trae el mismo teléfono: así el Resumen puede contar a los que regresan. */
+  function pickCustomer(): { name: string; phone: string } {
+    const name = rand() < 0.35 ? pick(NAMES) : OCCASIONAL[nameIndex++ % OCCASIONAL.length]
+    const digits = seededRandom([...name].reduce((sum, letter) => sum * 31 + letter.charCodeAt(0), 7) | 0)
+    const four = () => 1000 + Math.floor(digits() * 9000)
+    return { name, phone: `55 ${four()} ${four()}` } // 10 dígitos, como un celular de México
+  }
+
   /** Una opción por grupo obligatorio; de los opcionales, a veces. Los extras, de vez en cuando. */
   function pickOptions(product: Product): string[] {
     return product.groups.flatMap((group) => {
@@ -85,7 +98,6 @@ export function createSampleOrders(products: Product[], deliveryFee: number, now
     // El precio acordado es el sugerido, redondeado a decenas como lo haría la pastelería.
     const price = Math.max(10, Math.round((linesTotal([line]) + (delivery.method === 'delivery' ? deliveryFee : 0)) / 10) * 10)
     const id = `ejemplo-${orders.length + 1}`
-    const name = NAMES[nameIndex++ % NAMES.length]
     const createdBy = rand() < 0.5 ? DEMO_USERS[0] : DEMO_USERS[1]
     const createdAt = addDays(at, -(2 + Math.floor(rand() * 8)))
     const payRoll = rand()
@@ -98,8 +110,7 @@ export function createSampleOrders(products: Product[], deliveryFee: number, now
     return {
       id,
       customer: {
-        name,
-        phone: `55 ${1000 + Math.floor(rand() * 9000)} ${1000 + Math.floor(rand() * 9000)}`, // 10 dígitos, como un celular de México
+        ...pickCustomer(),
         channel: pick(['whatsapp', 'whatsapp', 'facebook', 'in-person'] as const),
       },
       lines: [line],
@@ -125,25 +136,22 @@ export function createSampleOrders(products: Product[], deliveryFee: number, now
     orders.push(makeOrder(at, status, status === 'delivered'))
   })
 
-  // Los próximos 35 días, con más trabajo los fines de semana.
-  for (let d = 1; d <= 35; d++) {
-    const day = addDays(today, d)
+  /** Las horas de entrega de un día, con más trabajo los fines de semana y algunos días libres. */
+  function deliveryTimes(daysFromToday: number): Date[] {
+    const day = addDays(today, daysFromToday)
     const weekend = day.getDay() === 0 || day.getDay() === 6
     const count = rand() < 0.2 ? 0 : weekend ? 5 + Math.floor(rand() * 8) : 1 + Math.floor(rand() * 5)
     const hours = [...new Set(Array.from({ length: count }, () => 9 + Math.floor(rand() * 22) / 2))].sort((a, b) => a - b)
-    for (const h of hours) {
-      orders.push(makeOrder(new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(h), (h % 1) * 60), 'pending'))
-    }
+    return hours.map((h) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(h), (h % 1) * 60))
   }
 
-  // Las últimas dos semanas, ya entregadas.
-  for (let d = -14; d <= -1; d++) {
-    const day = addDays(today, d)
-    const count = rand() < 0.3 ? 0 : 1 + Math.floor(rand() * 5)
-    for (let i = 0; i < count; i++) {
-      const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 10 + i * 2)
-      orders.push(makeOrder(at, rand() < 0.08 ? 'cancelled' : 'delivered', true))
-    }
+  for (let d = 1; d <= 35; d++) {
+    for (const at of deliveryTimes(d)) orders.push(makeOrder(at, 'pending'))
+  }
+
+  // Los últimos 90 días, ya entregados, para que el Resumen compare un mes con el anterior.
+  for (let d = -90; d <= -1; d++) {
+    for (const at of deliveryTimes(d)) orders.push(makeOrder(at, rand() < 0.08 ? 'cancelled' : 'delivered', true))
   }
 
   return orders

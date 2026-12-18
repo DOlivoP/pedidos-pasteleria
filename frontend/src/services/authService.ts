@@ -302,6 +302,11 @@ function openSession(account: Account): AuthSession {
   return session
 }
 
+/** La demo pública entra directo como Ana, la admin, para que se vea la app completa. */
+export function openDemoSession(): AuthSession {
+  return openSession(DEMO_ACCOUNTS[0])
+}
+
 /**
  * Solo para el modo muestra: el navegador no trae BCrypt, así que se guarda el SHA-256 para no
  * dejar la contraseña tal cual en localStorage. SHA-256 es demasiado rápido para una base de

@@ -29,7 +29,7 @@ const STORAGE_KEY = 'connectionKeys.v1'
  * API es relativa ("/api"), así que se completa con el dominio de la app. Null en modo muestra.
  */
 export function mcpServerUrl(): string | null {
-  const api = import.meta.env.VITE_API_URL as string | undefined
+  const api = isApiEnabled() ? import.meta.env.VITE_API_URL : undefined
   return api ? new URL(`${api.replace(/\/api\/?$/, '')}/mcp`, window.location.origin).href : null
 }
 

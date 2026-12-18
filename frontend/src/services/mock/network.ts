@@ -1,3 +1,5 @@
+import { isDemo } from '../demo'
+
 /*
   Mientras no hay backend, los servicios guardan en localStorage y esperan
   un poco antes de responder, como lo haría una API. Así se ven y se diseñan
@@ -13,12 +15,13 @@ export function simulateNetwork(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-const PREFIX = 'pedidos.'
+/** La demo guarda aparte, para no tocar la sesión ni los datos de quien ya usa la app en este navegador. */
+const prefix = () => (isDemo() ? 'demo.' : 'pedidos.')
 
 /** Lee un valor guardado como JSON. Si no existe o no se puede leer, regresa undefined. */
 export function readJson<T>(key: string): T | undefined {
   try {
-    const raw = window.localStorage.getItem(PREFIX + key)
+    const raw = window.localStorage.getItem(prefix() + key)
     return raw === null ? undefined : (JSON.parse(raw) as T)
   } catch {
     return undefined
@@ -27,7 +30,7 @@ export function readJson<T>(key: string): T | undefined {
 
 export function writeJson(key: string, value: unknown): void {
   try {
-    window.localStorage.setItem(PREFIX + key, JSON.stringify(value))
+    window.localStorage.setItem(prefix() + key, JSON.stringify(value))
   } catch {
     // Sin espacio o almacenamiento bloqueado: los datos viven solo mientras la pestaña esté abierta.
   }
@@ -35,7 +38,7 @@ export function writeJson(key: string, value: unknown): void {
 
 export function removeKey(key: string): void {
   try {
-    window.localStorage.removeItem(PREFIX + key)
+    window.localStorage.removeItem(prefix() + key)
   } catch {
     // Nada que hacer.
   }
@@ -45,7 +48,7 @@ export function removeKey(key: string): void {
 export function removeAll(): void {
   try {
     Object.keys(window.localStorage)
-      .filter((key) => key.startsWith(PREFIX))
+      .filter((key) => key.startsWith(prefix()))
       .forEach((key) => window.localStorage.removeItem(key))
   } catch {
     // Nada que hacer.

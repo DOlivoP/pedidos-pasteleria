@@ -1923,3 +1923,35 @@ Guardar el nombre de la pastelería junto a la cuenta. Serían dos copias del mi
 ¿Guardar el correo en `localStorage` es un riesgo de seguridad?
 
 Poco. El correo no sirve para entrar: hace falta la contraseña o un código que llega a ese correo. Quien tenga el navegador abierto vería a quién pertenece la cuenta, y por eso existe "Usar otra cuenta". Lo que sí sería un riesgo es guardar la contraseña, y no se guarda. El token de la sesión vive en otra clave y se borra al cerrar sesión.
+
+## 52. Una demo pública que corre en el navegador
+
+### Decisión
+
+- `/?demo` abre la app con una pastelería de ejemplo, ya con la sesión de la admin. La entrada tiene un botón "Ver la demo" que lleva ahí.
+- En la demo, `isApiEnabled()` regresa `false`, y los servicios usan los datos de ejemplo aunque `VITE_API_URL` esté configurada. Ninguna pantalla sabe que está en la demo.
+- Los datos se guardan aparte: `demo.*` en `localStorage` y la base `demo-fotos` en IndexedDB.
+- Un aviso fijo dice que los datos son de ejemplo y que la app real usa una API en Java, con un enlace al código y otro para salir.
+- Los pedidos de ejemplo ahora cubren 90 días hacia atrás y algunos clientes repiten, para que el Resumen tenga qué comparar. El catálogo de la demo usa dibujos en SVG hechos en el código.
+
+### Por qué
+
+Para ver la app con información había que registrarse, esperar un código por correo y capturar pedidos a mano. Además, la API duerme en el plan gratis y la primera petición tarda alrededor de un minuto. Quien llega desde un portafolio no va a pasar por todo eso.
+
+El modo muestra ya existía para desarrollar sin servidor (decisión 2), así que la demo solo necesitaba una forma de activarlo en producción. Como cada servicio pregunta `isApiEnabled()` y todo lo guardado pasa por `mock/network.ts`, el cambio cupo en esos dos puntos.
+
+El modo vive en la dirección. Una pestaña puede tener la demo y otra la sesión real, recargar no la cierra y el link se puede compartir. El enrutador solo cambia lo que va después del `#`, por eso `?demo` se conserva al navegar.
+
+### Otras opciones
+
+Una cuenta de demo en la API real. Enseñaría el backend funcionando, pero todos compartirían los datos: alguien podría borrarlos o subir una foto indebida, y habría que limitarla y reiniciarla cada noche. También tardaría un minuto en abrir cuando la API duerme.
+
+Guardar en `sessionStorage` que la demo está activa. Se pierde al abrir el link para clientes en otra pestaña, y ese link terminaría buscando la pastelería de ejemplo en la API real.
+
+Publicar la demo como un segundo sitio, compilado sin `VITE_API_URL`. No hace falta tocar el código, pero son dos despliegues que mantener.
+
+### Pregunta de entrevista
+
+¿Cómo evitas que la demo toque datos reales?
+
+Con dos separaciones. En la red, ningún servicio llama a la API mientras `isApiEnabled()` sea `false`, y una prueba falla si la demo intenta usar `fetch`. En el navegador, los prefijos son distintos, y otra prueba borra la pastelería de la demo y revisa que la sesión real siga ahí.

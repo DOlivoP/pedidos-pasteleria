@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import type { Shop } from '../services/shopService'
+import { DEMO_QUERY, isDemo } from '../services/demo'
 import { ChatIcon, CopyIcon, ShareIcon } from './icons'
 import { Card } from './ui'
 
@@ -8,7 +9,7 @@ import { Card } from './ui'
  * TODO backend: con un dominio propio sería algo como pedidos.app/mi-pasteleria.
  */
 function shopLink(slug: string): string {
-  return `${window.location.origin}${window.location.pathname}#/p/${slug}`
+  return `${window.location.origin}${window.location.pathname}${isDemo() ? DEMO_QUERY : ''}#/p/${slug}`
 }
 
 /**

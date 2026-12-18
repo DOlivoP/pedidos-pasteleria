@@ -12,6 +12,7 @@ import {
   type LoginMethod,
   type RememberedAccount,
 } from '../services/authService'
+import { DEMO_QUERY } from '../services/demo'
 import { errorMessage, ServiceError } from '../services/errors'
 import { isApiEnabled } from '../services/http'
 import { DEMO_PASSWORD } from '../services/mock/users'
@@ -166,19 +167,42 @@ function BrandPanel() {
   )
 }
 
+/**
+ * Abre la demo pública. Es un enlace normal, y no navigate, porque la demo necesita recargar la
+ * página (ver services/demo.ts). También explica la espera del servidor, que la demo no tiene.
+ */
+function DemoLink() {
+  return (
+    <div className="flex flex-col gap-2 rounded-md bg-muted px-4 py-4 text-center">
+      <p className="text-label font-normal text-ink-muted">¿Solo quieres ver cómo funciona?</p>
+      <a
+        href={`/${DEMO_QUERY}`}
+        className="flex h-12 items-center justify-center rounded-md border-[1.5px] border-line-strong bg-surface font-bold text-ink no-underline"
+      >
+        Ver la demo
+      </a>
+      <p className="text-caption text-ink-muted">Abre al instante, con pedidos de ejemplo y sin crear una cuenta.</p>
+      {isApiEnabled() && (
+        <p className="text-caption text-ink-muted">
+          Con una cuenta, la primera carga puede tardar alrededor de un minuto: el servidor es gratuito y se apaga cuando nadie lo usa.
+        </p>
+      )}
+    </div>
+  )
+}
+
 /** Las cuentas de ejemplo existen en modo muestra y en la API con el perfil dev. */
 function DemoAccounts({ withPassword }: { withPassword: boolean }) {
   if (isApiEnabled() && !import.meta.env.DEV) return null
   return (
     <p className="rounded-md bg-muted px-4 py-3 text-center text-caption text-ink-muted">
-      ¿Solo quieres ver cómo funciona? Entra con <strong className="text-ink">ana@ejemplo.com</strong> (admin) o <strong className="text-ink">luis@ejemplo.com</strong> (del equipo)
+      Cuentas de ejemplo: <strong className="text-ink">ana@ejemplo.com</strong> (admin) y <strong className="text-ink">luis@ejemplo.com</strong> (del equipo)
       {withPassword && (
         <>
-          {' '}
-          y la contraseña <strong className="text-ink">{DEMO_PASSWORD}</strong>
+          , con la contraseña <strong className="text-ink">{DEMO_PASSWORD}</strong>
         </>
       )}
-      . Los pedidos son de ejemplo.
+      .
     </p>
   )
 }
@@ -319,6 +343,8 @@ function PasswordStep({
       </SecondaryButton>
 
       <SwitchAccountMode toSignup onClick={onSignup} />
+
+      <DemoLink />
 
       {!remembered && <DemoAccounts withPassword />}
     </form>
@@ -484,6 +510,8 @@ function EmailStep({
           }}
         />
       )}
+
+      {mode === 'login' && <DemoLink />}
 
       {mode !== 'signup' && !remembered && <DemoAccounts withPassword={false} />}
     </form>

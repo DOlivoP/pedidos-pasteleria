@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
+import { DemoNotice } from './components/DemoNotice'
 import { LogoFull } from './components/Logo'
 import { ServerWakingNotice } from './components/ServerWakingNotice'
 import { SideNav } from './components/SideNav'
@@ -187,9 +188,12 @@ function Shell() {
 /** Toda la ventana. Cada parte decide su ancho: la entrada, el link para clientes y la app. */
 function Screen() {
   return (
-    <div className="relative h-dvh">
-      <Shell />
-      <ServerWakingNotice />
+    <div className="flex h-dvh flex-col">
+      <DemoNotice />
+      <div className="relative min-h-0 flex-1">
+        <Shell />
+        <ServerWakingNotice />
+      </div>
     </div>
   )
 }

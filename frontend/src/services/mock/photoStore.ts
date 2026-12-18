@@ -1,17 +1,20 @@
+import { isDemo } from '../demo'
+
 /*
   Las fotos del modo muestra viven en IndexedDB, la base de datos del navegador
   hecha para guardar archivos. localStorage solo guarda texto y se llena con
   unas cuantas fotos.
 */
 
-const DB_NAME = 'pedidos-fotos'
+/** La demo tiene su propia base, igual que en network.ts. */
+const dbName = () => (isDemo() ? 'demo-fotos' : 'pedidos-fotos')
 const STORE = 'photos'
 
 let opening: Promise<IDBDatabase> | undefined
 
 function openDb(): Promise<IDBDatabase> {
   opening ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 1)
+    const request = indexedDB.open(dbName(), 1)
     request.onupgradeneeded = () => request.result.createObjectStore(STORE)
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => {

@@ -1,3 +1,4 @@
+import { isDemo } from './demo'
 import { ServiceError, type ServiceErrorCode } from './errors'
 import { readSession } from './session'
 import { trackServerWait } from './serverWait'
@@ -7,9 +8,9 @@ import { trackServerWait } from './serverWait'
   "detail" en español) en ServiceError, el mismo error que ya usan las pantallas.
 */
 
-/** Si hay API configurada. Sin ella, los servicios usan los datos de ejemplo. */
+/** Si hay API configurada. Sin ella, y siempre en la demo, los servicios usan los datos de ejemplo. */
 export function isApiEnabled(): boolean {
-  return Boolean(import.meta.env.VITE_API_URL)
+  return !isDemo() && Boolean(import.meta.env.VITE_API_URL)
 }
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'

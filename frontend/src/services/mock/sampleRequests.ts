@@ -77,6 +77,18 @@ export function createSampleRequests(products: Product[], deliveryFee: number, n
       reviewedBy: DEMO_USERS[0],
       reviewedAt: hoursAgo(26),
     },
+    {
+      id: 'solicitud-5',
+      customer: { name: 'Lorena Padilla', phone: '55 6789 2345' },
+      lines: [lineFrom(products, 'Pastel de plancha', 1, ['40 personas', 'Vainilla', 'Fresa', 'Velas'])],
+      design: 'Bautizo, en blanco y azul cielo.',
+      deliveryAt: at(6, 14),
+      delivery: { method: 'pickup' },
+      status: 'accepted',
+      createdAt: hoursAgo(44),
+      reviewedBy: DEMO_USERS[0],
+      reviewedAt: hoursAgo(42),
+    },
   ]
 
   return drafts.map((r) => ({ ...r, estimatedPrice: linesTotal(r.lines) + (r.delivery.method === 'delivery' ? deliveryFee : 0) }))

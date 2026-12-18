@@ -6,7 +6,11 @@ App web para que una pastelería lleve sus pedidos desde el celular: qué lleva 
 
 Es una app full stack: React con TypeScript en el frontend y una API REST en Java 21 con Spring Boot y PostgreSQL.
 
-**Pruébala:** https://pedidos-automaticos.pages.dev
+**Ver la demo:** https://pedidos-automaticos.pages.dev/?demo
+
+Abre al instante, con pedidos de ejemplo y sin crear una cuenta. Corre completa en el navegador, así que no usa la API.
+
+**La app con la API en Java:** https://pedidos-automaticos.pages.dev
 
 Crea una cuenta con tu correo y una contraseña; te llega un código de 6 números para confirmar el correo. Después entras con la contraseña, o con un código si lo prefieres. La primera vez, la app te lleva por los pasos para configurar tu pastelería. La API está en un plan gratis que se duerme tras 15 minutos sin visitas, así que la primera carga puede tardar alrededor de un minuto.
 

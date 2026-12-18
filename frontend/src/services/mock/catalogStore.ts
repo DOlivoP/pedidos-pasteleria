@@ -13,6 +13,11 @@ export function loadModels(): CatalogModel[] {
   return readJson<CatalogModel[]>(KEY) ?? []
 }
 
+/** Si este navegador ya guardó un catálogo, aunque esté vacío. */
+export function hasStoredModels(): boolean {
+  return readJson(KEY) !== undefined
+}
+
 export function saveModels(models: CatalogModel[]): void {
   writeJson(KEY, models)
 }
