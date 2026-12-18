@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { AlertIcon, BackIcon, CalendarIcon, InboxIcon, TodayIcon } from '../components/icons'
+import { AlertIcon, BackIcon, CashIcon, ChartIcon, ShareIcon, TodayIcon } from '../components/icons'
 import { LogoBadge, LogoFull } from '../components/Logo'
 import { Field, PasswordInput, PrimaryButton, SecondaryButton, TextInput } from '../components/ui'
 import {
@@ -122,14 +122,15 @@ export function LoginScreen() {
 }
 
 const BRAND_POINTS = [
-  { Icon: TodayIcon, text: 'Los pedidos del día y lo que falta cobrar.' },
-  { Icon: CalendarIcon, text: 'El calendario con la carga de cada día.' },
-  { Icon: InboxIcon, text: 'Un link para que tus clientes te pidan.' },
+  { Icon: TodayIcon, text: 'Registra cada pedido con su fecha de entrega.' },
+  { Icon: CashIcon, text: 'Anota los pagos y ve cuánto te falta cobrar.' },
+  { Icon: ChartIcon, text: 'Revisa las estadísticas de tus ventas.' },
+  { Icon: ShareIcon, text: 'Comparte el link de tu catálogo para que tus clientes hagan su pedido.' },
 ]
 
 /**
- * El panel del color de la pastelería que acompaña a la entrada en computadora. Explica en
- * tres líneas qué hace la app, para quien llega sin conocerla. En el celular no se muestra.
+ * El panel del color de la pastelería que acompaña a la entrada en computadora. Dice en
+ * qué ayuda la app, para quien llega sin conocerla. En el celular no se muestra.
  */
 function BrandPanel() {
   const { brand } = useBrand()
@@ -144,7 +145,7 @@ function BrandPanel() {
         </span>
         <span className="font-heading text-section">{brand.name}</span>
       </div>
-      <p className="font-heading text-[32px] leading-[40px] font-bold xl:text-[36px] xl:leading-[44px]">Los pedidos de tu pastelería, en un solo lugar.</p>
+      <p className="font-heading text-[32px] leading-[40px] font-bold xl:text-[36px] xl:leading-[44px]">Lleva el control de tus pedidos y tus ventas.</p>
       <ul className="flex flex-col gap-3.5">
         {BRAND_POINTS.map(({ Icon, text }) => (
           <li key={text} className="flex items-center gap-3 text-[16px] leading-[22px] font-medium">
@@ -170,10 +171,11 @@ function DemoAccounts({ withPassword }: { withPassword: boolean }) {
   if (isApiEnabled() && !import.meta.env.DEV) return null
   return (
     <p className="rounded-md bg-muted px-4 py-3 text-center text-caption text-ink-muted">
-      Prueba con <strong className="text-ink">ana@ejemplo.com</strong> (admin) o <strong className="text-ink">luis@ejemplo.com</strong> (del equipo)
+      ¿Solo quieres ver cómo funciona? Entra con <strong className="text-ink">ana@ejemplo.com</strong> (admin) o <strong className="text-ink">luis@ejemplo.com</strong> (del equipo)
       {withPassword && (
         <>
-          , con la contraseña <strong className="text-ink">{DEMO_PASSWORD}</strong>
+          {' '}
+          y la contraseña <strong className="text-ink">{DEMO_PASSWORD}</strong>
         </>
       )}
       . Los pedidos son de ejemplo.
@@ -181,13 +183,13 @@ function DemoAccounts({ withPassword }: { withPassword: boolean }) {
   )
 }
 
-/** "¿Todavía no tienes cuenta? Crear una" o "¿Ya tienes cuenta? Entrar". */
+/** "¿Es tu primera vez aquí? Registra tu pastelería" o "¿Ya tienes cuenta? Entrar". */
 function SwitchAccountMode({ toSignup, onClick }: { toSignup: boolean; onClick: () => void }) {
   return (
     <p className="text-center text-ink-muted">
-      {toSignup ? '¿Todavía no tienes cuenta?' : '¿Ya tienes cuenta?'}{' '}
+      {toSignup ? '¿Es tu primera vez aquí?' : '¿Ya tienes cuenta?'}{' '}
       <button type="button" onClick={onClick} className="font-bold text-primary-ink underline underline-offset-2">
-        {toSignup ? 'Crear una' : 'Entrar'}
+        {toSignup ? 'Registra tu pastelería' : 'Entrar'}
       </button>
     </p>
   )
