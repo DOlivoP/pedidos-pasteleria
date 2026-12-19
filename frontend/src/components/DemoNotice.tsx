@@ -1,6 +1,6 @@
 import { isDemo, leaveDemo } from '../services/demo'
 
-const CODE_URL = 'https://github.com/DOlivoP/Pedidos-Automaticos'
+const CODE_URL = 'https://github.com/DOlivoP/pedidos-pasteleria'
 
 /**
  * El aviso fijo de la demo. Dice que los datos son de ejemplo y que detrás de la app real hay una

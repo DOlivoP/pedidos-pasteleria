@@ -1,16 +1,16 @@
 # App de pedidos para pastelerías
 
-[![CI](https://github.com/DOlivoP/Pedidos-Automaticos/actions/workflows/ci.yml/badge.svg)](https://github.com/DOlivoP/Pedidos-Automaticos/actions/workflows/ci.yml)
+[![CI](https://github.com/DOlivoP/pedidos-pasteleria/actions/workflows/ci.yml/badge.svg)](https://github.com/DOlivoP/pedidos-pasteleria/actions/workflows/ci.yml)
 
 App web para que una pastelería lleve sus pedidos desde el celular: qué lleva cada pastel, cuándo se entrega y cuánto falta por cobrar. Los clientes también pueden mandar su pedido desde un link, y llega a una bandeja para que la pastelería lo revise. Y el admin puede conectar Claude, u otro asistente de IA, para preguntarle por sus pedidos o pedirle que capture uno a partir de un chat con su cliente.
 
 Es una app full stack: React con TypeScript en el frontend y una API REST en Java 21 con Spring Boot y PostgreSQL.
 
-**Ver la demo:** https://pedidos-automaticos.pages.dev/?demo
+**Ver la demo:** https://pedidos-pasteleria.pages.dev/?demo
 
 Abre al instante, con pedidos de ejemplo y sin crear una cuenta. Corre completa en el navegador, así que no usa la API.
 
-**La app con la API en Java:** https://pedidos-automaticos.pages.dev
+**La app con la API en Java:** https://pedidos-pasteleria.pages.dev
 
 Crea una cuenta con tu correo y una contraseña; te llega un código de 6 números para confirmar el correo. Después entras con la contraseña, o con un código si lo prefieres. La primera vez, la app te lleva por los pasos para configurar tu pastelería. La API está en un plan gratis que se duerme tras 15 minutos sin visitas, así que la primera carga puede tardar alrededor de un minuto.
 

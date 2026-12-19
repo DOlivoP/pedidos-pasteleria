@@ -90,7 +90,7 @@ Si el remitente es de Gmail y lo manda Brevo, algunos correos pueden caer en spa
 ## 5. Render: la API
 
 1. Crea una cuenta en https://render.com con tu cuenta de GitHub, sin agregar método de pago: así, si algún día se acaba lo gratis, Render suspende el servicio en lugar de cobrar.
-2. New > Web Service. Si el repositorio no aparece en la lista, en Credentials, junto a tu cuenta, toca Configure: se abre GitHub para instalar la app de Render. Escoge "Only select repositories" y solo `Pedidos-Automaticos`.
+2. New > Web Service. Si el repositorio no aparece en la lista, en Credentials, junto a tu cuenta, toca Configure: se abre GitHub para instalar la app de Render. Escoge "Only select repositories" y solo `pedidos-pasteleria`.
 3. Llena:
    - Name: `pedidos-api`. Si el nombre ya existe en Render, la dirección lleva un sufijo, como `https://pedidos-api-dibh.onrender.com`.
    - Region: Ohio (US East).
@@ -111,7 +111,7 @@ Si falla, el log del servicio dice por qué. Los errores más comunes son una va
 
 1. Crea una cuenta en https://dash.cloudflare.com/sign-up/pages, de preferencia con tu cuenta de GitHub.
 2. Workers & Pages > Create. La primera pantalla crea un Worker, que queda en `workers.dev`; abajo, en "Need to use the legacy Pages workflow?", toca "Continue to Pages" y luego "Import an existing Git repository".
-3. Toca Connect GitHub y, en GitHub, escoge "Only select repositories" con solo `Pedidos-Automaticos`.
+3. Toca Connect GitHub y, en GitHub, escoge "Only select repositories" con solo `pedidos-pasteleria`.
 4. Llena:
    - Project name: el mismo que pusiste en `CORS_ALLOWED_ORIGINS`. Debajo, Cloudflare muestra la dirección que va a tener.
    - Production branch: `main`.
