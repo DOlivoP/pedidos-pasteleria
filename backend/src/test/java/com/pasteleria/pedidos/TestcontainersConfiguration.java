@@ -57,7 +57,8 @@ public class TestcontainersConfiguration {
 
     /**
      * Deja la base vacía antes de cada prueba. TRUNCATE ... CASCADE vacía las pastelerías y todas
-     * las tablas que dependen de ellas, sin importar en qué orden se llenaron.
+     * las tablas que dependen de ellas, sin importar en qué orden se llenaron. Los códigos de entrada
+     * van aparte porque se guardan por correo y no dependen de una pastelería.
      */
     public static class DatabaseCleaner {
 
@@ -68,7 +69,7 @@ public class TestcontainersConfiguration {
         }
 
         public void clean() {
-            jdbc.execute("TRUNCATE shops CASCADE");
+            jdbc.execute("TRUNCATE shops, login_codes CASCADE");
         }
     }
 }
