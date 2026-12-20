@@ -16,8 +16,9 @@ import { amount, draftToGroup, draftToInput, emptyGroup, productToDraft, type Gr
 /**
  * Crear o editar un producto. El editor de un grupo de opciones se abre con ?grupo=<clave>
  * en la misma pantalla, así el botón de atrás del celular lo cierra sin perder el borrador.
+ * Con `inSetup` se usa dentro de la configuración inicial: sin el catálogo, y al guardar regresa a la lista.
  */
-export function ProductFormScreen({ id, group }: { id?: string; group?: string }) {
+export function ProductFormScreen({ id, group, inSetup = false }: { id?: string; group?: string; inSetup?: boolean }) {
   const { status, retry, getProduct } = useProducts()
   const inPane = useInPane()
   const product = id ? getProduct(id) : undefined
@@ -40,10 +41,10 @@ export function ProductFormScreen({ id, group }: { id?: string; group?: string }
       </div>
     )
   }
-  return <ProductForm product={product} group={group} />
+  return <ProductForm product={product} group={group} inSetup={inSetup} />
 }
 
-function ProductForm({ product, group }: { product: Product | undefined; group: string | undefined }) {
+function ProductForm({ product, group, inSetup }: { product: Product | undefined; group: string | undefined; inSetup: boolean }) {
   const inPane = useInPane()
   const { products, save, remove } = useProducts()
   const isOwner = useSession().user?.role === 'owner'
@@ -103,6 +104,10 @@ function ProductForm({ product, group }: { product: Product | undefined; group: 
     setSaving(true)
     const saved = await save(product?.id, draftToInput(draft), draft.photo)
     setSaving(false)
+    if (saved && inSetup) {
+      goBack('/ajustes/productos')
+      return
+    }
     // Los grupos y opciones nuevos ya traen su id: el borrador se vuelve a armar con ellos.
     if (saved && product) setDraft(productToDraft(saved))
     // Uno nuevo se abre ya guardado, para poder agregarle fotos a su catálogo.
@@ -256,7 +261,7 @@ function ProductForm({ product, group }: { product: Product | undefined; group: 
             )}
           </FormSection>
 
-          {product && <CatalogSection product={product} locked={dirty} />}
+          {product && !inSetup && <CatalogSection product={product} locked={dirty} />}
 
           <FormSection title="Link para clientes">
             <Switch

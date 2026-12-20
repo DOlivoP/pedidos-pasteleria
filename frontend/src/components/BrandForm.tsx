@@ -81,7 +81,7 @@ export function BrandForm({ shop, submitLabel, onSaved, secondary }: { shop: Sho
         <Preview name={draft.name.trim() || shop.name} palette={draft.palette} logo={draft.logo} />
 
         <FormSection title="Nombre">
-          <Field label="Nombre de la pastelería" htmlFor="marca-nombre" hint="Sale en la app, en el link y en los mensajes de WhatsApp.">
+          <Field label="Nombre de la pastelería" htmlFor="marca-nombre" hint="Tus clientes lo verán en tu link y en los mensajes de WhatsApp.">
             <TextInput id="marca-nombre" value={draft.name} maxLength={120} onChange={(e) => set('name', e.target.value)} />
           </Field>
         </FormSection>
@@ -101,17 +101,17 @@ export function BrandForm({ shop, submitLabel, onSaved, secondary }: { shop: Sho
                 Quitar logo
               </SecondaryButton>
             )}
-            <p className="text-caption text-ink-muted">Se ve mejor un PNG con fondo transparente. Sin logo, la app usa la inicial del nombre.</p>
+            <p className="text-caption text-ink-muted">Si no tienes logo, usamos la inicial del nombre.</p>
           </div>
         </FormSection>
 
         <FormSection title="Colores">
           <PalettePicker value={draft.palette} onChange={(value) => set('palette', value)} />
-          <p className="text-caption text-ink-muted">Cambian los colores de toda la app y del link para clientes. Todas se leen bien en el celular.</p>
+          <p className="text-caption text-ink-muted">Tus clientes también los verán en tu link.</p>
         </FormSection>
 
         <FormSection title="Link para clientes">
-          <Field label="Cómo termina tu link" htmlFor="marca-link" hint="Minúsculas sin acentos, números y guiones. Ej. dulce-lupe">
+          <Field label="Personaliza tu link" htmlFor="marca-link" hint="Usa minúsculas sin acentos, números y guiones. Ejemplo: dulce-lupe">
             <div className="flex items-center gap-2">
               <span className="shrink-0 text-label font-normal text-ink-muted">#/p/</span>
               <TextInput

@@ -113,7 +113,9 @@ Es la misma idea que pasar un *callback* en Java: el formulario sabe guardar, y 
 
 `SetupScreen` guarda en qué paso va con un `useState<Step>`. No usa rutas del `#`, porque no tiene sentido entrar directo al paso 3 con un link, y el botón de regresar del navegador sacaría al admin de la configuración.
 
-"Lo hago después" y "Ir a mis pedidos" llaman a `completeSetup()`. Si falla, se queda en la pantalla con el error para reintentar; si sale bien, avisa a `BrandProvider` con `finishSetup()` y navega a "Pedidos de hoy".
+La excepción es editar un producto en "Revisa tus productos". Ahí se abre el formulario de Ajustes con su ruta, para que el botón de regresar lo cierre y vuelva a la lista.
+
+"Omitir configuración" y "Ir a mis pedidos" llaman a `completeSetup()`. Si falla, se queda en la pantalla con el error para reintentar; si sale bien, avisa a `BrandProvider` con `finishSetup()` y navega a "Pedidos de hoy".
 
 ## Conceptos que aparecieron
 

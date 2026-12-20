@@ -137,7 +137,7 @@ function BrandPanel() {
   const { brand } = useBrand()
   return (
     <aside
-      aria-label="Sobre la app"
+      aria-label="Qué puedes hacer aquí"
       className="hidden w-[420px] shrink-0 flex-col justify-center gap-7 overflow-y-auto bg-primary p-12 text-white lg:flex xl:w-[520px] xl:p-14"
     >
       <div className="flex items-center gap-3">

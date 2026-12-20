@@ -71,7 +71,7 @@ export function AiConnectionScreen() {
       <main className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pt-2 pb-6 *:shrink-0">
         <p className="text-ink-muted">
           Conecta Claude, o cualquier asistente compatible con MCP, para preguntarle por tus pedidos o pedirle que capture uno a partir de un chat
-          con tu cliente. Usa la cuenta de IA que ya tengas; la app no cobra nada extra.
+          con tu cliente. Usa la cuenta de IA que ya tengas; aquí no se cobra nada extra.
         </p>
 
         {current === undefined ? (
@@ -108,7 +108,7 @@ export function AiConnectionScreen() {
             <FormSection title="Tu llave">
               {!serverUrl && (
                 <p className="rounded-md bg-muted px-3 py-2 text-caption">
-                  Estás en el modo muestra: la llave es de ejemplo y no conecta nada. Funciona en la app conectada a la API.
+                  Esta llave es de ejemplo y no conecta nada. Solo funciona con una cuenta real.
                 </p>
               )}
               {current === null ? (

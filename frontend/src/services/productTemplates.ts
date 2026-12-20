@@ -14,8 +14,6 @@ import { createProduct, deleteProduct } from './productsService'
 export type ProductTemplate = {
   key: string
   name: string
-  /** Lo que trae, en una línea. */
-  description: string
   products: ProductInput[]
 }
 
@@ -27,12 +25,11 @@ const defaults = createDefaultProducts()
 const byName = (name: string) => defaults.filter((p) => p.name.startsWith(name))
 
 export const PRODUCT_TEMPLATES: ProductTemplate[] = [
-  { key: 'pasteles', name: 'Pasteles', description: 'Tamaño, sabor, relleno y extras', products: byName('Pastel') },
-  { key: 'cupcakes', name: 'Cupcakes', description: 'Por pieza, con sabor y relleno', products: byName('Cupcakes') },
+  { key: 'pasteles', name: 'Pasteles', products: byName('Pastel') },
+  { key: 'cupcakes', name: 'Cupcakes', products: byName('Cupcakes') },
   {
     key: 'galletas',
     name: 'Galletas decoradas',
-    description: 'Por pieza, con diseño',
     products: [
       product('Galletas decoradas', 'Galletas', 25, [
         { name: 'Diseño', required: true, multiple: false, setsPrice: false, options: [{ name: 'Sencillo', price: 0 }, { name: 'Personalizado', price: 15 }] },
@@ -42,7 +39,6 @@ export const PRODUCT_TEMPLATES: ProductTemplate[] = [
   {
     key: 'pays',
     name: 'Pays',
-    description: 'Queso, limón, manzana',
     products: [
       product('Pay', 'Pays', 0, [
         { name: 'Tamaño', required: true, multiple: false, setsPrice: true, options: [{ name: 'Chico', price: 280 }, { name: 'Grande', price: 420 }] },
@@ -53,7 +49,6 @@ export const PRODUCT_TEMPLATES: ProductTemplate[] = [
   {
     key: 'gelatinas',
     name: 'Gelatinas',
-    description: 'Tamaño y sabor',
     products: [
       product('Gelatina', 'Gelatinas', 0, [
         { name: 'Tamaño', required: true, multiple: false, setsPrice: true, options: [{ name: 'Chica', price: 180 }, { name: 'Grande', price: 320 }] },
@@ -64,7 +59,6 @@ export const PRODUCT_TEMPLATES: ProductTemplate[] = [
   {
     key: 'mesa',
     name: 'Mesa de postres',
-    description: 'Por número de invitados',
     products: [
       product('Mesa de postres', 'Eventos', 0, [
         {
@@ -90,12 +84,16 @@ export function hasTemplate(template: ProductTemplate, products: Product[]): boo
  * Qué hay que crear y qué borrar para que la pastelería quede con las plantillas marcadas.
  * Solo toca productos con el nombre de una plantilla; los que la dueña ya agregó por su cuenta
  * se quedan.
+ *
+ * `applied` son las plantillas que ya se aplicaron antes. Las que siguen igual no se tocan: si la
+ * dueña les cambió el nombre o borró alguna, no se vuelven a crear.
  */
-export function templatePlan(selected: readonly string[], products: Product[]): { create: ProductInput[]; remove: Product[] } {
+export function templatePlan(selected: readonly string[], products: Product[], applied?: readonly string[]): { create: ProductInput[]; remove: Product[] } {
   const create: ProductInput[] = []
   const remove: Product[] = []
   for (const template of PRODUCT_TEMPLATES) {
     const on = selected.includes(template.key)
+    if (applied && applied.includes(template.key) === on) continue
     for (const item of template.products) {
       const existing = products.find((p) => sameName(p.name, item.name))
       if (on && !existing) create.push(item)
@@ -106,8 +104,8 @@ export function templatePlan(selected: readonly string[], products: Product[]): 
 }
 
 /** Aplica el plan, una llamada por producto. Si una falla, las anteriores ya quedaron hechas. */
-export async function applyTemplates(selected: readonly string[], products: Product[]): Promise<void> {
-  const { create, remove } = templatePlan(selected, products)
+export async function applyTemplates(selected: readonly string[], products: Product[], applied?: readonly string[]): Promise<void> {
+  const { create, remove } = templatePlan(selected, products, applied)
   for (const p of remove) await deleteProduct(p.id)
   for (const p of create) await createProduct(p)
 }

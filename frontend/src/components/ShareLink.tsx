@@ -14,10 +14,11 @@ function shopLink(slug: string): string {
 
 /**
  * El link que la pastelería pega en su WhatsApp, Facebook o Instagram, con botones para copiarlo,
- * compartirlo y abrirlo. Con whatsapp, agrega uno para mandarlo directo por WhatsApp. `children` va
- * al final de la tarjeta, como el costo de envío en Ajustes.
+ * compartirlo y abrirlo. Con inSetup se quitan el título y la explicación, que ya están en la pantalla,
+ * y se agrega un botón para mandarlo por WhatsApp. `children` va al final de la tarjeta, como el costo
+ * de envío en Ajustes.
  */
-export function ShareLink({ shop, whatsapp = false, children }: { shop: Shop; whatsapp?: boolean; children?: ReactNode }) {
+export function ShareLink({ shop, inSetup = false, children }: { shop: Shop; inSetup?: boolean; children?: ReactNode }) {
   const [copied, setCopied] = useState(false)
   const url = shopLink(shop.slug)
   const message = `Haz tu pedido en ${shop.name}`
@@ -34,13 +35,15 @@ export function ShareLink({ shop, whatsapp = false, children }: { shop: Shop; wh
     }
   }
 
-  const buttonClass = 'flex h-11 flex-1 basis-0 items-center justify-center gap-2 rounded-md border-[1.5px] border-line-strong bg-surface text-label text-ink'
+  const buttonClass = 'flex h-11 flex-auto items-center justify-center gap-2 rounded-md border-[1.5px] border-line-strong bg-surface text-label text-ink'
   return (
     <Card>
-      <div>
-        <div className="font-bold">Link para clientes</div>
-        <div className="text-caption text-ink-muted">Con este link tus clientes te mandan su pedido. Llega a Solicitudes.</div>
-      </div>
+      {!inSetup && (
+        <div>
+          <div className="font-bold">Link para clientes</div>
+          <div className="text-caption text-ink-muted">Con este link tus clientes te mandan su pedido. Llega a Solicitudes.</div>
+        </div>
+      )}
       <div className="rounded-md bg-muted px-3 py-2 text-label font-normal break-all">{url}</div>
       <div className="flex gap-2">
         <button type="button" onClick={() => void copy()} className={buttonClass}>
@@ -54,10 +57,10 @@ export function ShareLink({ shop, whatsapp = false, children }: { shop: Shop; wh
           </button>
         )}
         <a href={url} target="_blank" rel="noreferrer" className={`${buttonClass} no-underline`}>
-          Abrir
+          Ver mi link
         </a>
       </div>
-      {whatsapp && (
+      {inSetup && (
         // Sin número, WhatsApp deja escoger a quién mandarlo.
         <a
           href={`https://wa.me/?text=${encodeURIComponent(`${message}: ${url}`)}`}

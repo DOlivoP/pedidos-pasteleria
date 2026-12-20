@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { requestLoginCode, verifyCode } from './authService'
 import { applyTemplates, hasTemplate, PRODUCT_TEMPLATES, templatePlan } from './productTemplates'
-import { createProduct, getProducts } from './productsService'
+import { createProduct, getProducts, updateProduct } from './productsService'
 
 const byKey = (key: string) => PRODUCT_TEMPLATES.find((t) => t.key === key)!
 
@@ -33,6 +33,21 @@ describe('plantillas de productos', () => {
     await createProduct({ ...byKey('pays').products[0], name: ' pay ' })
     await applyTemplates(['pasteles', 'cupcakes', 'pays'], await getProducts())
     expect((await getProducts()).filter((p) => p.name.toLowerCase() === 'pay')).toHaveLength(1)
+  })
+
+  it('al volver a guardar no repite los productos a los que ya les cambiaron el nombre', async () => {
+    const pastel = (await getProducts()).find((p) => p.name.startsWith('Pastel'))!
+    await updateProduct(pastel.id, { ...pastel, name: 'Pastel de la casa' })
+    const before = (await getProducts()).map((p) => p.name)
+    await applyTemplates(['pasteles', 'cupcakes'], await getProducts(), ['pasteles', 'cupcakes'])
+    expect((await getProducts()).map((p) => p.name)).toEqual(before)
+  })
+
+  it('al volver a guardar solo aplica las plantillas que cambiaron', async () => {
+    const products = (await getProducts()).filter((p) => !p.name.startsWith('Pastel'))
+    const plan = templatePlan(['pasteles', 'pays'], products, ['pasteles', 'cupcakes'])
+    expect(plan.create.map((p) => p.name)).toEqual(['Pay'])
+    expect(plan.remove.map((p) => p.name)).toEqual(['Cupcakes'])
   })
 
   it('cada plantilla trae productos válidos para el servicio', async () => {

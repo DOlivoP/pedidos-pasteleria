@@ -904,7 +904,7 @@ Con una migración nueva, versionada, que corre sola al arrancar la API. Antes d
 
 La primera vez que el admin entra a una pastelería recién creada, la app le muestra unos pasos antes de "Pedidos de hoy":
 
-1. Bienvenida, con "Empezar" y "Lo hago después".
+1. Bienvenida, con "Empezar" y "Omitir configuración".
 2. Tu pastelería: nombre, logo, color y link.
 3. Tus precios, llenos con los de ejemplo y un aviso para cambiarlos.
 4. Tu link para clientes, con botones para copiarlo, abrirlo y mandarlo por WhatsApp.
@@ -1981,3 +1981,33 @@ Reescribir el historial para que el nombre anterior no aparezca. Cambiar de nomb
 ¿Qué puede romperse al renombrar los paquetes de una aplicación de Spring Boot?
 
 El compilador encuentra los `import` que faltan, pero no los nombres escritos como texto. Aquí había consultas JPQL con el nombre completo de una clase, como `SELECT new com...Totals(...)`, que fallan hasta que arranca la aplicación. También importa dónde queda la clase con `@SpringBootApplication`: Spring busca componentes desde su paquete hacia abajo, así que todo tiene que moverse junto.
+
+## 54. Revisar los productos dentro de la configuración inicial
+
+19 de diciembre de 2026.
+
+### Decisión
+
+El paso "¿Qué vendes?" ahora tiene dos pantallas. En la primera el admin marca productos típicos. En la segunda, "Revisa tus productos", ve los que quedaron con su precio y puede editarlos o agregar otros antes de llegar a su link.
+
+Editar y agregar abren `ProductFormScreen`, el formulario de Ajustes, con su misma ruta. Con la propiedad `inSetup`, el formulario esconde el catálogo de fotos y regresa a la lista al guardar.
+
+Si el admin regresa a la primera pantalla, `applyTemplates` recibe las plantillas que ya se habían aplicado y solo toca las que cambiaron.
+
+### Por qué
+
+Los productos típicos traen precios inventados. El paso siguiente invita a compartir el link, donde los clientes ven esos precios. Revisarlos antes evita que alguien pida con un precio que no es.
+
+Las plantillas se reconocen por el nombre del producto. Si el admin renombraba "Pay" a "Pay de la casa", regresaba y volvía a guardar, la comparación ya no lo encontraba y creaba otro "Pay". Por eso se recuerda qué se aplicó.
+
+### Otras opciones
+
+Un botón de editar en la primera lista. Esos productos todavía no existen: se crean al guardar. Además, cada fila tendría dos acciones, marcar y editar.
+
+Un formulario corto solo para precios. Sería más rápido de llenar, pero habría que mantener dos editores con las mismas reglas.
+
+### Pregunta de entrevista
+
+¿Cómo reusas una pantalla completa en otro flujo sin duplicarla?
+
+Separo lo que hace de lo que pasa después. `ProductFormScreen` sabe editar y guardar un producto en los dos lugares; una propiedad decide si muestra el catálogo y a dónde va al terminar. Como conserva su ruta, el botón de atrás del celular también funciona dentro de la configuración.
