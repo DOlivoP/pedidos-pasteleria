@@ -50,6 +50,7 @@ export function PublicOrderScreen({ slug }: { slug: string }) {
       {load.status === 'loading' && <ListSkeleton label="Cargando…" />}
       {load.status === 'error' && (
         <LoadError
+          title="No pudimos cargar la página"
           onRetry={() => {
             setLoad({ status: 'loading' })
             setAttempt((n) => n + 1)

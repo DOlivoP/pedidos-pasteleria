@@ -46,7 +46,7 @@ export function OrdersDeskScreen({ view: routeView, openId }: { view?: 'next'; o
     view === 'today'
       ? todays.length === 0
         ? 'Sin entregas hoy'
-        : `${todays.length === 1 ? '1 entrega' : `${todays.length} entregas`} · faltan ${toDeliver} · ${formatPrice(remainingTotal(todays))} por cobrar`
+        : `${pluralOrders(todays.length)} · ${toDeliver} por entregar · ${formatPrice(remainingTotal(todays))} por cobrar`
       : `${pluralOrders(upcomingCount)} en los próximos ${UPCOMING_DAYS} días`
 
   // Cambiar de pedido o de pestaña reemplaza la dirección: el botón de regresar sale de Pedidos.
@@ -231,7 +231,7 @@ function EmptyToday({ orders, now, onShowNext }: { orders: Order[]; now: Date; o
         )
       }
     >
-      {next ? `El siguiente es ${relativeDay(next.deliveryAt, now)} a las ${formatTime(next.deliveryAt)}, de ${next.customer.name}.` : 'Todavía no hay pedidos próximos.'}
+      {next ? `El siguiente es ${relativeDay(next.deliveryAt, now)} a las ${formatTime(next.deliveryAt)}, de ${next.customer.name}.` : 'No tienes pedidos próximos.'}
     </StateMessage>
   )
 }

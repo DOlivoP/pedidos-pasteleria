@@ -23,7 +23,7 @@ export function ProductPicker({
   products,
   onPick,
   onClose,
-  emptyHint = 'Un admin los da de alta en Ajustes, Productos.',
+  emptyHint = 'El administrador puede agregarlos en Ajustes.',
 }: {
   status: 'loading' | 'ready' | 'error'
   onRetry: () => void
@@ -46,9 +46,9 @@ export function ProductPicker({
         {status === 'loading' ? (
           <ListSkeleton label="Cargando los productos…" />
         ) : status === 'error' ? (
-          <LoadError onRetry={onRetry} title="No pudimos cargar los productos" message="Puede ser el internet. Lo que llevas del pedido sigue aquí." />
+          <LoadError onRetry={onRetry} title="No pudimos cargar los productos" message="Revisa tu conexión e intenta de nuevo. Lo que llevas del pedido sigue aquí." />
         ) : products.length === 0 ? (
-          <StateMessage icon={<StoreIcon size={28} />} title="Todavía no hay productos">
+          <StateMessage icon={<StoreIcon size={28} />} title="Todavía no tienes productos">
             {emptyHint}
           </StateMessage>
         ) : (
@@ -68,7 +68,7 @@ export function ProductPicker({
               </div>
             )}
             {shown.length === 0 ? (
-              <p className="py-6 text-center text-ink-muted">Ningún producto se llama así.</p>
+              <p className="py-6 text-center text-ink-muted">No encontramos ese producto.</p>
             ) : (
               <ul className="flex flex-col gap-2">
                 {shown.map((product) => (
@@ -121,6 +121,8 @@ export function LineCustomizer({
   const [quantity, setQuantity] = useState(initialQuantity)
   const [missing, setMissing] = useState<string[]>([])
   const subtotal = lineSubtotal(previewLine(product, quantity, optionIds)) ?? 0
+  // Mientras falte la opción que pone el precio, como el tamaño, el total todavía no es el bueno.
+  const priced = !choose(product, optionIds).missing.some((g) => g.setsPrice)
 
   function toggle(group: OptionGroup, optionId: string) {
     setMissing((m) => m.filter((id) => id !== group.id))
@@ -150,7 +152,8 @@ export function LineCustomizer({
       </main>
       <div className="shrink-0 p-4 pt-2 pb-[calc(16px+env(safe-area-inset-bottom))]">
         <PrimaryButton onClick={save}>
-          {editing ? 'Guardar cambios' : 'Agregar al pedido'} · {formatPrice(subtotal)}
+          {editing ? 'Guardar cambios' : 'Agregar al pedido'}
+          {priced && ` · ${formatPrice(subtotal)}`}
         </PrimaryButton>
       </div>
     </div>
@@ -251,7 +254,7 @@ export function OptionGroupsField({
       {product.groups.map((group) => (
         <div key={group.id} id={`grupo-${group.id}`} className="flex flex-col gap-2" role="group" aria-label={group.name}>
           <div className="text-label">
-            {group.name} <span className="font-normal text-ink-muted">· {group.required ? 'obligatorio' : 'opcional'}{group.multiple ? ', varias' : ''}</span>
+            {group.name} <span className="font-normal text-ink-muted">· {group.required ? 'obligatorio' : 'opcional'}{group.multiple ? ' (puedes elegir una o más opciones)' : ''}</span>
           </div>
           <div className="flex flex-wrap gap-2">
             {group.options.map((option) => (
@@ -263,7 +266,7 @@ export function OptionGroupsField({
           </div>
           {missing.includes(group.id) && (
             <p role="alert" className="text-label text-unpaid">
-              Escoge {group.name.toLocaleLowerCase('es-MX')}.
+              Escoge una opción.
             </p>
           )}
         </div>

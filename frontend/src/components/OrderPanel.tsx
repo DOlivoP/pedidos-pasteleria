@@ -122,7 +122,7 @@ function PanelBody({ order, onPay }: { order: Order; onPay: () => void }) {
         ))}
         <div className="h-px bg-line" />
         <div>
-          <div className="text-label">Diseño y detalles extra</div>
+          <div className="text-label">Detalles del diseño</div>
           <div className="whitespace-pre-line">{order.design.trim() || 'Sin detalles extra.'}</div>
         </div>
       </Section>

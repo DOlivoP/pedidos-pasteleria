@@ -142,7 +142,7 @@ export function StatsScreen({ period: periodParam, from }: { period?: string; fr
           </div>
         ) : load.status === 'error' ? (
           <div className="lg:order-1 lg:col-span-2">
-            {load.forbidden ? <OnlyOwner /> : <LoadError onRetry={retry} title="No pudimos cargar el resumen" message="Puede ser el internet. Vuelve a intentarlo en un momento." />}
+            {load.forbidden ? <OnlyOwner /> : <LoadError onRetry={retry} title="No pudimos cargar el resumen" />}
           </div>
         ) : load.stats.sales.count === 0 && load.stats.collected.count === 0 ? (
           <StateMessage icon={<ChartIcon size={24} />} title="Sin movimiento en este periodo" className="lg:order-1 lg:col-span-2">
@@ -401,7 +401,7 @@ function UnpaidCard({ today }: { today: Date }) {
       {unpaid.status === 'loading' ? (
         <ListSkeleton label="Cargando lo que falta por cobrar…" rows={1} />
       ) : unpaid.status === 'error' ? (
-        <LoadError onRetry={retry} title="No pudimos cargar lo que falta por cobrar" message="Puede ser el internet. Vuelve a intentarlo en un momento." />
+        <LoadError onRetry={retry} title="No pudimos cargar lo que falta por cobrar" />
       ) : unpaid.orders.length === 0 ? (
         <p>Todos los pedidos pendientes ya están pagados.</p>
       ) : (

@@ -43,7 +43,7 @@ export function ProductsScreen() {
         {status === 'loading' ? (
           <ListSkeleton label="Cargando los productos…" />
         ) : status === 'error' ? (
-          <LoadError onRetry={retry} title="No pudimos cargar los productos" message="Puede ser el internet. Tus productos están guardados, no se perdió nada." />
+          <LoadError onRetry={retry} title="No pudimos cargar los productos" />
         ) : products.length === 0 ? (
           <StateMessage
             icon={<StoreIcon size={28} />}

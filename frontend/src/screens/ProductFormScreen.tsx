@@ -31,7 +31,7 @@ export function ProductFormScreen({ id, group, inSetup = false }: { id?: string;
           {status === 'loading' ? (
             <ListSkeleton label="Cargando el producto…" rows={3} />
           ) : status === 'error' ? (
-            <LoadError onRetry={retry} title="No pudimos cargar el producto" message="Puede ser el internet. Tus productos están guardados, no se perdió nada." />
+            <LoadError onRetry={retry} title="No pudimos cargar el producto" />
           ) : (
             <StateMessage icon={<StoreIcon size={28} />} title="No encontramos este producto">
               Puede que alguien lo haya borrado.
@@ -313,7 +313,7 @@ function CatalogSection({ product, locked }: { product: Product; locked: boolean
       {status === 'loading' ? (
         <ListSkeleton label="Cargando el catálogo…" rows={1} />
       ) : status === 'error' ? (
-        <LoadError onRetry={retry} title="No pudimos cargar el catálogo" message="Puede ser el internet. Tus fotos están guardadas." />
+        <LoadError onRetry={retry} title="No pudimos cargar el catálogo" />
       ) : (
         <ul className="grid grid-cols-3 gap-2">
           {own.map((model) => (

@@ -27,7 +27,7 @@ export function RequestsScreen() {
         {status === 'loading' ? (
           <ListSkeleton label="Cargando las solicitudes…" />
         ) : status === 'error' ? (
-          <LoadError onRetry={retry} />
+          <LoadError onRetry={retry} title="No pudimos cargar las solicitudes" />
         ) : (
           <>
             <section className="flex flex-col gap-2">

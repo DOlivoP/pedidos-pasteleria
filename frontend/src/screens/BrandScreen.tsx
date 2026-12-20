@@ -43,6 +43,7 @@ export function BrandScreen() {
         <div className="p-4">
           {failed ? (
             <LoadError
+              title="No pudimos cargar tu pastelería"
               onRetry={() => {
                 setFailed(false)
                 setAttempt((n) => n + 1)

@@ -158,10 +158,10 @@ function OrderForm({ existing, day, request }: { existing: Order | undefined; da
     else if (draft.lines.some(isOrphan)) found.lines = 'Quita los productos que ya no existen.'
     if (!draft.day) found.day = 'Escoge el día.'
     if (!draft.time) found.time = 'Escoge la hora.'
-    if (draft.method === 'delivery' && !draft.address.trim()) found.address = 'Escribe a dónde se lleva.'
+    if (draft.method === 'delivery' && !draft.address.trim()) found.address = 'Escribe la dirección de entrega.'
     if (!total) found.total = 'Escribe el precio.'
     else if (existing && total < alreadyPaid) found.total = `No puede ser menor a lo que ya pagaron (${formatPrice(alreadyPaid)}).`
-    if (!existing && total && alreadyPaid > total) found.deposit = 'No puede ser mayor al precio.'
+    if (!existing && total && alreadyPaid > total) found.deposit = 'No puede ser mayor al precio total.'
     const deliveryAt = combineDateTime(draft.day, draft.time)
     if (draft.day && draft.time && !deliveryAt) found.time = 'Revisa la fecha y la hora.'
 
@@ -250,15 +250,15 @@ function OrderForm({ existing, day, request }: { existing: Order | undefined; da
           <Field label="Nombre" htmlFor="nombre" error={errors.name}>
             <TextInput id="nombre" autoComplete="off" value={draft.name} invalid={!!errors.name} onChange={(e) => set('name', e.target.value)} />
           </Field>
-          <Field label="Teléfono" htmlFor="telefono">
+          <Field label="Teléfono (opcional)" htmlFor="telefono">
             <TextInput id="telefono" type="tel" inputMode="tel" autoComplete="off" value={draft.phone} onChange={(e) => set('phone', e.target.value)} />
           </Field>
           {/* Un pedido del link no cambia de canal, así que no se ofrece escogerlo. */}
           {draft.channel === 'link' ? (
-            <p className="text-label font-normal text-ink-muted">Llegó por el link de pedidos.</p>
+            <p className="text-label font-normal text-ink-muted">Pidió desde tu link.</p>
           ) : (
             <Choice
-              label="Llegó por"
+              label="¿Por dónde pidió?"
               value={draft.channel}
               onChange={(v) => set('channel', v)}
               options={[
@@ -299,7 +299,7 @@ function OrderForm({ existing, day, request }: { existing: Order | undefined; da
               onChange={(photo) => set('photo', photo)}
             />
           )}
-          <Field label="Diseño y detalles extra" htmlFor="diseno">
+          <Field label="Detalles del diseño (opcional)" htmlFor="diseno">
             <textarea
               id="diseno"
               rows={3}
@@ -406,7 +406,7 @@ function SuggestedPrice({
   total: number
   onUse: () => void
 }) {
-  if (suggested === undefined) return <p className="text-caption text-ink-muted">Al agregar productos aparece el precio sugerido.</p>
+  if (suggested === undefined) return <p className="text-caption text-ink-muted">Agrega productos para ver el precio sugerido.</p>
 
   return (
     <div className="flex flex-col gap-1 rounded-md bg-primary-soft px-4 py-3 text-primary-ink">
@@ -424,7 +424,7 @@ function SuggestedPrice({
         <span className="text-label">Precio sugerido</span>
         <span className="text-amount">{formatPrice(suggested)}</span>
       </div>
-      {hasOldLines && <p className="text-caption">Los productos de antes no guardaron su precio, así que no cuentan en el sugerido.</p>}
+      {hasOldLines && <p className="text-caption">Algunos productos no tienen precio guardado y no se suman al sugerido.</p>}
       {total !== suggested && (
         <button type="button" onClick={onUse} className="mt-1 self-start text-label underline underline-offset-2">
           Usar el sugerido ({formatPrice(suggested)})

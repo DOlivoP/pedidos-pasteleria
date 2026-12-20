@@ -80,6 +80,7 @@ export function TeamScreen() {
         {!team ? (
           failed ? (
             <LoadError
+              title="No pudimos cargar tu equipo"
               onRetry={() => {
                 setFailed(false)
                 setAttempt((n) => n + 1)

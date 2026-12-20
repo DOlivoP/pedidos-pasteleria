@@ -145,7 +145,7 @@ export function SearchScreen({ initialQuery }: { initialQuery: string }) {
         <p className="text-label font-normal text-ink-muted" aria-live="polite">
           {summary}
         </p>
-        {status === 'error' && <LoadError onRetry={() => setAttempt((n) => n + 1)} title="No pudimos buscar" message="Puede ser el internet. Vuelve a intentarlo en un momento." />}
+        {status === 'error' && <LoadError onRetry={() => setAttempt((n) => n + 1)} title="No pudimos buscar" />}
         {status === 'loading' && <ListSkeleton label="Buscando pedidos…" rows={3} />}
         {status === 'ready' && q && matches.length === 0 && (
           <StateMessage icon={<SearchIcon />} title="Sin resultados">

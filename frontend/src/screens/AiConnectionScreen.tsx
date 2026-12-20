@@ -92,7 +92,7 @@ export function AiConnectionScreen() {
                 </SecondaryButton>
               }
             >
-              Puede ser el internet. Vuelve a intentarlo.
+              Revisa tu conexión e intenta de nuevo.
             </StateMessage>
           ) : (
             <ListSkeleton label="Cargando tu llave…" rows={2} />

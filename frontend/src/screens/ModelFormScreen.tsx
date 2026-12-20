@@ -57,7 +57,7 @@ export function ModelFormScreen({ productId, id, fromOrder, photo }: { productId
           {loading ? (
             <ListSkeleton label="Cargando el modelo…" rows={3} />
           ) : failed ? (
-            <LoadError onRetry={failed.retry} title="No pudimos cargar el modelo" message="Puede ser el internet. Tus fotos están guardadas." />
+            <LoadError onRetry={failed.retry} title="No pudimos cargar el modelo" />
           ) : (
             <StateMessage icon={<CameraIcon size={28} />} title="No encontramos este modelo">
               Puede que alguien lo haya borrado.

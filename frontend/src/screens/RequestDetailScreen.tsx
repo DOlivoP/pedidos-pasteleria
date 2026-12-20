@@ -28,7 +28,7 @@ export function RequestDetailScreen({ id }: { id: string }) {
           {status === 'loading' ? (
             <ListSkeleton label="Cargando la solicitud…" />
           ) : status === 'error' ? (
-            <LoadError onRetry={retry} />
+            <LoadError onRetry={retry} title="No pudimos cargar las solicitudes" />
           ) : (
             <StateMessage icon={<InboxIcon size={28} />} title="No encontramos esta solicitud">
               Revisa la bandeja de solicitudes.

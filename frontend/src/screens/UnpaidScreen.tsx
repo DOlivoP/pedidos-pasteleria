@@ -27,7 +27,7 @@ export function UnpaidScreen() {
         {unpaid.status === 'loading' ? (
           <ListSkeleton label="Cargando lo que falta por cobrar…" rows={4} />
         ) : unpaid.status === 'error' ? (
-          <LoadError onRetry={retry} title="No pudimos cargar lo que falta por cobrar" message="Puede ser el internet. Vuelve a intentarlo en un momento." />
+          <LoadError onRetry={retry} title="No pudimos cargar lo que falta por cobrar" />
         ) : unpaid.orders.length === 0 ? (
           <StateMessage icon={<CheckIcon size={24} />} title="Nada por cobrar">
             Todos los pedidos pendientes ya están pagados.

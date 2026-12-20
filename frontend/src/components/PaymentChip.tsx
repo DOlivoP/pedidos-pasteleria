@@ -26,7 +26,7 @@ type PaymentChipProps = {
 }
 
 function chipLabel(status: PaymentStatus, remaining: number, variant: PaymentChipProps['variant']): string {
-  if (status === 'paid') return 'Liquidado'
+  if (status === 'paid') return 'Pagado'
   const falta = `falta ${formatPrice(remaining)}`
   if (status === 'unpaid') return variant === 'long' ? `Sin anticipo · ${falta}` : 'Sin anticipo'
   if (variant === 'status') return 'Anticipo'

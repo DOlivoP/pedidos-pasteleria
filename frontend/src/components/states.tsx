@@ -42,7 +42,7 @@ export function LoadError({
   onRetry,
   className = '',
   title = 'No pudimos cargar los pedidos',
-  message = 'Puede ser el internet. Tus pedidos están guardados, no se perdió nada.',
+  message = 'Revisa tu conexión e intenta de nuevo.',
 }: {
   onRetry: () => void
   className?: string
@@ -108,7 +108,7 @@ export function MissingOrder({ id, title }: { id: string; title: string }) {
         ) : status === 'error' ? (
           <LoadError onRetry={retry} />
         ) : fetched === 'error' ? (
-          <LoadError onRetry={() => fetchOrder(id)} title="No pudimos cargar el pedido" message="Puede ser el internet. Vuelve a intentarlo en un momento." />
+          <LoadError onRetry={() => fetchOrder(id)} title="No pudimos cargar el pedido" />
         ) : (
           <StateMessage icon={<SearchIcon />} title="No encontramos este pedido">
             Puede que lo hayan borrado o que el enlace esté incompleto.

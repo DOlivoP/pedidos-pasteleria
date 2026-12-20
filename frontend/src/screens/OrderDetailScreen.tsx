@@ -72,7 +72,7 @@ export function OrderDetailScreen({ id }: { id: string }) {
           ))}
           <div className="h-px bg-line" />
           <div>
-            <div className="text-label">Diseño y detalles extra</div>
+            <div className="text-label">Detalles del diseño</div>
             <div className="whitespace-pre-line">{order.design.trim() || 'Sin detalles extra.'}</div>
           </div>
         </Card>

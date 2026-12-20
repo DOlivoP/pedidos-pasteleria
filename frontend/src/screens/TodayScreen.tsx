@@ -65,10 +65,10 @@ export function TodayScreen() {
               {filter === 'pending' && <PendingView pending={pending} now={now} />}
 
               {filter === 'unpaid' && (
-                <Section title="Por cobrar" caption={`${pluralOrders(toCollect.length)} · ${formatPrice(remainingTotal(toCollect))}`} orders={toCollect} empty="Todo lo de hoy ya está pagado." />
+                <Section title="Por cobrar" caption={`${pluralOrders(toCollect.length)} · ${formatPrice(remainingTotal(toCollect))}`} orders={toCollect} empty="Todos los pedidos de hoy están pagados." />
               )}
 
-              {filter === 'delivered' && <Section title="Entregados" caption={pluralOrders(delivered.length)} orders={delivered} empty="Todavía no se entrega nada hoy." muted />}
+              {filter === 'delivered' && <Section title="Entregados" caption={pluralOrders(delivered.length)} orders={delivered} empty="Todavía no has entregado pedidos hoy." muted />}
             </>
           )}
         </main>
@@ -92,7 +92,7 @@ function PendingView({ pending, now }: { pending: Order[]; now: Date }) {
   const [next, ...later] = pending.filter((o) => o.deliveryAt >= now)
 
   if (pending.length === 0) {
-    return <Notice>Ya se entregó todo lo de hoy.</Notice>
+    return <Notice>Ya entregaste todos los pedidos de hoy.</Notice>
   }
 
   return (
@@ -117,7 +117,7 @@ function PendingView({ pending, now }: { pending: Order[]; now: Date }) {
 
       {later.length > 0 && (
         <section className="flex flex-col gap-2">
-          <SectionHeader title="Después" caption={pluralOrders(later.length)} />
+          <SectionHeader title="Más tarde" caption={pluralOrders(later.length)} />
           <OrderList>
             {later.map((o) => (
               <OrderRow key={o.id} order={o} />
@@ -178,7 +178,7 @@ function EmptyToday({ orders, now }: { orders: Order[]; now: Date }) {
         </Link>
       }
     >
-      {next ? `El siguiente pedido es ${relativeDay(next.deliveryAt, now)} a las ${formatTime(next.deliveryAt)}` /* la hora ya termina en "m." */ : 'Todavía no hay pedidos próximos.'}
+      {next ? `El siguiente pedido es ${relativeDay(next.deliveryAt, now)} a las ${formatTime(next.deliveryAt)}` /* la hora ya termina en "m." */ : 'No tienes pedidos próximos.'}
     </StateMessage>
   )
 }

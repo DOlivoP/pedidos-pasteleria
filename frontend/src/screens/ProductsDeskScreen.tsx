@@ -55,7 +55,7 @@ export function ProductsDeskScreen({ selectedId, children }: { selectedId?: stri
           {status === 'loading' ? (
             <ListSkeleton label="Cargando los productos…" />
           ) : status === 'error' ? (
-            <LoadError onRetry={retry} title="No pudimos cargar los productos" message="Puede ser el internet. Tus productos están guardados, no se perdió nada." />
+            <LoadError onRetry={retry} title="No pudimos cargar los productos" />
           ) : products.length === 0 ? (
             <p className="px-3 py-6 text-center text-ink-muted">Todavía no tienes productos.</p>
           ) : (

@@ -53,7 +53,7 @@ export function RequestsDeskScreen({ selectedId }: { selectedId?: string }) {
             {status === 'loading' ? (
               <ListSkeleton label="Cargando las solicitudes…" />
             ) : status === 'error' ? (
-              <LoadError onRetry={retry} title="No pudimos cargar las solicitudes" message="Puede ser el internet. Inténtalo de nuevo en un momento." />
+              <LoadError onRetry={retry} title="No pudimos cargar las solicitudes" />
             ) : list.length === 0 ? (
               <p className="rounded-lg border border-line bg-surface px-4 py-6 text-center text-ink-muted">
                 {tab === 'new' ? 'No hay solicitudes nuevas.' : 'Todavía no respondes ninguna.'}

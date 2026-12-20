@@ -76,6 +76,7 @@ export function SetupScreen() {
       <div className="p-4">
         {failed ? (
           <LoadError
+            title="No pudimos cargar tu pastelería"
             onRetry={() => {
               setFailed(false)
               setAttempt((n) => n + 1)
@@ -210,7 +211,7 @@ function ProductsStep({ applied, onNext, skip }: { applied?: string[]; onNext: (
   if (status === 'error') {
     return (
       <div className="p-4">
-        <LoadError onRetry={retry} />
+        <LoadError onRetry={retry} title="No pudimos cargar tus productos" />
       </div>
     )
   }
@@ -285,7 +286,7 @@ function ReviewStep({ onBack, onNext }: { onBack: () => void; onNext: () => void
   if (status === 'loading') {
     body = <ListSkeleton label="Cargando tus productos…" />
   } else if (status === 'error') {
-    body = <LoadError onRetry={retry} />
+    body = <LoadError onRetry={retry} title="No pudimos cargar tus productos" />
   } else {
     body = (
       <>
