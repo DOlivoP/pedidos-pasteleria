@@ -2011,3 +2011,29 @@ Un formulario corto solo para precios. Sería más rápido de llenar, pero habr�
 ¿Cómo reusas una pantalla completa en otro flujo sin duplicarla?
 
 Separo lo que hace de lo que pasa después. `ProductFormScreen` sabe editar y guardar un producto en los dos lugares; una propiedad decide si muestra el catálogo y a dónde va al terminar. Como conserva su ruta, el botón de atrás del celular también funciona dentro de la configuración.
+
+## 55. Quitar Lo favorito de la pantalla del Resumen
+
+20 de diciembre de 2026.
+
+### Decisión
+
+La tarjeta Lo favorito ya no sale en el Resumen. La API la sigue calculando y la regresa en `StatsResponse`, así que la herramienta `sales_summary` del MCP todavía la usa.
+
+### Por qué
+
+La tarjeta decía cuál opción de cada grupo se pidió más en el producto con más pedidos, pero el título no lo explicaba. Al leerla junto a Lo que más se vende, parecía que repetía el mismo dato con otro nombre.
+
+En una conversación con la IA el dato sí tiene contexto: alguien pregunta qué sabor conviene tener listo y la respuesta lo explica.
+
+### Otras opciones
+
+Cambiarle el nombre a "Lo más pedido en Pastel redondo". Se entendía mejor, pero seguía hablando de un solo producto.
+
+Calcular las opciones de cada producto de Lo que más se vende y abrirlas al tocar el producto. Requería cambiar la API, la demo y la tarjeta para un dato que todavía no hace falta en la pantalla.
+
+### Pregunta de entrevista
+
+¿Por qué dejar en la API un dato que la pantalla ya no muestra?
+
+Porque la API tiene otro cliente, el servidor MCP, y la IA sí lo usa. Quitarlo obligaría a tocar el contrato y sus pruebas sin ganar nada. Si después se quiere en la pantalla, el dato ya está ahí.

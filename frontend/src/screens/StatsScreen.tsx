@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { BottomNav } from '../components/BottomNav'
-import { HelpButton, HelpNote } from '../components/Help'
 import { BackIcon, ChartIcon, ForwardIcon } from '../components/icons'
 import { ListSkeleton, LoadError, StateMessage } from '../components/states'
 import { Link } from '../components/Link'
@@ -16,7 +15,6 @@ import { remainingTotal } from '../utils/orders'
 import { formatPrice } from '../utils/payments'
 import { navigate } from '../router'
 import { periodAfter, periodAround, periodBefore, readStatsParams, statsPath, type Range } from '../utils/stats'
-import { useHelp } from '../utils/useHelp'
 import { useNow } from '../utils/useNow'
 
 /*
@@ -47,7 +45,6 @@ type Result = { key: string; load: Load }
 export function StatsScreen({ period: periodParam, from }: { period?: string; from?: string }) {
   const { user } = useSession()
   const isOwner = user?.role === 'owner'
-  const help = useHelp('stats')
   const now = useNow()
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<Result>()
@@ -81,18 +78,14 @@ export function StatsScreen({ period: periodParam, from }: { period?: string; fr
 
   if (!isOwner) {
     return (
-      <Layout help={null}>
+      <Layout>
         <OnlyOwner />
       </Layout>
     )
   }
 
   return (
-    <Layout help={<HelpButton open={help.open} onOpen={help.reopen} />}>
-      <HelpNote open={help.open} onClose={help.close}>
-        Son las mismas cuentas que hace la IA cuando le preguntas por tu negocio, así que puedes comparar sus respuestas.
-      </HelpNote>
-
+    <Layout>
       {/* En computadora el periodo sube junto al título y deja el ancho a las tarjetas. */}
       <div className="flex flex-col gap-2 lg:absolute lg:top-5 lg:right-8 lg:flex-row-reverse lg:items-center lg:gap-4">
         <div className="flex items-center justify-between">
@@ -158,12 +151,11 @@ export function StatsScreen({ period: periodParam, from }: { period?: string; fr
   )
 }
 
-function Layout({ help, children }: { help: ReactNode; children: ReactNode }) {
+function Layout({ children }: { children: ReactNode }) {
   return (
     <div className="relative flex h-full min-h-0 flex-col">
       <header className="flex shrink-0 items-center gap-1 px-4 pt-5 pb-2 lg:min-h-[76px] lg:px-8">
         <h1 className="grow font-heading text-title lg:grow-0 lg:text-[30px] lg:leading-[38px]">Resumen</h1>
-        {help}
       </header>
       <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-2 pb-6 lg:px-8 *:shrink-0">{children}</main>
       <BottomNav active="stats" />
@@ -183,12 +175,12 @@ function StatsCards({ stats, today }: { stats: Stats; today: Date }) {
   const compareTo = previousLabel(stats.period, stats.from)
   const maxPieces = Math.max(1, ...stats.topProducts.map((p) => p.pieces))
   const channelOrders = stats.channels.reduce((sum, c) => sum + c.orders, 0)
-  const { favorites, requests, customers } = stats
+  const { requests, customers } = stats
 
   return (
     <>
       <Card className="lg:order-1 lg:col-span-2 lg:row-span-2 lg:self-stretch">
-        <CardTitle title="Ventas" caption="Entregas del periodo, sin los cancelados." />
+        <CardTitle title="Ventas" />
         <div className="flex flex-col gap-1">
           <span className="text-[2rem] leading-10 font-bold tracking-tight">{formatPrice(stats.sales.amount)}</span>
           <span>
@@ -199,7 +191,7 @@ function StatsCards({ stats, today }: { stats: Stats; today: Date }) {
       </Card>
 
       <Card className="lg:order-1">
-        <CardTitle title="Dinero que entró" caption="Pagos recibidos en el periodo, de cualquier pedido." />
+        <CardTitle title="Dinero que entró" />
         <div className="flex items-baseline justify-between gap-3">
           <span>{plural(stats.collected.count, 'pago', 'pagos')}</span>
           <span className="text-amount">{formatPrice(stats.collected.amount)}</span>
@@ -229,28 +221,9 @@ function StatsCards({ stats, today }: { stats: Stats; today: Date }) {
         </Card>
       )}
 
-      {favorites && favorites.options.length > 0 && (
-        <Card className="lg:order-3">
-          <CardTitle title="Lo favorito" caption={`Lo más pedido en ${favorites.productName}.`} />
-          <ul className="flex flex-col gap-2.5">
-            {favorites.options.map((o) => (
-              <li key={o.group} className="flex items-baseline justify-between gap-3">
-                <span className="flex min-w-0 flex-col">
-                  <span className="text-label font-normal text-ink-muted">{o.group}</span>
-                  <span className="truncate font-bold">{o.option}</span>
-                </span>
-                <span className="shrink-0 text-label font-normal">
-                  <b>{o.percent} %</b> de las piezas
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-
       {(channelOrders > 0 || requests.received > 0) && (
         <Card className="lg:order-3">
-          <CardTitle title="De dónde vienen" caption="Por dónde llegó cada pedido." />
+          <CardTitle title="Por dónde piden" caption="Cuántos pedidos llegaron por cada medio." />
           {channelOrders > 0 && (
             <>
               <div aria-hidden="true" className="flex h-3.5 gap-0.5 overflow-hidden rounded-pill">
@@ -284,7 +257,7 @@ function StatsCards({ stats, today }: { stats: Stats; today: Date }) {
               ) : (
                 '. Todavía no aceptas ninguna.'
               )}
-              {requests.pending > 0 && ` ${plural(requests.pending, 'sigue', 'siguen')} sin respuesta.`}
+              {requests.pending > 0 && ` ${plural(requests.pending, 'está', 'están')} por revisar.`}
             </p>
           )}
         </Card>
@@ -292,11 +265,11 @@ function StatsCards({ stats, today }: { stats: Stats; today: Date }) {
 
       {stats.topCustomers.length > 0 && (
         <Card className="lg:order-3">
-          <CardTitle title="Clientes" caption="Quién te compró y los que más gastaron." />
+          <CardTitle title="Clientes" caption="Clientes con más compras." />
           <dl className="grid grid-cols-3 gap-2 text-center">
             <CustomerCount label="Compraron" value={customers.buyers} />
             <CustomerCount label="Nuevos" value={customers.newCustomers} />
-            <CustomerCount label="Repiten" value={customers.repeaters} />
+            <CustomerCount label="Volvieron" value={customers.repeaters} />
           </dl>
           <ul className="flex flex-col gap-2">
             {stats.topCustomers.map((c) => (
@@ -313,12 +286,12 @@ function StatsCards({ stats, today }: { stats: Stats; today: Date }) {
 
       {stats.team.length > 0 && (
         <Card className="lg:order-3">
-          <CardTitle title="Equipo" caption="Lo que anotó y lo que cobró cada quien." />
+          <CardTitle title="Equipo" caption="Los pedidos que registró y los pagos que cobró cada persona." />
           <table className="w-full text-left">
             <thead className="text-label text-ink-muted">
               <tr>
                 <th className="pb-1 font-semibold">Persona</th>
-                <th className="pb-1 text-right font-semibold">Anotó</th>
+                <th className="pb-1 text-right font-semibold">Registró</th>
                 <th className="pb-1 text-right font-semibold">Cobró</th>
               </tr>
             </thead>
@@ -397,7 +370,7 @@ function UnpaidCard({ today }: { today: Date }) {
 
   return (
     <Card className="lg:order-2">
-      <CardTitle title="Por cobrar" caption="Lo que deben los pedidos pendientes, al día de hoy. No cambia con el periodo." />
+      <CardTitle title="Por cobrar" caption="Lo que te deben los pedidos sin entregar, al día de hoy. No depende de las fechas de arriba." />
       {unpaid.status === 'loading' ? (
         <ListSkeleton label="Cargando lo que falta por cobrar…" rows={1} />
       ) : unpaid.status === 'error' ? (
@@ -424,11 +397,11 @@ function UnpaidCard({ today }: { today: Date }) {
   )
 }
 
-function CardTitle({ title, caption }: { title: string; caption: string }) {
+function CardTitle({ title, caption }: { title: string; caption?: string }) {
   return (
     <div className="flex flex-col">
       <h2 className="font-heading text-section">{title}</h2>
-      <p className="text-label font-normal text-ink-muted">{caption}</p>
+      {caption && <p className="text-label font-normal text-ink-muted">{caption}</p>}
     </div>
   )
 }
