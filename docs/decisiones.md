@@ -2037,3 +2037,29 @@ Calcular las opciones de cada producto de Lo que más se vende y abrirlas al toc
 ¿Por qué dejar en la API un dato que la pantalla ya no muestra?
 
 Porque la API tiene otro cliente, el servidor MCP, y la IA sí lo usa. Quitarlo obligaría a tocar el contrato y sus pruebas sin ganar nada. Si después se quiere en la pantalla, el dato ya está ahí.
+
+## 56. Quitar las ayudas que se cerraban
+
+20 de diciembre de 2026.
+
+### Decisión
+
+Resumen y Productos ya no tienen el recuadro de ayuda con su botón de info. Como no queda ninguna pantalla que los use, se borraron el componente `Help.tsx` y el hook `useHelp`, que la decisión 31 había agregado.
+
+### Por qué
+
+Las dos ayudas repetían lo que ya decía otra parte. La de Productos decía lo mismo que su renglón en Ajustes, y la de Resumen hablaba de la IA, que la mayoría de las pastelerías no va a conectar. Quien abre Productos o Resumen ya sabe para qué entró.
+
+Dejar el componente "por si acaso" sería código que nadie usa ni prueba, y que alguien tendría que leer para entender el proyecto.
+
+### Otras opciones
+
+Acortar los textos y dejar el recuadro. Seguiría ocupando el primer lugar de la pantalla para algo que se lee una sola vez.
+
+Mostrar la ayuda solo la primera vez. Era casi lo que ya pasaba, porque al cerrarla se recordaba en el navegador, pero en un celular nuevo o en otro navegador volvía a salir.
+
+### Pregunta de entrevista
+
+¿Cuándo borras un componente que funciona?
+
+Cuando ya nadie lo usa. Git guarda la versión anterior, así que recuperarlo cuesta poco, y mientras tanto el proyecto tiene menos código que mantener.

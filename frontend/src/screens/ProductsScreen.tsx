@@ -1,4 +1,3 @@
-import { HelpButton, HelpNote } from '../components/Help'
 import { ForwardIcon, ImageIcon, PlusIcon, StoreIcon } from '../components/icons'
 import { Link } from '../components/Link'
 import { StoredPhoto } from '../components/photos'
@@ -8,14 +7,12 @@ import { useCatalog, useProducts, useSession } from '../store/context'
 import type { Product } from '../types/product'
 import { priceLabel } from '../utils/linePrice'
 import { byCategory } from '../utils/productGroups'
-import { useHelp } from '../utils/useHelp'
 
 /** Ajustes > Productos: lo que vende la pastelería, por categoría, con su precio y su catálogo. */
 export function ProductsScreen() {
   const { status, retry, products } = useProducts()
   const { models } = useCatalog()
   const isOwner = useSession().user?.role === 'owner'
-  const help = useHelp('products')
 
   const addLink = (
     <Link to="/ajustes/productos/nuevo" className="inline-flex h-12 shrink-0 items-center gap-1 px-3 text-label text-primary-ink no-underline">
@@ -29,17 +26,9 @@ export function ProductsScreen() {
       <BackHeader
         title="Productos"
         fallback="/ajustes"
-        action={
-          <>
-            <HelpButton open={help.open} onOpen={help.reopen} />
-            {isOwner && products.length > 0 && addLink}
-          </>
-        }
+        action={isOwner && products.length > 0 && addLink}
       />
       <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-2 pb-6 *:shrink-0">
-        <HelpNote open={help.open} onClose={help.close}>
-          Lo que vendes, con sus precios y las fotos de lo que ya has hecho. {isOwner ? 'Con tus productos dados de alta, el precio de cada pedido se calcula solo.' : 'Solo un admin los cambia.'}
-        </HelpNote>
         {status === 'loading' ? (
           <ListSkeleton label="Cargando los productos…" />
         ) : status === 'error' ? (
@@ -56,7 +45,7 @@ export function ProductsScreen() {
               )
             }
           >
-            {isOwner ? 'Empieza por lo que más vendes. Con tus productos dados de alta, el precio de cada pedido se calcula solo.' : 'Cuando un admin los dé de alta, aparecen aquí.'}
+            {isOwner ? 'Agrega los productos que vendes.' : 'Cuando el administrador los agregue, aparecerán aquí.'}
           </StateMessage>
         ) : (
           byCategory(products).map(([category, list]) => (
@@ -78,7 +67,7 @@ export function ProductsScreen() {
 }
 
 function ProductRow({ product, modelCount }: { product: Product; modelCount: number }) {
-  const details = [priceLabel(product), modelCount > 0 ? `${modelCount} en catálogo` : ''].filter(Boolean).join(' · ')
+  const details = [priceLabel(product), modelCount > 0 ? (modelCount === 1 ? '1 modelo' : `${modelCount} modelos`) : ''].filter(Boolean).join(' · ')
   return (
     <Link to={`/ajustes/productos/${encodeURIComponent(product.id)}`} className="flex items-center gap-3 py-2 pr-3 pl-3 text-ink no-underline">
       {product.photoId ? (
