@@ -2063,3 +2063,31 @@ Mostrar la ayuda solo la primera vez. Era casi lo que ya pasaba, porque al cerra
 ¿Cuándo borras un componente que funciona?
 
 Cuando ya nadie lo usa. Git guarda la versión anterior, así que recuperarlo cuesta poco, y mientras tanto el proyecto tiene menos código que mantener.
+
+## 57. Los modelos ya no se ocultan
+
+20 de diciembre de 2026.
+
+### Decisión
+
+La pantalla de un modelo ya no tiene el interruptor "Mostrar en tu link". Todo modelo que se guarda sale en el link. Si la pastelería ya no quiere mostrarlo, lo borra.
+
+El campo `visible` sigue en la base de datos y en la API, y el link sigue sin mostrar los modelos ocultos. La pantalla manda siempre `visible: true`, así que un modelo que estaba oculto se muestra la siguiente vez que alguien lo guarda.
+
+### Por qué
+
+Un modelo oculto solo aparecía en Ajustes. Al registrar un pedido no se usan los modelos, así que ocultarlo era casi lo mismo que borrarlo, pero con dos controles que parecían hacer lo mismo.
+
+Los productos sí conservan su interruptor. Un producto oculto no sale en el link pero sí se puede elegir al registrar un pedido, y eso sirve para lo que solo se vende en la tienda.
+
+### Otras opciones
+
+Dejar el interruptor y explicar mejor la diferencia con borrar. El texto podía mejorar, pero la diferencia seguía sin servirle a nadie.
+
+Quitar también `visible` de la API y de la base de datos. Habría pedido una migración de Flyway, cambiar el contrato y sus pruebas, y el link ya filtra bien con el campo.
+
+### Pregunta de entrevista
+
+¿Por qué dejar en la base de datos un campo que la pantalla ya no cambia?
+
+Porque quitarlo cuesta más que dejarlo: una migración, el DTO, el servicio y sus pruebas. Mientras valga `true`, el campo no estorba. Si después hace falta ocultar modelos otra vez, ya está ahí.

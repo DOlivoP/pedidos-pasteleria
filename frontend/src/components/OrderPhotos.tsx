@@ -62,7 +62,7 @@ export function PhotosCard({ order }: { order: Order }) {
                 <PrimaryButton
                   onClick={() => navigate(`/ajustes/catalogo/nuevo?pedido=${encodeURIComponent(order.id)}&foto=${encodeURIComponent(viewing.id)}`)}
                 >
-                  Agregar al catálogo
+                  Agregar como modelo
                 </PrimaryButton>
               )}
               <button

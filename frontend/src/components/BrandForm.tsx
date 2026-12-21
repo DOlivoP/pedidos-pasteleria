@@ -63,7 +63,7 @@ export function BrandForm({ shop, submitLabel, onSaved, secondary }: { shop: Sho
     } catch (e) {
       // El logo nuevo ya se subió pero la marca no se guardó: se borra para no dejarlo sin usar.
       if (uploaded) void photosService.deletePhoto(uploaded)
-      setError(errorMessage(e, 'No pudimos guardar tu marca. Revisa tu conexión e intenta otra vez.'))
+      setError(errorMessage(e, 'No pudimos guardar los cambios. Revisa tu conexión e intenta de nuevo.'))
       setSaving(false)
     }
   }

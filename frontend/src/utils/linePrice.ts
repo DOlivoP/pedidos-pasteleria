@@ -62,7 +62,7 @@ export function priceLabel(product: Product): string {
 
 /** Cómo se explica un grupo en una línea: "Obligatorio · elige 1 · define el precio". */
 export function groupRule(group: Pick<OptionGroup, 'required' | 'multiple' | 'setsPrice'>): string {
-  return [group.required ? 'Obligatorio' : 'Opcional', group.multiple ? 'varias' : 'elige 1', group.setsPrice ? 'define el precio' : ''].filter(Boolean).join(' · ')
+  return [group.required ? 'Obligatorio' : 'Opcional', group.multiple ? 'elige varias' : 'elige 1', group.setsPrice ? 'define el precio' : ''].filter(Boolean).join(' · ')
 }
 
 /** Las opciones en una línea: "Chico $450 · Mediano $680" o "Cajeta · Nutella +$60". */

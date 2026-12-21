@@ -33,9 +33,9 @@ export function BrandScreen() {
       {shop ? (
         <BrandForm
           shop={shop}
-          submitLabel="Guardar"
+          submitLabel="Guardar cambios"
           onSaved={() => {
-            showSuccess('Guardamos tu marca.')
+            showSuccess('Cambios guardados')
             goBack('/ajustes')
           }}
         />
@@ -50,7 +50,7 @@ export function BrandScreen() {
               }}
             />
           ) : (
-            <ListSkeleton label="Cargando tu marca…" />
+            <ListSkeleton label="Cargando tu pastelería…" />
           )}
         </div>
       )}

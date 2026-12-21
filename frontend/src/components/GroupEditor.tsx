@@ -81,7 +81,7 @@ export function GroupEditor({
               label="Obligatorio"
               checked={group.required}
               onChange={(required) => set({ required, setsPrice: required ? group.setsPrice : false })}
-              description="No se puede guardar el pedido sin elegir."
+              description="El pedido no se guarda sin elegir una opción."
             />
             <Switch
               label="Define el precio"
@@ -95,7 +95,7 @@ export function GroupEditor({
 
           <FormSection title="Opciones">
             <p className="text-label font-normal text-ink-muted">
-              {group.setsPrice ? 'Escribe el precio completo de cada opción.' : 'Lo que suma al precio. Déjalo vacío si no cambia.'}
+              {group.setsPrice ? 'Escribe el precio completo de cada opción.' : 'Escribe cuánto suma cada opción. Déjalo vacío si no suma.'}
             </p>
             <ul className="flex flex-col gap-3">
               {group.options.map((option, index) => (
@@ -126,7 +126,7 @@ export function GroupEditor({
             </button>
           </FormSection>
 
-          <FormSection title="Así se ve al tomar un pedido">
+          <FormSection title="Así se ve al registrar un pedido">
             <div className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4" aria-hidden="true">
               <div className="font-bold">{group.name.trim() || 'Nombre del grupo'}</div>
               <div className="text-caption text-ink-muted">{groupRule(group)}</div>
@@ -147,7 +147,7 @@ export function GroupEditor({
 
           {!isNew && (
             <button type="button" onClick={onDelete} className="h-12 text-label text-unpaid">
-              Eliminar grupo
+              Borrar grupo
             </button>
           )}
         </div>

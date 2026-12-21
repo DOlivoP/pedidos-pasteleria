@@ -10,7 +10,7 @@ import { formatLongDate, formatTime } from '../utils/dates'
 const EXAMPLES = [
   '¿Qué pedidos tengo el sábado?',
   '¿Quién me debe dinero esta semana?',
-  'Te pego un chat de WhatsApp con un cliente: cotízalo y crea el pedido.',
+  'Te pego un chat de WhatsApp con un cliente: cotízalo y registra el pedido.',
 ]
 
 /**
@@ -46,19 +46,19 @@ export function AiConnectionScreen() {
     try {
       await action()
     } catch (e) {
-      setError(errorMessage(e, 'No pudimos guardar el cambio. Intenta otra vez.'))
+      setError(errorMessage(e, 'No pudimos guardar el cambio. Revisa tu conexión e intenta de nuevo.'))
     } finally {
       setBusy(false)
     }
   }
 
   const create = () => {
-    if (current && !window.confirm('¿Crear una llave nueva? La anterior deja de servir y tendrás que pegar la nueva en tu asistente.')) return
+    if (current && !window.confirm('¿Crear una llave nueva? La anterior dejará de funcionar y tendrás que pegar la nueva en tu asistente.')) return
     void run(async () => setCurrent(await connectionService.createConnectionKey()))
   }
 
   const revoke = () => {
-    if (!window.confirm('¿Borrar la llave? El asistente conectado ya no podrá ver ni crear pedidos.')) return
+    if (!window.confirm('¿Borrar la llave? El asistente conectado ya no podrá ver ni registrar pedidos.')) return
     void run(async () => {
       await connectionService.revokeConnectionKey()
       setCurrent(null)
@@ -70,8 +70,8 @@ export function AiConnectionScreen() {
       <BackHeader title="Conectar con IA" fallback="/ajustes" />
       <main className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pt-2 pb-6 *:shrink-0">
         <p className="text-ink-muted">
-          Conecta Claude, o cualquier asistente compatible con MCP, para preguntarle por tus pedidos o pedirle que capture uno a partir de un chat
-          con tu cliente. Usa la cuenta de IA que ya tengas; aquí no se cobra nada extra.
+          Conecta Claude u otro asistente de IA para preguntarle por tus pedidos o pedirle que registre uno a partir de un chat con tu cliente.
+          Usas tu propia cuenta de IA; aquí no se cobra nada extra.
         </p>
 
         {current === undefined ? (
@@ -169,7 +169,7 @@ export function AiConnectionScreen() {
                 ))}
               </ul>
               <p className="text-caption text-ink-muted">
-                Puede ver tus pedidos, lo que falta por cobrar y las solicitudes nuevas, cotizar con tu lista de precios y crear pedidos. No puede
+                Puede ver tus pedidos, lo que falta por cobrar y las solicitudes nuevas, cotizar con tus productos y registrar pedidos. No puede
                 borrar ni cambiar pedidos que ya existen.
               </p>
             </FormSection>

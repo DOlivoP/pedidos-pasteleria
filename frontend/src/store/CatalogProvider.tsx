@@ -39,7 +39,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
         const input = { ...fields, photoId }
         const saved = id ? await catalogService.updateModel(id, input) : await catalogService.createModel(input)
         setModels((list) => (id ? list.map((m) => (m.id === id ? saved : m)) : [...list, saved]))
-        showSuccess(id ? 'Modelo guardado' : 'Modelo agregado al catálogo')
+        showSuccess(id ? 'Modelo guardado' : 'Modelo agregado')
         return saved
       } catch (error) {
         // Si el modelo no se guardó, la foto que se acaba de subir no la usa nadie.

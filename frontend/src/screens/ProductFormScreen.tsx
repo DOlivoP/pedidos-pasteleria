@@ -115,7 +115,7 @@ function ProductForm({ product, group, inSetup }: { product: Product | undefined
   }
 
   async function confirmDelete() {
-    if (!product || !window.confirm(`¿Borrar "${product.name}" con su catálogo y sus fotos? Los pedidos que ya lo tienen no cambian. No se puede deshacer.`)) return
+    if (!product || !window.confirm(`¿Borrar "${product.name}" con sus modelos y fotos? Los pedidos que ya lo tienen no cambian. No se puede deshacer.`)) return
     if (await remove(product.id)) goBack('/ajustes/productos')
   }
 
@@ -135,7 +135,7 @@ function ProductForm({ product, group, inSetup }: { product: Product | undefined
         }}
       >
         <div className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto px-4 pt-2 pb-6 *:shrink-0">
-          {readOnly && <p className="rounded-md bg-muted px-3 py-2 text-label font-normal text-ink-muted">Solo un admin cambia los productos. Tú puedes agregar fotos a su catálogo.</p>}
+          {readOnly && <p className="rounded-md bg-muted px-3 py-2 text-label font-normal text-ink-muted">Solo el administrador cambia los productos. Tú puedes agregar modelos.</p>}
 
           <FormSection title="Foto">
             <div className="flex items-center gap-4">
@@ -189,7 +189,7 @@ function ProductForm({ product, group, inSetup }: { product: Product | undefined
               )}
               <TextInput id="producto-categoria" value={draft.category} disabled={readOnly} placeholder="Escribe una categoría" onChange={(e) => set('category', e.target.value)} />
             </Field>
-            <Field label="Descripción" htmlFor="producto-descripcion" hint="La ven tus clientes en el link.">
+            <Field label="Descripción" htmlFor="producto-descripcion">
               <textarea
                 id="producto-descripcion"
                 rows={3}
@@ -219,7 +219,7 @@ function ProductForm({ product, group, inSetup }: { product: Product | undefined
 
           <FormSection title="Opciones">
             {draft.groups.length === 0 ? (
-              <p className="text-label font-normal text-ink-muted">Sin opciones: se vende siempre igual. Agrega grupos como Tamaño, Sabor o Extras.</p>
+              <p className="text-label font-normal text-ink-muted">Agrega opciones como Tamaño, Sabor o Extras.</p>
             ) : (
               <ul className="flex flex-col gap-2">
                 {draft.groups.map((g, index) => (
@@ -269,13 +269,13 @@ function ProductForm({ product, group, inSetup }: { product: Product | undefined
               checked={draft.visible}
               disabled={readOnly}
               onChange={(visible) => set('visible', visible)}
-              description={draft.visible ? 'Tus clientes ven el producto y su catálogo.' : 'Oculto: no sale en tu link, pero sí al tomar pedidos.'}
+              description={draft.visible ? 'Tus clientes ven el producto y sus modelos.' : 'No sale en tu link, pero sí al registrar pedidos.'}
             />
           </FormSection>
 
           {product && isOwner && (
             <button type="button" onClick={() => void confirmDelete()} className="h-12 text-label text-unpaid">
-              Eliminar producto
+              Borrar producto
             </button>
           )}
         </div>
@@ -306,14 +306,12 @@ function CatalogSection({ product, locked }: { product: Product; locked: boolean
   const base = `/ajustes/productos/${encodeURIComponent(product.id)}/modelos`
 
   return (
-    <FormSection title={`Catálogo${own.length > 0 ? ` · ${own.length}` : ''}`}>
-      <p className="text-label font-normal text-ink-muted">
-        {locked ? 'Guarda los cambios del producto antes de editar su catálogo.' : 'Fotos de trabajos que ya hiciste. Tus clientes las ven en el link y piden uno así.'}
-      </p>
+    <FormSection title={`Modelos${own.length > 0 ? ` · ${own.length}` : ''}`}>
+      {locked && <p className="text-label font-normal text-ink-muted">Guarda los cambios antes de editar los modelos.</p>}
       {status === 'loading' ? (
-        <ListSkeleton label="Cargando el catálogo…" rows={1} />
+        <ListSkeleton label="Cargando los modelos…" rows={1} />
       ) : status === 'error' ? (
-        <LoadError onRetry={retry} title="No pudimos cargar el catálogo" />
+        <LoadError onRetry={retry} title="No pudimos cargar los modelos" />
       ) : (
         <ul className="grid grid-cols-3 gap-2">
           {own.map((model) => (
@@ -341,7 +339,7 @@ function CatalogSection({ product, locked }: { product: Product; locked: boolean
               className={`flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed border-line-strong bg-surface text-center text-caption text-ink-muted no-underline ${locked ? 'opacity-50' : ''}`}
             >
               <PlusIcon size={22} />
-              Agregar al catálogo
+              Agregar modelo
             </Link>
           </li>
         </ul>

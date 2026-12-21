@@ -76,7 +76,7 @@ describe('textos de precio', () => {
 
   it('explica cada grupo en una línea', () => {
     expect(groupRule(size)).toBe('Obligatorio · elige 1 · define el precio')
-    expect(groupRule(extras)).toBe('Opcional · varias')
+    expect(groupRule(extras)).toBe('Opcional · elige varias')
     expect(optionsSummary(size)).toBe('Chico $450 · Grande $1,150')
     expect(optionsSummary(filling)).toBe('Fresa · Nutella +$60')
   })

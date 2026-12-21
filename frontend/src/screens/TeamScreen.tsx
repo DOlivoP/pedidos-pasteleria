@@ -138,7 +138,7 @@ export function TeamScreen() {
               <AddMemberForm onAdded={(member) => setTeam((list) => [...(list ?? []), member])} />
             ) : (
               <Card>
-                <p className="text-label font-normal text-ink-muted">Solo un admin puede agregar o quitar personas y cambiar su rol.</p>
+                <p className="text-label font-normal text-ink-muted">Solo el administrador puede agregar o quitar personas y cambiar su rol.</p>
               </Card>
             )}
           </>
@@ -187,7 +187,7 @@ function AddMemberForm({ onAdded }: { onAdded: (member: TeamMember) => void }) {
         <Field label="Nombre" htmlFor="equipo-nombre">
           <TextInput id="equipo-nombre" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label="Correo" htmlFor="equipo-correo" hint="Con esto entra, con el código de siempre. No le mandamos nada: avísale tú.">
+        <Field label="Correo" htmlFor="equipo-correo" hint="Con este correo entra a la cuenta. No le mandamos aviso: díselo tú.">
           <TextInput
             id="equipo-correo"
             type="email"
@@ -199,7 +199,7 @@ function AddMemberForm({ onAdded }: { onAdded: (member: TeamMember) => void }) {
             onChange={(e) => setEmail(e.target.value)}
           />
         </Field>
-        <Choice label="Rol" value={role} options={ROLE_OPTIONS} onChange={setRole} />
+        <Choice label="Rol" value={role} options={ROLE_OPTIONS} onChange={setRole} hint="El administrador también cambia productos, precios y el equipo." />
         <div aria-live="polite">
           {error && <p className="text-label font-bold text-unpaid">{error}</p>}
           {added && <p className="text-label text-paid">{added}</p>}

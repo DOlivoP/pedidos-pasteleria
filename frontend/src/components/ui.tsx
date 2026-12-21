@@ -100,11 +100,13 @@ export function Choice<T extends string>({
   value,
   options,
   onChange,
+  hint,
 }: {
   label: string
   value: T
   options: { value: T; label: string }[]
   onChange: (value: T) => void
+  hint?: string
 }) {
   return (
     <div className="flex flex-col gap-1" role="group" aria-label={label}>
@@ -125,6 +127,7 @@ export function Choice<T extends string>({
           )
         })}
       </div>
+      {hint && <div className="text-caption text-ink-muted">{hint}</div>}
     </div>
   )
 }

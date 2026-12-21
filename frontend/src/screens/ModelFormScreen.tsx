@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { CameraIcon } from '../components/icons'
 import { BlobPhoto, PhotoPicker, StoredPhoto } from '../components/photos'
 import { ListSkeleton, LoadError, StateMessage } from '../components/states'
-import { BackHeader, ChipButton, Field, FormSection, inputClass, PrimaryButton, Switch, TextInput } from '../components/ui'
+import { BackHeader, ChipButton, Field, FormSection, inputClass, PrimaryButton, TextInput } from '../components/ui'
 import { goBack, navigate } from '../router'
 import { useCatalog, useOrders, useProducts, type PhotoDraft } from '../store/context'
 import type { CatalogModel } from '../types/catalog'
@@ -15,7 +15,6 @@ type Draft = {
   description: string
   productId: string | undefined
   optionIds: string[]
-  visible: boolean
   photo: PhotoDraft | undefined
 }
 
@@ -28,7 +27,6 @@ function initialDraft(model: CatalogModel | undefined, productId: string | undef
     description: '',
     productId,
     optionIds: [],
-    visible: true,
     // La foto de un pedido se copia al guardar, para que borrarla del pedido no la quite del catálogo.
     photo: photoId ? { kind: 'stored', id: photoId, copy: true } : undefined,
   }
@@ -106,7 +104,8 @@ function ModelForm({ model, initial, back }: { model: CatalogModel | undefined; 
       return
     }
     setSaving(true)
-    const saved = await save(model?.id, { name: draft.name, description: draft.description, productId: product.id, optionIds: draft.optionIds, visible: draft.visible }, draft.photo)
+    // Los modelos ya no se ocultan: el que no se quiere mostrar se borra. Uno viejo que estaba oculto se muestra al guardarlo.
+    const saved = await save(model?.id, { name: draft.name, description: draft.description, productId: product.id, optionIds: draft.optionIds, visible: true }, draft.photo)
     setSaving(false)
     if (!saved) return
     if (model) goBack(back)
@@ -114,7 +113,7 @@ function ModelForm({ model, initial, back }: { model: CatalogModel | undefined; 
   }
 
   async function confirmDelete() {
-    if (!model || !window.confirm(`¿Quitar "${model.name}" del catálogo y borrar su foto? No se puede deshacer.`)) return
+    if (!model || !window.confirm(`¿Borrar "${model.name}" con su foto? No se puede deshacer.`)) return
     if (await remove(model.id)) goBack(back)
   }
 
@@ -130,7 +129,7 @@ function ModelForm({ model, initial, back }: { model: CatalogModel | undefined; 
         }}
       >
         <div className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto px-4 pt-2 pb-6 *:shrink-0">
-          {product && initial.productId && <p className="-mt-1 text-label font-normal text-ink-muted">Catálogo de {product.name}</p>}
+          {product && initial.productId && <p className="-mt-1 text-label font-normal text-ink-muted">{product.name}</p>}
 
           <FormSection title="Foto">
             {draft.photo ? (
@@ -164,7 +163,7 @@ function ModelForm({ model, initial, back }: { model: CatalogModel | undefined; 
             <Field label="Nombre" htmlFor="modelo-nombre" error={errors.name}>
               <TextInput id="modelo-nombre" value={draft.name} invalid={!!errors.name} placeholder="Ej. Unicornio" onChange={(e) => set('name', e.target.value)} />
             </Field>
-            <Field label="Descripción" htmlFor="modelo-descripcion" hint="La ven tus clientes en el link.">
+            <Field label="Descripción" htmlFor="modelo-descripcion">
               <textarea id="modelo-descripcion" rows={3} value={draft.description} onChange={(e) => set('description', e.target.value)} className={`${inputClass} h-auto resize-none py-3`} />
             </Field>
           </FormSection>
@@ -195,18 +194,9 @@ function ModelForm({ model, initial, back }: { model: CatalogModel | undefined; 
 
           {product && product.groups.length > 0 && <OptionsFields product={product} selected={draft.optionIds} onToggle={toggle} />}
 
-          <FormSection title="Link para clientes">
-            <Switch
-              label="Mostrar en tu link"
-              checked={draft.visible}
-              onChange={(visible) => set('visible', visible)}
-              description={draft.visible ? 'Tus clientes pueden pedir uno así.' : 'Oculto: solo lo ve tu equipo.'}
-            />
-          </FormSection>
-
           {model && (
             <button type="button" onClick={() => void confirmDelete()} className="h-12 text-label text-unpaid">
-              Quitar del catálogo
+              Borrar modelo
             </button>
           )}
         </div>
@@ -219,7 +209,7 @@ function ModelForm({ model, initial, back }: { model: CatalogModel | undefined; 
             </div>
           )}
           <PrimaryButton type="submit" disabled={saving}>
-            {saving ? 'Guardando…' : model ? 'Guardar modelo' : 'Agregar al catálogo'}
+            {saving ? 'Guardando…' : model ? 'Guardar modelo' : 'Agregar modelo'}
           </PrimaryButton>
         </div>
       </form>
