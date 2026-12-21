@@ -19,9 +19,9 @@ export function SettingsScreen() {
   // Personalizar y Conectar con IA son solo de la dueña. Los productos y el equipo los ve todo el equipo, aunque solo ella los cambia.
   const links = [
     ...(isOwner ? [{ to: '/ajustes/marca', title: 'Personalizar', description: 'Nombre, logo, colores y link de tu pastelería' }] : []),
-    { to: '/ajustes/productos', title: 'Productos', description: isOwner ? 'Lo que vendes, con sus precios y su catálogo de fotos' : 'Lo que vende la pastelería y su catálogo' },
+    { to: '/ajustes/productos', title: 'Productos', description: isOwner ? 'Lo que vendes, con sus precios y fotos' : 'Lo que vende la pastelería, con sus precios y fotos' },
     { to: '/ajustes/equipo', title: 'Equipo', description: isOwner ? 'Quién trabaja contigo y qué puede hacer' : 'Quién trabaja en la pastelería' },
-    ...(isOwner ? [{ to: '/ajustes/ia', title: 'Conectar con IA', description: 'Pregúntale a Claude por tus pedidos o pídele que los capture' }] : []),
+    ...(isOwner ? [{ to: '/ajustes/ia', title: 'Conectar con IA', description: 'Pregúntale a Claude por tus pedidos o pídele que los registre' }] : []),
   ]
 
   return (
@@ -199,7 +199,7 @@ function DeleteShopCard() {
   const [error, setError] = useState<string>()
 
   async function confirmDelete() {
-    if (!window.confirm('¿Borrar tu pastelería? Se borran sus pedidos, fotos, precios, catálogo y equipo, y nadie podrá volver a entrar a ella. No se puede deshacer.')) return
+    if (!window.confirm('¿Borrar tu pastelería? Se borrarán sus pedidos, productos, fotos y equipo, y nadie podrá volver a entrar. No se puede deshacer.')) return
     setDeleting(true)
     setError(undefined)
     try {
@@ -218,7 +218,7 @@ function DeleteShopCard() {
   return (
     <Card>
       <div className="font-bold">Borrar pastelería</div>
-      <div className="text-caption text-ink-muted">Borra para siempre los pedidos, las fotos y el equipo. No se puede deshacer.</div>
+      <div className="text-caption text-ink-muted">Se borrarán para siempre los pedidos, productos, fotos y equipo. No se puede deshacer.</div>
       {error && (
         <p role="alert" className="mt-2 text-caption text-unpaid">
           {error}
@@ -288,9 +288,8 @@ function PasswordCard() {
       <Card>
         <div>
           <div className="font-bold">Contraseña</div>
-          <div className="text-caption text-ink-muted">
-            {hasPassword ? 'Puedes entrar con tu contraseña o con un código.' : 'Ahora entras con un código por correo. Crea una contraseña para entrar sin esperarlo.'}
-          </div>
+          {/* Quien se agregó al equipo entra con un código hasta que crea su contraseña. */}
+          {hasPassword && <div className="text-caption text-ink-muted">Puedes entrar con tu contraseña o con un código.</div>}
         </div>
         {error && (
           <p role="alert" className="text-caption text-unpaid">

@@ -41,7 +41,7 @@ export function ShareLink({ shop, inSetup = false, children }: { shop: Shop; inS
       {!inSetup && (
         <div>
           <div className="font-bold">Link para clientes</div>
-          <div className="text-caption text-ink-muted">Con este link tus clientes te mandan su pedido. Llega a Solicitudes.</div>
+          <div className="text-caption text-ink-muted">Tus clientes hacen su pedido con este link y te llega a Solicitudes.</div>
         </div>
       )}
       <div className="rounded-md bg-muted px-3 py-2 text-label font-normal break-all">{url}</div>
